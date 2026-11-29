@@ -31,6 +31,22 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.FoodSearchViewModel
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingCornerRadiusCompact
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingRedSubtle
+import com.example.ui.theme.NothingScreenTopBar
+import com.example.ui.theme.NothingSegmentedControl
+import com.example.ui.theme.NothingSurface
+import com.example.ui.theme.NothingSurfaceRaised
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextPrimary
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.NothingTextField
+import com.example.ui.theme.isNothingOs
 import com.example.util.LocalSoundManager
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -260,14 +276,26 @@ fun CreateFoodScreen(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            FoodLabScreenHeader(
-                title = "Crea Cibo",
-                subtitle = "Cibo personalizzato & calcolatore macro",
-                onBack = {
-                    soundManager.playSound("click")
-                    onNavigateBack()
-                }
-            )
+            val isNothing = MaterialTheme.isNothingOs
+            if (isNothing) {
+                NothingScreenTopBar(
+                    title = "Crea Cibo",
+                    subtitle = "CUSTOM // MACRO CALCULATOR",
+                    onBackClick = {
+                        soundManager.playSound("click")
+                        onNavigateBack()
+                    }
+                )
+            } else {
+                FoodLabScreenHeader(
+                    title = "Crea Cibo",
+                    subtitle = "Cibo personalizzato & calcolatore macro",
+                    onBack = {
+                        soundManager.playSound("click")
+                        onNavigateBack()
+                    }
+                )
+            }
 
             // QR & Barcode Scan Card
             FoodLabSectionCard {
@@ -276,15 +304,32 @@ fun CreateFoodScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("BARCODE / QR CODE", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp), color = MaterialTheme.colorScheme.onSurface)
-                    Button(
-                        onClick = { startQrScanner() },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("SCAN BARCODE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        "BARCODE / QR CODE",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = if (isNothing) NothingMonoFontFamily else null,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = if (isNothing) 0.8.sp else 0.3.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (isNothing) {
+                        NothingPillButton(
+                            text = "SCAN BARCODE",
+                            onClick = { startQrScanner() },
+                            isPrimary = true,
+                            minHeight = 36.dp
+                        )
+                    } else {
+                        Button(
+                            onClick = { startQrScanner() },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("SCAN BARCODE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        }
                     }
                 }
 
@@ -321,46 +366,65 @@ fun CreateFoodScreen(
 
             // Input Mode Selector Card
             FoodLabSectionCard {
-                    Text("MODALITÀ CALCOLO", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp), color = MaterialTheme.colorScheme.onSurface)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (inputMode == FoodInputMode.PER_100G) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable {
-                                    soundManager.playSound("click")
-                                    inputMode = FoodInputMode.PER_100G
-                                }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
+                    Text(
+                        "MODALITÀ CALCOLO",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = if (MaterialTheme.isNothingOs) NothingMonoFontFamily else null,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = if (MaterialTheme.isNothingOs) 0.8.sp else 0.3.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (MaterialTheme.isNothingOs) {
+                        NothingSegmentedControl(
+                            options = listOf("PER 100G", "TOTALE AUTO-100G"),
+                            selectedIndex = if (inputMode == FoodInputMode.PER_100G) 0 else 1,
+                            onSelect = { idx ->
+                                soundManager.playSound("click")
+                                inputMode = if (idx == 0) FoodInputMode.PER_100G else FoodInputMode.TOTAL_DISH
+                            }
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                "Per 100g",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (inputMode == FoodInputMode.PER_100G) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (inputMode == FoodInputMode.TOTAL_DISH) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable {
-                                    soundManager.playSound("click")
-                                    inputMode = FoodInputMode.TOTAL_DISH
-                                }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "Porzione Totale & Auto-100g",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (inputMode == FoodInputMode.TOTAL_DISH) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (inputMode == FoodInputMode.PER_100G) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .clickable {
+                                        soundManager.playSound("click")
+                                        inputMode = FoodInputMode.PER_100G
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "Per 100g",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (inputMode == FoodInputMode.PER_100G) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (inputMode == FoodInputMode.TOTAL_DISH) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .clickable {
+                                        soundManager.playSound("click")
+                                        inputMode = FoodInputMode.TOTAL_DISH
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "Porzione Totale & Auto-100g",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (inputMode == FoodInputMode.TOTAL_DISH) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }
@@ -507,20 +571,36 @@ fun CreateFoodScreen(
                 }
 
                 val canAddPortion = portionNameInput.isNotBlank() && (portionWeightInput.toFloatOrNull() ?: 0f) in 0.1f..5000f
-                Button(
-                    onClick = {
-                        val w = portionWeightInput.toFloatOrNull() ?: 0f
-                        portionsList = portionsList + (portionNameInput.trim() to w)
-                        portionNameInput = ""
-                        portionWeightInput = ""
-                    },
-                    enabled = canAddPortion,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Aggiungi porzione", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("+ Aggiungi Porzione", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                if (MaterialTheme.isNothingOs) {
+                    NothingPillButton(
+                        text = "+ AGGIUNGI PORZIONE",
+                        onClick = {
+                            val w = portionWeightInput.toFloatOrNull() ?: 0f
+                            portionsList = portionsList + (portionNameInput.trim() to w)
+                            portionNameInput = ""
+                            portionWeightInput = ""
+                        },
+                        enabled = canAddPortion,
+                        isPrimary = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        minHeight = 42.dp
+                    )
+                } else {
+                    Button(
+                        onClick = {
+                            val w = portionWeightInput.toFloatOrNull() ?: 0f
+                            portionsList = portionsList + (portionNameInput.trim() to w)
+                            portionNameInput = ""
+                            portionWeightInput = ""
+                        },
+                        enabled = canAddPortion,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Aggiungi porzione", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("+ Aggiungi Porzione", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                    }
                 }
 
                 if (portionsList.isNotEmpty()) {
@@ -583,41 +663,72 @@ fun CreateFoodScreen(
             }
 
             // Save Action Button
-            Button(
-                onClick = {
-                    if (canSave) {
-                        val finalPortions = if (inputMode == FoodInputMode.TOTAL_DISH && finalWeight > 0 && portionsList.none { it.second == finalWeight }) {
-                            portionsList + ("Whole Portion" to finalWeight)
-                        } else portionsList
+            if (MaterialTheme.isNothingOs) {
+                NothingPillButton(
+                    text = "SALVA CIBO",
+                    onClick = {
+                        if (canSave) {
+                            val finalPortions = if (inputMode == FoodInputMode.TOTAL_DISH && finalWeight > 0 && portionsList.none { it.second == finalWeight }) {
+                                portionsList + ("Whole Portion" to finalWeight)
+                            } else portionsList
 
-                        viewModel.createFood(
-                            name.trim(),
-                            brand.trim(),
-                            finalCaloriesPer100g,
-                            finalProteinPer100g,
-                            finalCarbsPer100g,
-                            finalFatPer100g,
-                            finalPortions,
-                            barcodeText.trim()
-                        )
-                        soundManager.playSound("coin")
-                        android.widget.Toast.makeText(context, "${name.trim()} salvato nei tuoi alimenti", android.widget.Toast.LENGTH_SHORT).show()
-                        onNavigateBack()
-                    }
-                },
-                enabled = canSave,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            viewModel.createFood(
+                                name.trim(),
+                                brand.trim(),
+                                finalCaloriesPer100g,
+                                finalProteinPer100g,
+                                finalCarbsPer100g,
+                                finalFatPer100g,
+                                finalPortions,
+                                barcodeText.trim()
+                            )
+                            soundManager.playSound("coin")
+                            android.widget.Toast.makeText(context, "${name.trim()} salvato nei tuoi alimenti", android.widget.Toast.LENGTH_SHORT).show()
+                            onNavigateBack()
+                        }
+                    },
+                    enabled = canSave,
+                    isPrimary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 50.dp
                 )
-            ) {
-                Icon(Icons.Default.Check, contentDescription = "Salva", modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("SALVA CIBO", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+            } else {
+                Button(
+                    onClick = {
+                        if (canSave) {
+                            val finalPortions = if (inputMode == FoodInputMode.TOTAL_DISH && finalWeight > 0 && portionsList.none { it.second == finalWeight }) {
+                                portionsList + ("Whole Portion" to finalWeight)
+                            } else portionsList
+
+                            viewModel.createFood(
+                                name.trim(),
+                                brand.trim(),
+                                finalCaloriesPer100g,
+                                finalProteinPer100g,
+                                finalCarbsPer100g,
+                                finalFatPer100g,
+                                finalPortions,
+                                barcodeText.trim()
+                            )
+                            soundManager.playSound("coin")
+                            android.widget.Toast.makeText(context, "${name.trim()} salvato nei tuoi alimenti", android.widget.Toast.LENGTH_SHORT).show()
+                            onNavigateBack()
+                        }
+                    },
+                    enabled = canSave,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = "Salva", modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("SALVA CIBO", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                }
             }
         }
     }
@@ -648,6 +759,18 @@ fun FoodLabTextField(
     isError: Boolean = false,
     errorMessage: String? = null
 ) {
+    if (MaterialTheme.isNothingOs) {
+        NothingTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = label,
+            errorMessage = if (isError) errorMessage else null,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
+            modifier = modifier
+        )
+        return
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = value,

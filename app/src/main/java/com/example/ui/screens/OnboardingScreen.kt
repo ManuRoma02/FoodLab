@@ -32,9 +32,30 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.macroColors
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorder
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingCornerRadiusCard
+import com.example.ui.theme.NothingCornerRadiusCompact
+import com.example.ui.theme.NothingDisplayFontFamily
+import com.example.ui.theme.NothingDotMatrixText
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingSectionHeader
+import com.example.ui.theme.NothingSegmentedControl
+import com.example.ui.theme.NothingSegmentedProgressBar
+import com.example.ui.theme.NothingStatRow
+import com.example.ui.theme.NothingSurface
+import com.example.ui.theme.NothingSurfaceRaised
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextPrimary
+import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.isNeoBrutalist
+import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.macroColors
 import com.example.ui.theme.neoHardShadow
+import com.example.ui.theme.nothingDotGridBackground
 import com.example.data.AppDatabase
 import com.example.data.DailyTarget
 import com.example.data.WeightLog
@@ -59,9 +80,22 @@ private fun OnboardingCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
-    val cardShape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(20.dp)
-    val cardBorder = if (isNeo) BorderStroke(2.dp, Color.Black) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-    val cardBg = if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainer
+    val isNothing = MaterialTheme.isNothingOs
+    val cardShape = when {
+        isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
+        isNeo -> RoundedCornerShape(12.dp)
+        else -> RoundedCornerShape(20.dp)
+    }
+    val cardBorder = when {
+        isNothing -> BorderStroke(1.dp, NothingBorderVisible)
+        isNeo -> BorderStroke(2.dp, Color.Black)
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    }
+    val cardBg = when {
+        isNothing -> NothingSurface
+        isNeo -> Color.White
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
 
     Card(
         shape = cardShape,
@@ -168,6 +202,198 @@ fun OnboardingScreen(
             WidgetUpdater.updateAllWidgets(context)
             onFinishOnboarding()
         }
+    }
+
+    val isNothing = MaterialTheme.isNothingOs
+    if (isNothing) {
+        Scaffold(containerColor = NothingBlack) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(NothingBlack)
+                    .nothingDotGridBackground(dotColor = NothingBorderVisible.copy(alpha = 0.22f))
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(NothingRed)
+                        )
+                        Text(
+                            text = "FOODLAB // SETUP INIZIALE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = NothingMonoFontFamily,
+                                letterSpacing = 1.2.sp
+                            ),
+                            color = NothingTextSecondary
+                        )
+                    }
+                    Text(
+                        text = "BENVENUTO IN FOODLAB",
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontFamily = NothingDisplayFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = NothingTextDisplay
+                    )
+                    Text(
+                        text = "Calibra fabbisogno calorico e macronutrienti.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NothingTextSecondary
+                    )
+                }
+
+                OnboardingCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        NothingSectionHeader(title = "AVVIO RAPIDO", trailingText = "2000 KCAL")
+                        NothingPillButton(
+                            text = "INIZIA SUBITO (STANDARD)",
+                            onClick = { saveAndFinish(useCustom = false) },
+                            isPrimary = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            minHeight = 42.dp
+                        )
+                    }
+                }
+
+                OnboardingCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        NothingSectionHeader(title = "SESSO BIOLOGICO")
+                        NothingSegmentedControl(
+                            options = listOf("UOMO", "DONNA"),
+                            selectedIndex = if (gender == "MALE") 0 else 1,
+                            onSelect = { gender = if (it == 0) "MALE" else "FEMALE" }
+                        )
+                        NothingSectionHeader(title = "PARAMETRI CORPOREI")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            com.example.ui.theme.NothingTextField(
+                                value = ageText,
+                                onValueChange = { if (it.length <= 3 && it.all { c -> c.isDigit() }) ageText = it },
+                                label = "ETÀ (ANNI)",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                modifier = Modifier.weight(1f)
+                            )
+                            com.example.ui.theme.NothingTextField(
+                                value = heightText,
+                                onValueChange = { if (it.length <= 3 && it.all { c -> c.isDigit() }) heightText = it },
+                                label = "ALTEZZA (CM)",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        com.example.ui.theme.NothingTextField(
+                            value = weightText,
+                            onValueChange = { if (it.length <= 6) weightText = it },
+                            label = "PESO ATTUALE (KG)",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                OnboardingCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        NothingSectionHeader(title = "LIVELLO ATTIVITÀ")
+                        listOf(
+                            "SEDENTARY" to "SEDENTARIO // POCO MOVIMENTO",
+                            "LIGHT" to "LEGGERO // 1-2 WORKOUT",
+                            "MODERATE" to "MODERATO // 3-5 WORKOUT",
+                            "VERY_ACTIVE" to "INTENSO // QUOTIDIANO"
+                        ).forEach { (key, title) ->
+                            val isSelected = activityLevel == key
+                            Surface(
+                                onClick = { activityLevel = key },
+                                shape = RoundedCornerShape(NothingCornerRadiusCompact),
+                                color = if (isSelected) NothingTextDisplay else NothingSurfaceRaised,
+                                border = BorderStroke(1.dp, if (isSelected) NothingTextDisplay else NothingBorderVisible),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (isSelected) "[•] $title" else "[ ] $title",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = NothingMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (isSelected) NothingBlack else NothingTextPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        NothingSectionHeader(title = "OBIETTIVO")
+                        NothingSegmentedControl(
+                            options = listOf("DEFICIT", "PAREGGIO", "SURPLUS"),
+                            selectedIndex = when (goal) {
+                                "LOSE_WEIGHT" -> 0
+                                "MAINTAIN" -> 1
+                                else -> 2
+                            },
+                            onSelect = { idx ->
+                                goal = when (idx) {
+                                    0 -> "LOSE_WEIGHT"
+                                    1 -> "MAINTAIN"
+                                    else -> "GAIN_MUSCLE"
+                                }
+                            }
+                        )
+                    }
+                }
+
+                OnboardingCard {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        NothingSectionHeader(title = "PIANO CALCOLATO", showAccentDot = true)
+                        NothingDotMatrixText(
+                            text = "$targetCalories",
+                            dotSize = 4.dp,
+                            dotSpacing = 1.5.dp,
+                            charSpacing = 6.dp
+                        )
+                        Text(
+                            text = "KCAL / GIORNO",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = NothingMonoFontFamily),
+                            color = NothingTextSecondary
+                        )
+                        NothingStatRow(label = "PROTEINE", value = "$targetProtein", unit = "G", valueColor = MaterialTheme.macroColors.protein)
+                        NothingStatRow(label = "CARBOIDRATI", value = "$targetCarbs", unit = "G", valueColor = MaterialTheme.macroColors.carbs)
+                        NothingStatRow(label = "GRASSI", value = "$targetFat", unit = "G", valueColor = MaterialTheme.macroColors.fat, showDivider = false)
+                    }
+                }
+
+                NothingPillButton(
+                    text = "INIZIA CON QUESTO OBIETTIVO",
+                    onClick = { saveAndFinish(useCustom = true) },
+                    isPrimary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 50.dp
+                )
+            }
+        }
+        return
     }
 
     Scaffold(

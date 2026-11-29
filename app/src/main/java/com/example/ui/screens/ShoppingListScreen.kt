@@ -11,7 +11,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingEmptyState
+import com.example.ui.theme.NothingScreenTopBar
 import com.example.ui.theme.isNeoBrutalist
+import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.neoHardShadow
 import androidx.compose.ui.graphics.Color
 
@@ -19,6 +23,30 @@ import androidx.compose.ui.graphics.Color
 fun ShoppingListScreen(
     onNavigateBack: () -> Unit = {}
 ) {
+    if (MaterialTheme.isNothingOs) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NothingBlack)
+        ) {
+            NothingScreenTopBar(
+                title = "Lista della Spesa",
+                subtitle = "Pianifica i tuoi acquisti",
+                onBackClick = onNavigateBack
+            )
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                NothingEmptyState(
+                    title = "LISTA DELLA SPESA // IN ARRIVO",
+                    description = "Funzionalità in arrivo nelle prossime versioni."
+                )
+            }
+        }
+        return
+    }
+
     val isNeo = MaterialTheme.isNeoBrutalist
     val cardShape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(22.dp)
     val cardBorder = if (isNeo) androidx.compose.foundation.BorderStroke(2.dp, Color.Black) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))

@@ -21,10 +21,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     val allTargets: StateFlow<List<DailyTarget>> = repository.getTargetsForDates(
         listOf("FIXED", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    )
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun updateDailyTarget(dateString: String, calories: Int, protein: Int, carbs: Int, fat: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.insertTarget(DailyTarget(dateString, calories, protein, carbs, fat))
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
             _messages.tryEmit("Targets saved.")
@@ -33,18 +35,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun wipeAllData() {
         viewModelScope.launch {
-            repository.wipeMeals()
-            repository.wipeTemplates()
-            repository.wipeFoods()
-            repository.wipeTargets()
-            repository.wipeWeights()
-            val context = getApplication<Application>()
-            PreferencesManager.getInstance(context).reset()
-            StepCounterStore.clear(context)
-            context.getSharedPreferences("rpg_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
-            context.getSharedPreferences("sound_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
-            NotificationScheduler.scheduleReminders(context, false)
-            com.example.util.WidgetUpdater.updateAllWidgets(context)
+            withContext(Dispatchers.IO) {
+                repository.wipeMeals()
+                repository.wipeTemplates()
+                repository.wipeFoods()
+                repository.wipeTargets()
+                repository.wipeWeights()
+                val context = getApplication<Application>()
+                PreferencesManager.getInstance(context).reset()
+                StepCounterStore.clear(context)
+                context.getSharedPreferences("rpg_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
+                context.getSharedPreferences("sound_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
+                NotificationScheduler.scheduleReminders(context, false)
+                com.example.util.WidgetUpdater.updateAllWidgets(context)
+            }
             _messages.tryEmit("All local FoodLab data was removed.")
         }
     }
@@ -92,45 +96,44 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     return@launch
                 }
 
-                val jsonArray = org.json.JSONArray()
-                for (item in userFoods) {
-                    val obj = org.json.JSONObject().apply {
-                        put("name", item.food.name)
-                        put("brand", item.food.brand)
-                        put("barcode", item.food.barcode)
-                        put("caloriesPer100g", item.food.caloriesPer100g)
-                        put("proteinPer100g", item.food.proteinPer100g.toDouble())
-                        put("carbsPer100g", item.food.carbsPer100g.toDouble())
-                        put("fatPer100g", item.food.fatPer100g.toDouble())
-                        put("defaultServingSize", item.food.defaultServingSize)
-                        if (item.portions.isNotEmpty()) {
-                            val portionsArray = org.json.JSONArray()
-                            item.portions.forEach { p ->
-                                portionsArray.put(org.json.JSONObject().apply {
-                                    put("name", p.name)
-                                    put("weightGrams", p.weightGrams.toDouble())
-                                })
+                val (jsonString, file) = withContext(Dispatchers.IO) {
+                    val jsonArray = org.json.JSONArray()
+                    for (item in userFoods) {
+                        val obj = org.json.JSONObject().apply {
+                            put("name", item.food.name)
+                            put("brand", item.food.brand)
+                            put("barcode", item.food.barcode)
+                            put("caloriesPer100g", item.food.caloriesPer100g)
+                            put("proteinPer100g", item.food.proteinPer100g.toDouble())
+                            put("carbsPer100g", item.food.carbsPer100g.toDouble())
+                            put("fatPer100g", item.food.fatPer100g.toDouble())
+                            put("defaultServingSize", item.food.defaultServingSize)
+                            if (item.portions.isNotEmpty()) {
+                                val portionsArray = org.json.JSONArray()
+                                item.portions.forEach { p ->
+                                    portionsArray.put(org.json.JSONObject().apply {
+                                        put("name", p.name)
+                                        put("weightGrams", p.weightGrams.toDouble())
+                                    })
+                                }
+                                put("portions", portionsArray)
                             }
-                            put("portions", portionsArray)
                         }
+                        jsonArray.put(obj)
                     }
-                    jsonArray.put(obj)
-                }
 
-                val jsonString = jsonArray.toString(2)
+                    val serialized = jsonArray.toString(2)
+                    val outFile = java.io.File(context.cacheDir, "foodlab_user_foods.json").also {
+                        it.writeText(serialized, Charsets.UTF_8)
+                    }
+                    serialized to outFile
+                }
 
                 // Copy to Clipboard
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                 if (clipboard != null) {
                     val clip = android.content.ClipData.newPlainText("FoodLab Custom Foods", jsonString)
                     clipboard.setPrimaryClip(clip)
-                }
-
-                // Write file and share via Intent
-                val file = withContext(Dispatchers.IO) {
-                    java.io.File(context.cacheDir, "foodlab_user_foods.json").also {
-                        it.writeText(jsonString, Charsets.UTF_8)
-                    }
                 }
 
                 val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)

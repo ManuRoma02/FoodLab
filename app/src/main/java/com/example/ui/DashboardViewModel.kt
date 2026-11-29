@@ -19,7 +19,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val repository = (application as FoodLabApplication).repository
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val target = repository.getFixedTarget().first()
             if (target == null) {
                 repository.insertTarget(DailyTarget(dateString = "FIXED"))
@@ -35,10 +35,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     val allTargets: StateFlow<List<DailyTarget>> = repository.allTargets
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val dailyTarget: StateFlow<DailyTarget> = currentDate
         .flatMapLatest { date -> repository.resolveTargetForDate(date) }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DailyTarget("FIXED"))
 
     fun resolveTargetForDateSync(date: String, targets: List<DailyTarget>): DailyTarget {
@@ -47,11 +50,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     val latestWeight: StateFlow<WeightLog?> = repository.allWeights
         .map { weights -> weights.maxByOrNull { it.timestamp } }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun updateWeight(weightKg: Float, dateString: String = SessionManager.formatDate(java.util.Date())) {
         if (!weightKg.isFinite() || weightKg !in 20f..400f) return
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.insertWeight(
                 WeightLog(
                     dateString = dateString, 
@@ -65,13 +70,17 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     val dailyMeals: StateFlow<List<MealEntry>> = currentDate
         .flatMapLatest { date -> repository.getMealsForDate(date) }
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allMealsHistory: StateFlow<List<MealEntry>> = repository.getAllMeals()
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val favoriteFoods: StateFlow<List<FoodItem>> = repository.allFoods
         .map { foods -> foods.filter { it.isFavorite } }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _todayRefreshTrigger = MutableStateFlow(0L)
@@ -116,17 +125,18 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         )
     }
         .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     fun deleteMealEntry(id: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.deleteMeal(id)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
     }
 
     fun deleteMealsForDate(date: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.deleteMealsForDate(date)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
@@ -142,7 +152,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
         lastQuickLogTime = now
         lastQuickLogFoodId = food.id
-        viewModelScope.launch {
+        val targetDate = currentDate.value
+        viewModelScope.launch(Dispatchers.IO) {
             val servingGrams = if (food.defaultServingSize > 0) food.defaultServingSize else 100
             val nutrition = NutritionCalculator.fromPer100g(
                 quantityGrams = servingGrams,
@@ -153,7 +164,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             )
             val canonicalMealType = com.example.util.MealTypes.canonicalize(mealType)
             val newMeal = MealEntry(
-                dateString = currentDate.value,
+                dateString = targetDate,
                 mealType = canonicalMealType,
                 foodId = food.id,
                 foodName = food.name,
@@ -174,14 +185,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateMealQuantity(meal: MealEntry, newQuantityGrams: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.updateMealQuantity(meal, newQuantityGrams)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
     }
 
     fun updateMealEntry(meal: MealEntry) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.insertMeal(meal)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
@@ -191,7 +202,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         val canonicalTarget = com.example.util.MealTypes.canonicalize(targetMealType)
         if (meal.mealType == canonicalTarget) return
         val updated = meal.copy(mealType = canonicalTarget)
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.insertMeal(updated)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }

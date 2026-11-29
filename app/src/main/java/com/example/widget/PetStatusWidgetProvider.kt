@@ -64,6 +64,16 @@ private fun percentageOf(consumed: Int, target: Int): Int {
 
 internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_pet_status)
+    val isNothing = try {
+        com.example.util.PreferencesManager.getInstance(context).themeSkin.value == com.example.util.ThemeSkin.NOTHING_OS
+    } catch (_: Exception) {
+        false
+    }
+    views.setInt(
+        R.id.widget_pet_container,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
+    )
     
     // Clicking the widget opens Home (Dashboard)
     val appIntent = Intent(context, MainActivity::class.java).apply {
@@ -114,13 +124,13 @@ internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidg
         views.setContentDescription(R.id.fat_text, "Grassi: $fatConsumed grammi")
         if (isOverTarget) {
             views.setTextViewText(R.id.pet_status_text, "ECCESSO")
-            views.setTextColor(R.id.pet_status_text, 0xFFFF453A.toInt())
+            views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFFD71921.toInt() else 0xFFFF453A.toInt())
         } else if (caloriesConsumed == 0) {
             views.setTextViewText(R.id.pet_status_text, "A DIGIUNO")
-            views.setTextColor(R.id.pet_status_text, 0xFF8E8E93.toInt())
+            views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFF999999.toInt() else 0xFF8E8E93.toInt())
         } else {
             views.setTextViewText(R.id.pet_status_text, "IN TARGET")
-            views.setTextColor(R.id.pet_status_text, 0xFF30D158.toInt())
+            views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFF4A9E5C.toInt() else 0xFF30D158.toInt())
         }
         views.setContentDescription(R.id.pet_hp_text, "Calorie: $caloriesConsumed. Target: $effectiveTarget kcal.")
         views.setImageViewResource(R.id.pet_image, R.drawable.foodlab_mascot_duo_widget)

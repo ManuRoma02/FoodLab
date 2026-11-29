@@ -236,10 +236,12 @@ val NothingTextDisabled = Color(0xFF666666)      // Disabled / timestamps / hint
 val NothingTextSecondary = Color(0xFF999999)     // Labels, captions, metadata
 val NothingTextPrimary = Color(0xFFE8E8E8)       // Body text (90% contrast)
 val NothingTextDisplay = Color(0xFFFFFFFF)       // Hero numbers, display headlines
-val NothingRed = Color(0xFFD71921)               // Iconic Nothing Red signal dot & alert
-val NothingSuccess = Color(0xFF4A9E5C)           // Status confirmed
-val NothingWarning = Color(0xFFD4A843)           // Status pending/warning
-val NothingInteractive = Color(0xFF5B9BF6)       // Tappable metadata
+val NothingRed = Color(0xFFD71921)               // Iconic Nothing Red signal dot & alert (interrupt only)
+val NothingRedSubtle = Color(0x26D71921)         // rgba(215, 25, 33, 0.15) subtle accent tint
+val NothingSuccess = Color(0xFF4A9E5C)           // Status confirmed / target in range
+val NothingWarning = Color(0xFFD4A843)           // Status pending / caution
+val NothingInteractive = Color(0xFF5B9BF6)       // Tappable metadata / picker values
+val NothingModalScrim = Color(0xCC000000)        // rgba(0, 0, 0, 0.80) modal backdrop
 
 val NothingColorScheme = darkColorScheme(
     primary = NothingTextDisplay,
@@ -248,7 +250,7 @@ val NothingColorScheme = darkColorScheme(
     onPrimaryContainer = NothingTextPrimary,
     secondary = NothingRed,
     onSecondary = Color.White,
-    secondaryContainer = Color(0x33D71921),
+    secondaryContainer = NothingRedSubtle,
     onSecondaryContainer = NothingRed,
     tertiary = NothingTextSecondary,
     onTertiary = NothingBlack,
@@ -256,18 +258,19 @@ val NothingColorScheme = darkColorScheme(
     onTertiaryContainer = NothingTextPrimary,
     error = NothingRed,
     onError = Color.White,
-    errorContainer = Color(0x33D71921),
-    onErrorContainer = Color.White,
+    errorContainer = NothingRedSubtle,
+    onErrorContainer = NothingRed,
     background = NothingBlack,
     onBackground = NothingTextPrimary,
     surface = NothingSurface,
     onSurface = NothingTextPrimary,
     surfaceVariant = NothingSurfaceRaised,
     onSurfaceVariant = NothingTextSecondary,
+    surfaceContainerLowest = NothingBlack,
     surfaceContainerLow = NothingBlack,
     surfaceContainer = NothingSurface,
     surfaceContainerHigh = NothingSurfaceRaised,
-    surfaceContainerHighest = Color(0xFF222222),
+    surfaceContainerHighest = NothingBorder,
     outline = NothingBorderVisible,
     outlineVariant = NothingBorder
 )
@@ -326,10 +329,10 @@ fun macroColorsForSkin(skin: ThemeSkin): MacroColors {
             fat = Color(0xFF0284C7)       // Blueberry sky
         )
         ThemeSkin.NOTHING_OS -> MacroColors(
-            calories = NothingTextDisplay,
-            carbs = Color(0xFFE8E8E8),
-            protein = NothingRed,         // Iconic Nothing Red signal accent for protein
-            fat = Color(0xFF999999)
+            calories = NothingTextDisplay,   // 100% Display White (21:1)
+            carbs = Color(0xFFB3B3B3),       // ~70% Monochrome step (9.7:1 on #000)
+            protein = NothingSuccess,        // Status Green (#4A9E5C) for primary protein target clarity
+            fat = NothingTextSecondary       // ~60% Secondary Gray (#999999, 6.3:1 on #000)
         )
     }
 }

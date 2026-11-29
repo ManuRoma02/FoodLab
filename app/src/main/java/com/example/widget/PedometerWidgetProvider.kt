@@ -196,6 +196,21 @@ internal class SharedPendingResult(
 
 internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, steps: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_pedometer)
+    val isNothing = try {
+        com.example.util.PreferencesManager.getInstance(context).themeSkin.value == com.example.util.ThemeSkin.NOTHING_OS
+    } catch (_: Exception) {
+        false
+    }
+    views.setInt(
+        R.id.widget_pedometer_container,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
+    )
+    views.setInt(
+        R.id.widget_refresh,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_cta_bg else R.drawable.widget_cta_bg
+    )
 
     val launchIntent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

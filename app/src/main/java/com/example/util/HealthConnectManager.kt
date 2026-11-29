@@ -15,9 +15,13 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -51,13 +55,15 @@ class HealthConnectManager(private val context: Context) {
 
     private val tag = "HealthConnectManager"
 
-    val permissions: Set<String> = setOf(
-        HealthPermission.getReadPermission(StepsRecord::class),
-        HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
-        HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
-        HealthPermission.getReadPermission(WeightRecord::class),
-        HealthPermission.getWritePermission(WeightRecord::class)
-    )
+    val permissions: Set<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        setOf(
+            HealthPermission.getReadPermission(StepsRecord::class),
+            HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+            HealthPermission.getReadPermission(WeightRecord::class),
+            HealthPermission.getWritePermission(WeightRecord::class)
+        )
+    }
 
     @Volatile
     private var cachedClient: HealthConnectClient? = null
@@ -99,9 +105,9 @@ class HealthConnectManager(private val context: Context) {
     /**
      * Returns true if any required health data permissions have been granted.
      */
-    suspend fun checkPermissionsGranted(): Boolean {
-        val client = getOrCreateClient() ?: return false
-        return try {
+    suspend fun checkPermissionsGranted(): Boolean = withContext(Dispatchers.IO) {
+        val client = getOrCreateClient() ?: return@withContext false
+        try {
             val granted = client.permissionController.getGrantedPermissions()
             val hasPermission = granted.any { permissions.contains(it) }
             _isAuthorized.value = hasPermission
@@ -145,34 +151,47 @@ class HealthConnectManager(private val context: Context) {
     /**
      * Syncs health data for a given date (defaulting to today).
      */
-    suspend fun syncDailyData(targetDate: LocalDate = LocalDate.now()): Result<HealthConnectDailyData> {
+    suspend fun syncDailyData(targetDate: LocalDate = LocalDate.now()): Result<HealthConnectDailyData> = withContext(Dispatchers.IO) {
         val client = getOrCreateClient()
-            ?: return Result.failure(IllegalStateException("Health Connect is not available on this device"))
+            ?: return@withContext Result.failure(IllegalStateException("Health Connect is not available on this device"))
 
         val startOfDay = targetDate.atStartOfDay(ZoneId.systemDefault()).toInstant()
         val endOfDay = startOfDay.plus(1, ChronoUnit.DAYS)
 
-        return try {
+        try {
             val granted = try { client.permissionController.getGrantedPermissions() } catch (_: Exception) { emptySet() }
-            val steps = if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) {
-                readSteps(client, startOfDay, endOfDay)
-            } else 0L
+            _isAuthorized.value = granted.any { permissions.contains(it) }
+            if (granted.isEmpty()) {
+                val emptyData = HealthConnectDailyData(lastSyncTime = Instant.now())
+                _dailyData.value = emptyData
+                return@withContext Result.success(emptyData)
+            }
 
+            val hasSteps = granted.contains(HealthPermission.getReadPermission(StepsRecord::class))
             val hasTotalCalories = granted.contains(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class))
             val hasActiveCalories = granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))
-            val calories = if (hasTotalCalories || hasActiveCalories) {
-                readCaloriesBurned(
-                    client = client,
-                    startTime = startOfDay,
-                    endTime = endOfDay,
-                    includeTotal = hasTotalCalories,
-                    includeActive = hasActiveCalories
-                )
-            } else 0.0
+            val hasWeight = granted.contains(HealthPermission.getReadPermission(WeightRecord::class))
 
-            val weight = if (granted.contains(HealthPermission.getReadPermission(WeightRecord::class))) {
-                readLatestWeight(client)
-            } else null
+            val (steps, calories, weight) = coroutineScope {
+                val stepsDeferred = async {
+                    if (hasSteps) readSteps(client, startOfDay, endOfDay) else 0L
+                }
+                val caloriesDeferred = async {
+                    if (hasTotalCalories || hasActiveCalories) {
+                        readCaloriesBurned(
+                            client = client,
+                            startTime = startOfDay,
+                            endTime = endOfDay,
+                            includeTotal = hasTotalCalories,
+                            includeActive = hasActiveCalories
+                        )
+                    } else 0.0
+                }
+                val weightDeferred = async {
+                    if (hasWeight) readLatestWeight(client) else null
+                }
+                Triple(stepsDeferred.await(), caloriesDeferred.await(), weightDeferred.await())
+            }
 
             val updatedData = HealthConnectDailyData(
                 steps = steps,
@@ -275,11 +294,11 @@ class HealthConnectManager(private val context: Context) {
     suspend fun writeWeight(
         weightKg: Double,
         time: Instant = Instant.now()
-    ): Result<Unit> {
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         val client = getOrCreateClient()
-            ?: return Result.failure(IllegalStateException("Health Connect is not available on this device"))
+            ?: return@withContext Result.failure(IllegalStateException("Health Connect is not available on this device"))
 
-        return try {
+        try {
             val record = WeightRecord(
                 weight = Mass.kilograms(weightKg),
                 time = time,

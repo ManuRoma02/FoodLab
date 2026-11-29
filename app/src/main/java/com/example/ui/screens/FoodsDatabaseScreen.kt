@@ -108,6 +108,16 @@ import com.example.ui.theme.NothingSurface
 import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingDivider
+import com.example.ui.theme.NothingEmptyState
+import com.example.ui.theme.NothingLoadingIndicator
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingScreenTopBar
+import com.example.ui.theme.NothingSectionHeader
+import com.example.ui.theme.NothingSegmentedControl
+import com.example.ui.theme.NothingSurfaceCard
+import com.example.ui.theme.NothingTextField
 import com.example.ui.theme.NothingTextDisabled
 import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.NothingTextPrimary
@@ -178,10 +188,11 @@ fun FoodsDatabaseScreen(
         }
         val selectedFood = selectedFromResults ?: fetchedSelectedFood
 
+        val isNothing = MaterialTheme.isNothingOs
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
                 .imePadding()
         ) {
             // Left Pane (42% width)
@@ -189,34 +200,60 @@ fun FoodsDatabaseScreen(
                 modifier = Modifier
                     .weight(0.42f)
                     .fillMaxHeight()
-                    .padding(16.dp)
+                    .then(if (isNothing) Modifier else Modifier.padding(16.dp))
             ) {
-                FoodLabScreenHeader(
-                    title = "Alimenti",
-                    subtitle = "Database e Ricerca"
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                if (isNothing) {
+                    NothingScreenTopBar(
+                        title = "Alimenti",
+                        subtitle = "Database e Ricerca",
+                        showLiveDot = true
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                        FoodsListContent(
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = viewModel::updateSearchQuery,
+                            selectedFilter = selectedFilter,
+                            onFilterChange = { selectedFilter = it },
+                            displayedResults = displayedResults,
+                            isSearchLoading = isSearchLoading,
+                            onNavigateToCreateFood = onNavigateToCreateFood,
+                            onNavigateToCreateRecipe = onNavigateToCreateRecipe,
+                            onNavigateToRecipes = onNavigateToRecipes,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            selectedFoodId = selectedFoodId,
+                            onFoodClick = { food -> selectedFoodId = food.id },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else {
+                    FoodLabScreenHeader(
+                        title = "Alimenti",
+                        subtitle = "Database e Ricerca"
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                FoodsListContent(
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = viewModel::updateSearchQuery,
-                    selectedFilter = selectedFilter,
-                    onFilterChange = { selectedFilter = it },
-                    displayedResults = displayedResults,
-                    isSearchLoading = isSearchLoading,
-                    onNavigateToCreateFood = onNavigateToCreateFood,
-                    onNavigateToCreateRecipe = onNavigateToCreateRecipe,
-                    onNavigateToRecipes = onNavigateToRecipes,
-                    onToggleFavorite = viewModel::toggleFavorite,
-                    selectedFoodId = selectedFoodId,
-                    onFoodClick = { food -> selectedFoodId = food.id },
-                    modifier = Modifier.weight(1f)
-                )
+                    FoodsListContent(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = viewModel::updateSearchQuery,
+                        selectedFilter = selectedFilter,
+                        onFilterChange = { selectedFilter = it },
+                        displayedResults = displayedResults,
+                        isSearchLoading = isSearchLoading,
+                        onNavigateToCreateFood = onNavigateToCreateFood,
+                        onNavigateToCreateRecipe = onNavigateToCreateRecipe,
+                        onNavigateToRecipes = onNavigateToRecipes,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        selectedFoodId = selectedFoodId,
+                        onFoodClick = { food -> selectedFoodId = food.id },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             VerticalDivider(
                 modifier = Modifier.fillMaxHeight(),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                color = if (isNothing) NothingBorderVisible else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
 
             // Right Pane (58% width)
@@ -228,23 +265,51 @@ fun FoodsDatabaseScreen(
                 val currentDetailFood = selectedFood
                 if (currentDetailFood != null) {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        FoodLabScreenHeader(
-                            title = currentDetailFood.name,
-                            subtitle = currentDetailFood.brand.ifEmpty { "Valori nutrizionali per porzione" },
-                            modifier = Modifier.padding(16.dp),
-                            trailing = {
-                                IconButton(onClick = { viewModel.toggleFavorite(currentDetailFood) }) {
-                                    Icon(
-                                        imageVector = if (currentDetailFood.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        contentDescription = "Preferito",
-                                        tint = if (currentDetailFood.isFavorite) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                        if (isNothing) {
+                            NothingScreenTopBar(
+                                title = currentDetailFood.name,
+                                subtitle = currentDetailFood.brand.ifEmpty { "Valori nutrizionali // 100g" },
+                                trailingAction = {
+                                    IconButton(onClick = { viewModel.toggleFavorite(currentDetailFood) }) {
+                                        Icon(
+                                            imageVector = if (currentDetailFood.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            contentDescription = "Preferito",
+                                            tint = if (currentDetailFood.isFavorite) NothingRed else NothingTextSecondary
+                                        )
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        } else {
+                            FoodLabScreenHeader(
+                                title = currentDetailFood.name,
+                                subtitle = currentDetailFood.brand.ifEmpty { "Valori nutrizionali per porzione" },
+                                modifier = Modifier.padding(16.dp),
+                                trailing = {
+                                    IconButton(onClick = { viewModel.toggleFavorite(currentDetailFood) }) {
+                                        Icon(
+                                            imageVector = if (currentDetailFood.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                            contentDescription = "Preferito",
+                                            tint = if (currentDetailFood.isFavorite) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            )
+                        }
                         FoodDetailCardContent(
                             food = currentDetailFood,
                             modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else if (isNothing) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        NothingEmptyState(
+                            title = "Seleziona un alimento",
+                            description = "Seleziona un elemento dalla lista per visualizzare macronutrienti, calorie e porzioni."
                         )
                     }
                 } else {
@@ -282,38 +347,68 @@ fun FoodsDatabaseScreen(
         }
     } else {
         // Single Pane Layout (Compact Phones)
+        val isNothing = MaterialTheme.isNothingOs
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
                 .imePadding()
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                    .weight(1f)
-            ) {
-                FoodLabScreenHeader(
+            if (isNothing) {
+                NothingScreenTopBar(
                     title = "Alimenti",
-                    subtitle = "Cerca, preferiti e piatti personalizzati"
+                    subtitle = "Database // Preferiti // Ricette",
+                    showLiveDot = true
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                        .weight(1f)
+                ) {
+                    FoodsListContent(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = viewModel::updateSearchQuery,
+                        selectedFilter = selectedFilter,
+                        onFilterChange = { selectedFilter = it },
+                        displayedResults = displayedResults,
+                        isSearchLoading = isSearchLoading,
+                        onNavigateToCreateFood = onNavigateToCreateFood,
+                        onNavigateToCreateRecipe = onNavigateToCreateRecipe,
+                        onNavigateToRecipes = onNavigateToRecipes,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        selectedFoodId = null,
+                        onFoodClick = { food -> onFoodSelected(food.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .weight(1f)
+                ) {
+                    FoodLabScreenHeader(
+                        title = "Alimenti",
+                        subtitle = "Cerca, preferiti e piatti personalizzati"
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                FoodsListContent(
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = viewModel::updateSearchQuery,
-                    selectedFilter = selectedFilter,
-                    onFilterChange = { selectedFilter = it },
-                    displayedResults = displayedResults,
-                    isSearchLoading = isSearchLoading,
-                    onNavigateToCreateFood = onNavigateToCreateFood,
-                    onNavigateToCreateRecipe = onNavigateToCreateRecipe,
-                    onNavigateToRecipes = onNavigateToRecipes,
-                    onToggleFavorite = viewModel::toggleFavorite,
-                    selectedFoodId = null,
-                    onFoodClick = { food -> onFoodSelected(food.id) },
-                    modifier = Modifier.weight(1f)
-                )
+                    FoodsListContent(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = viewModel::updateSearchQuery,
+                        selectedFilter = selectedFilter,
+                        onFilterChange = { selectedFilter = it },
+                        displayedResults = displayedResults,
+                        isSearchLoading = isSearchLoading,
+                        onNavigateToCreateFood = onNavigateToCreateFood,
+                        onNavigateToCreateRecipe = onNavigateToCreateRecipe,
+                        onNavigateToRecipes = onNavigateToRecipes,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        selectedFoodId = null,
+                        onFoodClick = { food -> onFoodSelected(food.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -339,6 +434,123 @@ private fun FoodsListContent(
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
     Column(modifier = modifier) {
+        if (isNothing) {
+            NothingTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = "Cerca alimento, marca, barcode...",
+                isUnderlineStyle = false,
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Cerca",
+                        tint = NothingTextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                trailingContent = if (searchQuery.isNotBlank()) {
+                    {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clickable { onSearchQueryChange("") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cancella ricerca",
+                                tint = NothingTextSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else null
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val filterKeys = listOf("TUTTI", "I MIEI CIBI", "RICETTE", "PREFERITI")
+            val filterLabels = listOf("Tutti", "Miei", "Ricette", "Preferiti")
+            val selectedIndex = filterKeys.indexOf(selectedFilter).coerceAtLeast(0)
+            NothingSegmentedControl(
+                options = filterLabels,
+                selectedIndex = selectedIndex,
+                onSelect = { idx -> onFilterChange(filterKeys[idx]) }
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 140.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "database_header", contentType = "database_header") {
+                    NothingSurfaceCard {
+                        NothingSectionHeader(
+                            title = "Alimenti e ricette",
+                            trailingText = "${displayedResults.size} ELEMENTI"
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            NothingPillButton(
+                                text = "+ Alimento",
+                                onClick = onNavigateToCreateFood,
+                                isPrimary = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NothingPillButton(
+                                text = "Ricette",
+                                onClick = onNavigateToRecipes,
+                                isPrimary = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                if (isSearchLoading) {
+                    item(key = "database_loading", contentType = "database_loading") {
+                        NothingSurfaceCard {
+                            NothingLoadingIndicator(label = "RICERCA DATABASE...")
+                        }
+                    }
+                } else if (displayedResults.isEmpty()) {
+                    item(key = "database_empty", contentType = "database_empty") {
+                        NothingSurfaceCard {
+                            NothingEmptyState(
+                                title = "Nessun alimento trovato",
+                                description = "Modifica i filtri o aggiungi un nuovo alimento."
+                            )
+                        }
+                    }
+                } else {
+                    items(items = displayedResults, key = { it.id }, contentType = { "database_food" }) { food ->
+                        val isSelected = selectedFoodId != null && selectedFoodId == food.id
+                        val itemModifier = if (isSelected) {
+                            Modifier
+                                .fillMaxWidth()
+                                .border(1.5.dp, NothingTextDisplay, RoundedCornerShape(16.dp))
+                        } else {
+                            Modifier.fillMaxWidth()
+                        }
+                        Box(modifier = itemModifier) {
+                            SearchResultCard(
+                                food = food,
+                                showAddIcon = false,
+                                onClick = { onFoodClick(food) },
+                                onToggleFavorite = { onToggleFavorite(food) }
+                            )
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
+
         val searchShape = when {
             isNothing -> RoundedCornerShape(12.dp)
             isNeo -> RoundedCornerShape(10.dp)
@@ -497,7 +709,7 @@ private fun FoodsListContent(
             contentPadding = PaddingValues(bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
+            item(key = "database_header", contentType = "database_header") {
                 FoodLabSectionCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -515,7 +727,7 @@ private fun FoodsListContent(
             }
 
             if (isSearchLoading) {
-                item {
+                item(key = "database_loading", contentType = "database_loading") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -528,7 +740,7 @@ private fun FoodsListContent(
                     }
                 }
             } else if (displayedResults.isEmpty()) {
-                item {
+                item(key = "database_empty", contentType = "database_empty") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import com.example.ui.foundation.AppleSprings
 import com.example.ui.foundation.animatorDurationScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -17,17 +18,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,16 +56,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ui.foundation.appleSpring
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorder
+import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.nothingDotGridBackground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val QuantumBgColor = Color(0xFF0C0E12)
@@ -119,10 +133,12 @@ fun AppLoadingScreen(
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val isNothing = MaterialTheme.isNothingOs
+    val motionAllowed = animatorDurationScale() > 0f
 
     // Lifecycles: Entrance & Exit Animators
-    val entranceScale = remember { Animatable(0.93f) }
-    val entranceAlpha = remember { Animatable(0f) }
+    val entranceScale = remember { Animatable(if (isNothing || !motionAllowed) 1f else 0.94f) }
+    val entranceAlpha = remember { Animatable(if (!motionAllowed) 1f else 0f) }
     val exitScale = remember { Animatable(1f) }
     val exitAlpha = remember { Animatable(1f) }
 
@@ -130,6 +146,7 @@ fun AppLoadingScreen(
     val progress = remember { Animatable(0f) }
     val orbitRadiusMultiplier = remember { Animatable(1f) }
     val bloomAlpha = remember { Animatable(0f) }
+    var isExiting by remember { mutableStateOf(false) }
 
     // Ensure onLoadingComplete is called exactly once
     val currentOnLoadingComplete by rememberUpdatedState(onLoadingComplete)
@@ -143,127 +160,81 @@ fun AppLoadingScreen(
         }
     }
 
-    // Continuous rotation animation
-    val motionAllowed = animatorDurationScale() > 0f
-    val infiniteTransition = rememberInfiniteTransition(label = "quantum_engine")
+    // Master Timeline Sequencing Pipeline (<650ms total; instant skip when reduced motion is active)
+    LaunchedEffect(isNothing, motionAllowed) {
+        if (!motionAllowed) {
+            progress.snapTo(1f)
+            completeOnce()
+            return@LaunchedEffect
+        }
 
-    val t by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = if (motionAllowed) (2f * PI).toFloat() else 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "core_t"
-    )
-
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = if (motionAllowed) 0.70f else 0.85f,
-        targetValue = if (motionAllowed) 1.0f else 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
-
-    val proteinOrbitAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = if (motionAllowed) 360f else 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "protein_angle"
-    )
-
-    val carbOrbitAngle by infiniteTransition.animateFloat(
-        initialValue = 360f,
-        targetValue = if (motionAllowed) 0f else 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "carb_angle"
-    )
-
-    val fatOrbitAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = if (motionAllowed) 360f else 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "fat_angle"
-    )
-
-    // Master Timeline Sequencing Pipeline
-    LaunchedEffect(Unit) {
-        // Safety guard: Fallback timeout ensuring completion even if animations are interrupted
         val safetyTimeoutJob = launch {
-            delay(2200)
+            delay(900)
             completeOnce()
         }
 
         try {
-            // Phase 1 (0 - 280ms): Entrance scale (0.93f -> 1.0f) and alpha (0f -> 1f)
-            val entranceSpring = appleSpring<Float>(dampingRatio = 0.72f, stiffness = 280f)
-            launch {
-                entranceScale.animateTo(
+            if (isNothing) {
+                // Mechanical percussive boot sequence (100ms fade in + 420ms segmented fill + 90ms fade out)
+                launch {
+                    entranceAlpha.animateTo(1f, AppleSprings.nothingEnterTween(100))
+                }
+                progress.animateTo(
                     targetValue = 1f,
-                    animationSpec = entranceSpring
+                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
                 )
-            }
-            launch {
-                entranceAlpha.animateTo(
+                isExiting = true
+                exitAlpha.animateTo(0f, AppleSprings.nothingExitTween(90))
+            } else {
+                // Phase 1 & 2 (0 - 430ms): Crisp overlapped entrance + progress fill
+                launch {
+                    entranceScale.animateTo(1f, animationSpec = AppleSprings.SnappyFloat)
+                }
+                launch {
+                    entranceAlpha.animateTo(1f, animationSpec = tween(110, easing = FastOutSlowInEasing))
+                }
+                progress.animateTo(
                     targetValue = 1f,
-                    animationSpec = entranceSpring
+                    animationSpec = tween(durationMillis = 430, easing = FastOutSlowInEasing)
                 )
-            }
 
-            // Phase 2 (280 - 1300ms): Continuous rotation and progress (0f -> 1f)
-            delay(280)
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 1020, easing = FastOutSlowInEasing)
-            )
+                // Phase 3 (430 - 510ms): Quantum lock convergence
+                try {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                } catch (_: Exception) {}
 
-            // Phase 3 (1300 - 1550ms): Quantum lock convergence
-            try {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            } catch (_: Exception) {}
+                launch {
+                    orbitRadiusMultiplier.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing)
+                    )
+                }
+                launch {
+                    bloomAlpha.animateTo(
+                        targetValue = 0.6f,
+                        animationSpec = tween(durationMillis = 40, easing = FastOutLinearInEasing)
+                    )
+                    bloomAlpha.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 50, easing = LinearOutSlowInEasing)
+                    )
+                }
+                delay(80)
 
-            launch {
-                orbitRadiusMultiplier.animateTo(
+                // Phase 4 (510 - 600ms): Fast optical exit (disables infinite loops)
+                isExiting = true
+                launch {
+                    exitScale.animateTo(
+                        targetValue = 1.04f,
+                        animationSpec = tween(durationMillis = 90, easing = FastOutLinearInEasing)
+                    )
+                }
+                exitAlpha.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 90, easing = FastOutLinearInEasing)
                 )
             }
-            launch {
-                bloomAlpha.animateTo(
-                    targetValue = 0.7f,
-                    animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing)
-                )
-                bloomAlpha.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 150, easing = LinearOutSlowInEasing)
-                )
-            }
-            delay(250)
 
-            // Phase 4 (1550 - 1750ms): Optical exit
-            launch {
-                exitScale.animateTo(
-                    targetValue = 1.06f,
-                    animationSpec = tween(durationMillis = 200, easing = FastOutLinearInEasing)
-                )
-            }
-            exitAlpha.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = 200, easing = FastOutLinearInEasing)
-            )
-
-            // Completion
             safetyTimeoutJob.cancel()
             completeOnce()
         } catch (e: CancellationException) {
@@ -271,6 +242,148 @@ fun AppLoadingScreen(
         } catch (_: Exception) {
             completeOnce()
         }
+    }
+
+    if (isNothing) {
+        // Nothing OS: flat OLED dot-matrix mechanical boot sequence without floating/glowing gradients
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("quantum_loading_root")
+                .background(NothingBlack)
+                .nothingDotGridBackground()
+                .graphicsLayer {
+                    alpha = exitAlpha.value * entranceAlpha.value
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.padding(horizontal = 24.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(NothingRed)
+                    )
+                    Text(
+                        text = "FOODLAB",
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 24.sp,
+                        letterSpacing = 3.sp,
+                        color = NothingTextDisplay
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "[BOOTING...]",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    letterSpacing = 2.sp,
+                    color = NothingTextSecondary
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                // Mechanical 16-segment progress bar rendered purely on Canvas
+                Canvas(
+                    modifier = Modifier
+                        .width(196.dp)
+                        .height(8.dp)
+                ) {
+                    val segments = 16
+                    val gapPx = 2.dp.toPx()
+                    val segWidth = (size.width - gapPx * (segments - 1)) / segments
+                    val filledCount = (progress.value.coerceIn(0f, 1f) * segments).roundToInt()
+                    for (i in 0 until segments) {
+                        val color = when {
+                            i == filledCount - 1 && filledCount < segments -> NothingRed
+                            i < filledCount -> NothingTextDisplay
+                            else -> NothingBorder
+                        }
+                        drawRect(
+                            color = color,
+                            topLeft = Offset(i * (segWidth + gapPx), 0f),
+                            size = Size(segWidth, size.height)
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // Continuous rotation animation: strictly disabled when exiting or reduced motion is active
+    val runInfiniteOrbits = motionAllowed && !isExiting
+    val tState: State<Float>
+    val glowPulseState: State<Float>
+    val proteinOrbitAngleState: State<Float>
+    val carbOrbitAngleState: State<Float>
+    val fatOrbitAngleState: State<Float>
+
+    if (runInfiniteOrbits) {
+        val infiniteTransition = rememberInfiniteTransition(label = "quantum_engine")
+        tState = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(2800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "core_t"
+        )
+        glowPulseState = infiniteTransition.animateFloat(
+            initialValue = 0.70f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "glow_pulse"
+        )
+        proteinOrbitAngleState = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "protein_angle"
+        )
+        carbOrbitAngleState = infiniteTransition.animateFloat(
+            initialValue = 360f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "carb_angle"
+        )
+        fatOrbitAngleState = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "fat_angle"
+        )
+    } else {
+        tState = remember { mutableFloatStateOf(0f) }
+        glowPulseState = remember { mutableFloatStateOf(0.85f) }
+        proteinOrbitAngleState = remember { mutableFloatStateOf(0f) }
+        carbOrbitAngleState = remember { mutableFloatStateOf(360f) }
+        fatOrbitAngleState = remember { mutableFloatStateOf(0f) }
     }
 
     // Cached stroke and brush objects to eliminate draw allocations
@@ -352,7 +465,7 @@ fun AppLoadingScreen(
             ) {
                 // Background Glow, Orbits and Bloom Flash
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val coreBobPx = (sin(t) * 4.dp.toPx())
+                    val coreBobPx = (sin(tState.value) * 4.dp.toPx())
                     val centerOffset = Offset(size.width / 2f, size.height / 2f + coreBobPx)
                     val mult = orbitRadiusMultiplier.value
 
@@ -364,7 +477,7 @@ fun AppLoadingScreen(
                             brush = ambientGlowBrush,
                             radius = glowRadiusPx,
                             center = Offset.Zero,
-                            alpha = glowPulse
+                            alpha = glowPulseState.value
                         )
                     }
 
@@ -455,7 +568,7 @@ fun AppLoadingScreen(
                         inclinationDeg = 35f,
                         rxDp = 100f,
                         ryDp = 38f,
-                        particleAngleDeg = proteinOrbitAngle + progress.value * 180f
+                        particleAngleDeg = proteinOrbitAngleState.value + progress.value * 180f
                     )
 
                     // Carb: -40°, rx 90.dp, ry 34.dp
@@ -465,7 +578,7 @@ fun AppLoadingScreen(
                         inclinationDeg = -40f,
                         rxDp = 90f,
                         ryDp = 34f,
-                        particleAngleDeg = carbOrbitAngle - progress.value * 180f
+                        particleAngleDeg = carbOrbitAngleState.value - progress.value * 180f
                     )
 
                     // Fat: 0° equatorial, rx 110.dp, ry 30.dp
@@ -475,7 +588,7 @@ fun AppLoadingScreen(
                         inclinationDeg = 0f,
                         rxDp = 110f,
                         ryDp = 30f,
-                        particleAngleDeg = fatOrbitAngle + progress.value * 240f
+                        particleAngleDeg = fatOrbitAngleState.value + progress.value * 240f
                     )
 
                     // 3. Convergence Bloom Flash
@@ -500,7 +613,7 @@ fun AppLoadingScreen(
                     modifier = Modifier
                         .size(72.dp)
                         .graphicsLayer {
-                            translationY = sin(t) * 4.dp.toPx()
+                            translationY = sin(tState.value) * 4.dp.toPx()
                         },
                     contentScale = ContentScale.Fit
                 )

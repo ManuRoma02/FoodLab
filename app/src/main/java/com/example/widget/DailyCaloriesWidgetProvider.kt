@@ -98,6 +98,21 @@ private fun dailyPercentageOf(consumed: Int, target: Int): Int {
 
 internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_daily_calories)
+    val isNothing = try {
+        com.example.util.PreferencesManager.getInstance(context).themeSkin.value == com.example.util.ThemeSkin.NOTHING_OS
+    } catch (_: Exception) {
+        false
+    }
+    views.setInt(
+        R.id.widget_container,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
+    )
+    views.setInt(
+        R.id.btn_add_food,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_cta_bg else R.drawable.widget_cta_bg
+    )
     
     // Clicking the widget container opens Home (Dashboard)
     val appIntent = Intent(context, MainActivity::class.java).apply {

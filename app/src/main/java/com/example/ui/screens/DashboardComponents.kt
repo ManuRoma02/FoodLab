@@ -64,13 +64,18 @@ import com.example.ui.theme.foodLabCardBorder
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
@@ -190,6 +195,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.example.util.MealTypes
 
 private val MealEaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+private val DayNameFormatter = ThreadLocal.withInitial { SimpleDateFormat("EEE", Locale.getDefault()) }
+private val DayNumberFormatter = ThreadLocal.withInitial { SimpleDateFormat("dd", Locale.getDefault()) }
+private val ItalianStreakDateFormatter = ThreadLocal.withInitial { SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN) }
 
 @Composable
 fun CompactWeightChip(
@@ -584,12 +592,10 @@ fun SmoothProgressRail(
     val railTrackBg = if (isNeo) Color(0xFFE2DBCB) else MaterialTheme.colorScheme.surfaceContainerLow
     val railBorder = if (isNeo) Modifier.border(1.dp, Color.Black, railShape) else Modifier
 
-    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+    val motionAllowed = animatorDurationScale() > 0f
+    val animProgressState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = appleSpring(
-            dampingRatio = 0.75f,
-            stiffness = 300f
-        ),
+        animationSpec = if (motionAllowed) AppleSprings.DefaultFloat else snap(),
         label = "SmoothProgressRail"
     )
 
@@ -605,7 +611,7 @@ fun SmoothProgressRail(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = animatedProgress
+                    scaleX = animProgressState.value
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                 }
                 .clip(railShape)
@@ -783,7 +789,7 @@ fun MealItemRow(
                         alpha = if (isBeingDragged) 0.30f else 1.0f
                     }
                     .background(effectiveRowBg)
-                    .onGloballyPositioned { coords ->
+                    .onPlaced { coords ->
                         itemCoordinates = coords
                     }
                     .then(
@@ -970,7 +976,7 @@ fun QuickFavoritesRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(horizontal = 2.dp)
         ) {
-            items(favoriteFoods, key = { it.id }) { food ->
+            items(favoriteFoods, key = { it.id }, contentType = { "favorite_food" }) { food ->
                 val servingGrams = if (food.defaultServingSize > 0) food.defaultServingSize else 100
                 val cals = food.caloriesPer100g * servingGrams / 100
                 val favShape = when {
@@ -1046,18 +1052,20 @@ fun AnimatedMacroLineChart(title: String, data: List<Float>, labels: List<String
     val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
     val valueStyle = MaterialTheme.typography.labelSmall.copy(color = color, fontWeight = FontWeight.Bold)
     val reveal = remember(data) { androidx.compose.animation.core.Animatable(0f) }
+    val motionAllowed = animatorDurationScale() > 0f
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val surfaceColor = MaterialTheme.colorScheme.surface
 
-    LaunchedEffect(data) {
-        reveal.snapTo(0f)
-        reveal.animateTo(
-            targetValue = 1f,
-            animationSpec = appleSpring(
-                dampingRatio = 0.75f,
-                stiffness = 300f
+    LaunchedEffect(data, motionAllowed) {
+        if (!motionAllowed) {
+            reveal.snapTo(1f)
+        } else {
+            reveal.snapTo(0f)
+            reveal.animateTo(
+                targetValue = 1f,
+                animationSpec = AppleSprings.DefaultFloat
             )
-        )
+        }
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1072,151 +1080,160 @@ fun AnimatedMacroLineChart(title: String, data: List<Float>, labels: List<String
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
-            Canvas(
+            Spacer(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 18.dp, vertical = 18.dp)
-            ) {
-                val pCount = data.size
-                if (pCount > 0) {
-                    val stepX = if (pCount > 1) size.width / (pCount - 1) else size.width / 2f
-                    val topMargin = 12.dp.toPx()
-                    val bottomMargin = 18.dp.toPx()
-                    val availableHeight = size.height - topMargin - bottomMargin
-                    val points = data.mapIndexed { idx, value ->
-                        val ratio = if (maxVal > 0) value / maxVal else 0f
-                        val x = if (pCount > 1) idx * stepX else size.width / 2f
-                        val y = size.height - bottomMargin - (ratio * availableHeight)
-                        Offset(x, y)
-                    }
-
-                    for (i in 0 until 4) {
-                        val y = topMargin + (availableHeight / 3f) * i
-                        drawLine(
-                            color = outlineColor.copy(alpha = 0.15f),
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                    }
-
-                    val revealPoints = ((pCount - 1) * reveal.value).coerceAtLeast(0f)
-                    val wholeSegments = revealPoints.toInt().coerceAtMost((pCount - 1).coerceAtLeast(0))
-                    val partial = revealPoints - wholeSegments
-
-                    if (pCount > 1) {
-                        for (i in 0 until wholeSegments) {
-                            drawLine(
-                                color = color.copy(alpha = 0.82f),
-                                start = points[i],
-                                end = points[i + 1],
-                                strokeWidth = 3.dp.toPx(),
-                                cap = androidx.compose.ui.graphics.StrokeCap.Round
-                            )
-                        }
-                        if (wholeSegments < pCount - 1 && partial > 0f) {
-                            val start = points[wholeSegments]
-                            val end = points[wholeSegments + 1]
-                            val partialPoint = Offset(
-                                x = start.x + (end.x - start.x) * partial,
-                                y = start.y + (end.y - start.y) * partial
-                            )
-                            drawLine(
-                                color = color.copy(alpha = 0.82f),
-                                start = start,
-                                end = partialPoint,
-                                strokeWidth = 3.dp.toPx(),
-                                cap = androidx.compose.ui.graphics.StrokeCap.Round
-                            )
-                        }
-                    }
-
-                    val areaPath = Path().apply {
-                        if (pCount == 1) {
-                            moveTo(points[0].x, size.height - bottomMargin)
-                            lineTo(points[0].x, points[0].y)
-                            lineTo(points[0].x + 1f, points[0].y)
-                            lineTo(points[0].x + 1f, size.height - bottomMargin)
-                            close()
-                        } else {
-                            moveTo(points[0].x, size.height - bottomMargin)
-                            lineTo(points[0].x, points[0].y)
-                            for (i in 1..wholeSegments) {
-                                lineTo(points[i].x, points[i].y)
+                    .drawWithCache {
+                        val pCount = data.size
+                        val topMargin = 12.dp.toPx()
+                        val bottomMargin = 18.dp.toPx()
+                        val availableHeight = size.height - topMargin - bottomMargin
+                        val stepX = if (pCount > 1) size.width / (pCount - 1) else size.width / 2f
+                        val points = if (pCount > 0) {
+                            List(pCount) { idx ->
+                                val ratio = if (maxVal > 0f) data[idx] / maxVal else 0f
+                                val x = if (pCount > 1) idx * stepX else size.width / 2f
+                                val y = size.height - bottomMargin - (ratio * availableHeight)
+                                Offset(x, y)
                             }
-                            if (wholeSegments < pCount - 1 && partial > 0f) {
-                                val start = points[wholeSegments]
-                                val end = points[wholeSegments + 1]
-                                val partialPoint = Offset(
-                                    x = start.x + (end.x - start.x) * partial,
-                                    y = start.y + (end.y - start.y) * partial
-                                )
-                                lineTo(partialPoint.x, partialPoint.y)
-                            }
-                            lineTo(if (wholeSegments < pCount - 1 && partial > 0f) {
-                                val start = points[wholeSegments]
-                                val end = points[wholeSegments + 1]
-                                start.x + (end.x - start.x) * partial
-                            } else {
-                                points[minOf(wholeSegments, points.lastIndex)].x
-                            }, size.height - bottomMargin)
-                            close()
-                        }
-                    }
+                        } else emptyList()
 
-                    drawPath(
-                        path = areaPath,
-                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        val areaPath = Path()
+                        val gridStrokePx = 1.dp.toPx()
+                        val lineStrokePx = 3.dp.toPx()
+                        val outerDotPx = 5.dp.toPx()
+                        val innerDotPx = 2.dp.toPx()
+                        val gridColor = outlineColor.copy(alpha = 0.15f)
+                        val lineColor = color.copy(alpha = 0.82f)
+                        val areaBrush = Brush.verticalGradient(
                             colors = listOf(color.copy(alpha = 0.28f), color.copy(alpha = 0.02f))
                         )
-                    )
-
-                    val visibleLabelStep = when {
-                        pCount <= 4 -> 1
-                        pCount <= 8 -> 2
-                        else -> kotlin.math.ceil(pCount / 4f).toInt().coerceAtLeast(2)
-                    }
-
-                    points.take((wholeSegments + 1).coerceAtMost(points.size)).forEachIndexed { index, pt ->
-                        drawCircle(
-                            color = color,
-                            radius = 5.dp.toPx(),
-                            center = pt
-                        )
-                        drawCircle(
-                            color = surfaceColor,
-                            radius = 2.dp.toPx(),
-                            center = pt
-                        )
-
-                        val shouldLabel = index == 0 || index == points.lastIndex || index % visibleLabelStep == 0
-                        if (!shouldLabel) return@forEachIndexed
-
-                        val vText = if (suffix.isNotBlank()) "${data[index].toInt()}$suffix" else data[index].toInt().toString()
-                        val measuredText = textMeasurer.measure(text = vText, style = valueStyle)
+                        val chipBgColor = surfaceColor.copy(alpha = 0.92f)
+                        val chipCorner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                        val visibleLabelStep = when {
+                            pCount <= 4 -> 1
+                            pCount <= 8 -> 2
+                            else -> kotlin.math.ceil(pCount / 4f).toInt().coerceAtLeast(2)
+                        }
                         val chipPaddingX = 5.dp.toPx()
                         val chipPaddingY = 3.dp.toPx()
-                        val chipWidth = measuredText.size.width + chipPaddingX * 2f
-                        val chipHeight = measuredText.size.height + chipPaddingY * 2f
-                        val preferredY = pt.y - chipHeight - 8.dp.toPx()
-                        val chipX = (pt.x - chipWidth / 2f).coerceIn(2.dp.toPx(), size.width - chipWidth - 2.dp.toPx())
-                        val chipY = preferredY.coerceIn(2.dp.toPx(), size.height - bottomMargin - chipHeight - 2.dp.toPx())
-                        drawRoundRect(
-                            color = surfaceColor.copy(alpha = 0.92f),
-                            topLeft = Offset(chipX, chipY),
-                            size = androidx.compose.ui.geometry.Size(chipWidth, chipHeight),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                        )
-                        drawText(
-                            textLayoutResult = measuredText,
-                            topLeft = Offset(
-                                x = chipX + chipPaddingX,
-                                y = chipY + chipPaddingY
-                            )
-                        )
+                        val minChipX = 2.dp.toPx()
+                        val minChipY = 2.dp.toPx()
+                        val chipGap = 8.dp.toPx()
+                        val labelsByIndex = points.mapIndexed { index, pt ->
+                            val shouldLabel = index == 0 || index == points.lastIndex || index % visibleLabelStep == 0
+                            if (!shouldLabel) null
+                            else {
+                                val vText = if (suffix.isNotBlank()) "${data[index].toInt()}$suffix" else data[index].toInt().toString()
+                                val measuredText = textMeasurer.measure(text = vText, style = valueStyle)
+                                val chipWidth = measuredText.size.width + chipPaddingX * 2f
+                                val chipHeight = measuredText.size.height + chipPaddingY * 2f
+                                val preferredY = pt.y - chipHeight - chipGap
+                                val chipX = (pt.x - chipWidth / 2f).coerceIn(minChipX, (size.width - chipWidth - minChipX).coerceAtLeast(minChipX))
+                                val chipY = preferredY.coerceIn(minChipY, (size.height - bottomMargin - chipHeight - minChipY).coerceAtLeast(minChipY))
+                                Triple(measuredText, Offset(chipX, chipY), Size(chipWidth, chipHeight))
+                            }
+                        }
+
+                        onDrawBehind {
+                            if (pCount == 0) return@onDrawBehind
+
+                            for (i in 0 until 4) {
+                                val y = topMargin + (availableHeight / 3f) * i
+                                drawLine(
+                                    color = gridColor,
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = gridStrokePx
+                                )
+                            }
+
+                            val revealPoints = ((pCount - 1) * reveal.value).coerceAtLeast(0f)
+                            val wholeSegments = revealPoints.toInt().coerceAtMost((pCount - 1).coerceAtLeast(0))
+                            val partial = revealPoints - wholeSegments
+
+                            if (pCount > 1) {
+                                for (i in 0 until wholeSegments) {
+                                    drawLine(
+                                        color = lineColor,
+                                        start = points[i],
+                                        end = points[i + 1],
+                                        strokeWidth = lineStrokePx,
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+                                if (wholeSegments < pCount - 1 && partial > 0f) {
+                                    val start = points[wholeSegments]
+                                    val end = points[wholeSegments + 1]
+                                    val partialPoint = Offset(
+                                        x = start.x + (end.x - start.x) * partial,
+                                        y = start.y + (end.y - start.y) * partial
+                                    )
+                                    drawLine(
+                                        color = lineColor,
+                                        start = start,
+                                        end = partialPoint,
+                                        strokeWidth = lineStrokePx,
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+                            }
+
+                            areaPath.rewind()
+                            if (pCount == 1) {
+                                areaPath.moveTo(points[0].x, size.height - bottomMargin)
+                                areaPath.lineTo(points[0].x, points[0].y)
+                                areaPath.lineTo(points[0].x + 1f, points[0].y)
+                                areaPath.lineTo(points[0].x + 1f, size.height - bottomMargin)
+                                areaPath.close()
+                            } else {
+                                areaPath.moveTo(points[0].x, size.height - bottomMargin)
+                                areaPath.lineTo(points[0].x, points[0].y)
+                                for (i in 1..wholeSegments) {
+                                    areaPath.lineTo(points[i].x, points[i].y)
+                                }
+                                val endX = if (wholeSegments < pCount - 1 && partial > 0f) {
+                                    val start = points[wholeSegments]
+                                    val end = points[wholeSegments + 1]
+                                    val partialX = start.x + (end.x - start.x) * partial
+                                    val partialY = start.y + (end.y - start.y) * partial
+                                    areaPath.lineTo(partialX, partialY)
+                                    partialX
+                                } else {
+                                    points[minOf(wholeSegments, points.lastIndex)].x
+                                }
+                                areaPath.lineTo(endX, size.height - bottomMargin)
+                                areaPath.close()
+                            }
+
+                            drawPath(path = areaPath, brush = areaBrush)
+
+                            val visiblePointsCount = (wholeSegments + 1).coerceAtMost(points.size)
+                            for (index in 0 until visiblePointsCount) {
+                                val pt = points[index]
+                                drawCircle(color = color, radius = outerDotPx, center = pt)
+                                drawCircle(color = surfaceColor, radius = innerDotPx, center = pt)
+
+                                val labelData = labelsByIndex[index] ?: continue
+                                val (measuredText, chipTopLeft, chipSize) = labelData
+                                drawRoundRect(
+                                    color = chipBgColor,
+                                    topLeft = chipTopLeft,
+                                    size = chipSize,
+                                    cornerRadius = chipCorner
+                                )
+                                drawText(
+                                    textLayoutResult = measuredText,
+                                    topLeft = Offset(
+                                        x = chipTopLeft.x + chipPaddingX,
+                                        y = chipTopLeft.y + chipPaddingY
+                                    )
+                                )
+                            }
+                        }
                     }
-                }
-            }
+            )
         }
         Spacer(modifier = Modifier.height(4.dp))
         Row(
@@ -1405,8 +1422,8 @@ fun HorizontalDatePicker(
             val isSelected = date == currentDate
             val isToday = date == today
             val parsedDate = remember(date) { SessionManager.parseDateString(date) }
-            val dayName = remember(parsedDate) { java.text.SimpleDateFormat("EEE", Locale.US).format(parsedDate).uppercase() }
-            val dayNumber = remember(parsedDate) { java.text.SimpleDateFormat("dd", Locale.US).format(parsedDate) }
+            val dayName = remember(parsedDate) { DayNameFormatter.get()!!.format(parsedDate).uppercase() }
+            val dayNumber = remember(parsedDate) { DayNumberFormatter.get()!!.format(parsedDate) }
 
             val targetBg = when {
                 isNothing -> if (isSelected) NothingTextDisplay else if (isToday) NothingSurfaceRaised else Color.Transparent
@@ -1440,59 +1457,16 @@ fun HorizontalDatePicker(
                 else -> if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
             }
 
-            val animatedBg by androidx.compose.animation.animateColorAsState(
-                targetValue = targetBg,
-                animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
-                label = "dayBg"
-            )
-            val animatedBorder by androidx.compose.animation.animateColorAsState(
-                targetValue = targetBorder,
-                animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
-                label = "dayBorder"
-            )
-            val animatedDayTextColor by androidx.compose.animation.animateColorAsState(
-                targetValue = targetDayTextColor,
-                animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
-                label = "dayTextColor"
-            )
-            val animatedNumTextColor by androidx.compose.animation.animateColorAsState(
-                targetValue = targetNumTextColor,
-                animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
-                label = "numTextColor"
-            )
-
-            val selectedDayScale by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (isSelected) 1.08f else 1.0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = 350f
-                ),
-                label = "dayScale"
-            )
-            val selectedDayBob by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (isSelected) -2f else 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = 350f
-                ),
-                label = "dayBob"
-            )
-
             val capsuleShape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(14.dp)
 
             Column(
                 modifier = Modifier
                     .width(44.dp)
                     .heightIn(min = 54.dp)
-                    .graphicsLayer {
-                        scaleX = selectedDayScale
-                        scaleY = selectedDayScale
-                        translationY = selectedDayBob
-                    }
                     .applePressEffect(pressedScale = 0.92f) { onDateChange(date) }
                     .clip(capsuleShape)
-                    .background(animatedBg)
-                    .border(targetBorderWidth, animatedBorder, capsuleShape)
+                    .background(targetBg)
+                    .border(targetBorderWidth, targetBorder, capsuleShape)
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1500,12 +1474,12 @@ fun HorizontalDatePicker(
                 Text(
                     text = dayName,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                    color = animatedDayTextColor
+                    color = targetDayTextColor
                 )
                 Text(
                     text = dayNumber,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = animatedNumTextColor
+                    color = targetNumTextColor
                 )
             }
         }
@@ -1528,24 +1502,26 @@ fun AppleCalorieMacroRings(
     ringGap: androidx.compose.ui.unit.Dp = 3.dp,
     centerContent: (@Composable () -> Unit)? = null
 ) {
-    val animCalorieProgress by androidx.compose.animation.core.animateFloatAsState(
+    val motionAllowed = animatorDurationScale() > 0f
+    val ringSpec = if (motionAllowed) AppleSprings.DefaultFloat else snap()
+    val animCalorieState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = calorieProgress.coerceIn(0f, 1f),
-        animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+        animationSpec = ringSpec,
         label = "animCalorieRing"
     )
-    val animProteinProgress by androidx.compose.animation.core.animateFloatAsState(
+    val animProteinState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = proteinProgress.coerceIn(0f, 1f),
-        animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+        animationSpec = ringSpec,
         label = "animProteinRing"
     )
-    val animCarbsProgress by androidx.compose.animation.core.animateFloatAsState(
+    val animCarbsState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = carbsProgress.coerceIn(0f, 1f),
-        animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+        animationSpec = ringSpec,
         label = "animCarbsRing"
     )
-    val animFatProgress by androidx.compose.animation.core.animateFloatAsState(
+    val animFatState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = fatProgress.coerceIn(0f, 1f),
-        animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+        animationSpec = ringSpec,
         label = "animFatRing"
     )
 
@@ -1558,10 +1534,10 @@ fun AppleCalorieMacroRings(
             val baseRadius = (minOf(size.width, size.height) / 2f) - strokePx / 2f
 
             val rings = listOf(
-                Triple(calorieColor, animCalorieProgress, baseRadius),
-                Triple(proteinColor, animProteinProgress, baseRadius - step),
-                Triple(carbsColor, animCarbsProgress, baseRadius - 2f * step),
-                Triple(fatColor, animFatProgress, baseRadius - 3f * step)
+                Triple(calorieColor, animCalorieState.value, baseRadius),
+                Triple(proteinColor, animProteinState.value, baseRadius - step),
+                Triple(carbsColor, animCarbsState.value, baseRadius - 2f * step),
+                Triple(fatColor, animFatState.value, baseRadius - 3f * step)
             )
 
             rings.forEach { (color, progress, radius) ->
@@ -2933,7 +2909,7 @@ private fun NothingMealsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 2.dp)
             ) {
-                items(favoriteFoods) { food ->
+                items(favoriteFoods, key = { it.id }, contentType = { "nothing_favorite_food" }) { food ->
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
@@ -3000,7 +2976,7 @@ private fun NothingMealsCard(
                     .background(NothingSurface)
                     .border(1.dp, NothingBorderVisible, RoundedCornerShape(14.dp))
                     .nothingDotGridBackground(dotColor = NothingBorderVisible.copy(alpha = 0.18f))
-                    .onGloballyPositioned { coords ->
+                    .onPlaced { coords ->
                         dragDropState?.registerMealBounds(typeKey, coords.boundsInRoot())
                     }
                     .padding(14.dp)
@@ -3366,14 +3342,15 @@ fun UnifiedMealsCard(
                 )
             }
 
+            val motionAllowed = animatorDurationScale() > 0f
             val cardBorderColor by animateColorAsState(
                 targetValue = if (isHoveredTarget) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+                animationSpec = if (motionAllowed) tween(100) else snap(),
                 label = "targetMealBorderColor"
             )
-            val hoverScale by animateFloatAsState(
-                targetValue = if (isHoveredTarget && animatorDurationScale() > 0f) 1.02f else 1f,
-                animationSpec = AppleSprings.SnappyFloat,
+            val hoverScaleState = animateFloatAsState(
+                targetValue = if (isHoveredTarget && motionAllowed) 1.02f else 1f,
+                animationSpec = if (motionAllowed) AppleSprings.SnappyFloat else snap(),
                 label = "targetMealHoverScale"
             )
 
@@ -3550,10 +3527,11 @@ fun UnifiedMealsCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .graphicsLayer {
-                            scaleX = hoverScale
-                            scaleY = hoverScale
+                            val s = hoverScaleState.value
+                            scaleX = s
+                            scaleY = s
                         }
-                        .onGloballyPositioned { coordinates ->
+                        .onPlaced { coordinates ->
                             dragDropState?.registerMealBounds(typeKey, coordinates.boundsInRoot())
                         }
                         .then(
@@ -3711,7 +3689,7 @@ fun MonthlyStreakDialog(
     val formattedDateLabel = remember(selectedDate) {
         try {
             val d = SessionManager.parseDateString(selectedDate)
-            val sdf = SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN)
+            val sdf = ItalianStreakDateFormatter.get()!!
             sdf.format(d).replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ITALIAN) else it.toString() }
         } catch (_: Exception) {
             selectedDate
@@ -3945,7 +3923,7 @@ fun MonthlyStreakDialog(
                 val formattedDateLabel = remember(selectedDate) {
                     try {
                         val d = SessionManager.parseDateString(selectedDate)
-                        val sdf = SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN)
+                        val sdf = ItalianStreakDateFormatter.get()!!
                         sdf.format(d).replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ITALIAN) else it.toString() }
                     } catch (_: Exception) {
                         selectedDate
@@ -4253,35 +4231,69 @@ fun MacroDistributionBar(
     fat: Float,
     modifier: Modifier = Modifier
 ) {
-    val animCarbs by androidx.compose.animation.core.animateFloatAsState(
+    val motionAllowed = animatorDurationScale() > 0f
+    val animSpec = if (motionAllowed) AppleSprings.DefaultFloat else snap()
+    val animCarbsState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = carbs.coerceAtLeast(0f),
-        animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+        animationSpec = animSpec,
         label = "animCarbs"
     )
-    val animProtein by androidx.compose.animation.core.animateFloatAsState(
+    val animProteinState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = protein.coerceAtLeast(0f),
-        animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+        animationSpec = animSpec,
         label = "animProtein"
     )
-    val animFat by androidx.compose.animation.core.animateFloatAsState(
+    val animFatState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = fat.coerceAtLeast(0f),
-        animationSpec = appleSpring(dampingRatio = 0.75f, stiffness = 300f),
+        animationSpec = animSpec,
         label = "animFat"
     )
-    val total = (animCarbs + animProtein + animFat).coerceAtLeast(0f)
-    Row(
+    val trackBg = MaterialTheme.colorScheme.surfaceContainerHighest
+    val emptyBg = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    val carbsColor = MaterialTheme.macroColors.carbs
+    val proteinColor = MaterialTheme.macroColors.protein
+    val fatColor = MaterialTheme.macroColors.fat
+
+    Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(8.dp)
             .clip(RoundedCornerShape(99.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .background(trackBg)
     ) {
+        val c = animCarbsState.value
+        val p = animProteinState.value
+        val f = animFatState.value
+        val total = (c + p + f).coerceAtLeast(0f)
         if (total <= 0f) {
-            Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
+            drawRect(color = emptyBg)
         } else {
-            if (animCarbs > 0f) Box(modifier = Modifier.fillMaxHeight().weight(animCarbs / total).background(MaterialTheme.macroColors.carbs))
-            if (animProtein > 0f) Box(modifier = Modifier.fillMaxHeight().weight(animProtein / total).background(MaterialTheme.macroColors.protein))
-            if (animFat > 0f) Box(modifier = Modifier.fillMaxHeight().weight(animFat / total).background(MaterialTheme.macroColors.fat))
+            val width = size.width
+            val height = size.height
+            val carbsW = (c / total) * width
+            val proteinW = (p / total) * width
+            val fatW = (width - carbsW - proteinW).coerceAtLeast(0f)
+            if (carbsW > 0f) {
+                drawRect(
+                    color = carbsColor,
+                    topLeft = Offset.Zero,
+                    size = Size(carbsW, height)
+                )
+            }
+            if (proteinW > 0f) {
+                drawRect(
+                    color = proteinColor,
+                    topLeft = Offset(carbsW, 0f),
+                    size = Size(proteinW, height)
+                )
+            }
+            if (fatW > 0f && f > 0f) {
+                drawRect(
+                    color = fatColor,
+                    topLeft = Offset(carbsW + proteinW, 0f),
+                    size = Size(fatW, height)
+                )
+            }
         }
     }
 }

@@ -66,15 +66,19 @@ class Repository(
 
         fun buildTokenClause(token: String): String {
             val variants = SearchOptimizer.tokenSqlVariants(token)
-            val clauses = variants.map { esc ->
-                "(name LIKE '%$esc%' ESCAPE '\\' OR brand LIKE '%$esc%' ESCAPE '\\')"
-            }.toMutableList()
-
-            // Expand category tokens (e.g. "pasta", "biscotti", "riso") to their specific shapes/formats in SQL
-            for (sEsc in SearchOptimizer.categoryShapeNeedles(token)) {
-                clauses.add("name LIKE '%$sEsc%' ESCAPE '\\'")
+            val needles = SearchOptimizer.categoryShapeNeedles(token)
+            val sb = StringBuilder(128)
+            for (i in variants.indices) {
+                if (i > 0) sb.append(" OR ")
+                val esc = variants[i]
+                sb.append("(name LIKE '%").append(esc).append("%' ESCAPE '\\' OR brand LIKE '%").append(esc).append("%' ESCAPE '\\')")
             }
-            return clauses.joinToString(" OR ")
+            // Expand category tokens (e.g. "pasta", "biscotti", "riso") to their specific shapes/formats in SQL
+            for (i in needles.indices) {
+                if (sb.isNotEmpty()) sb.append(" OR ")
+                sb.append("name LIKE '%").append(needles[i]).append("%' ESCAPE '\\'")
+            }
+            return sb.toString()
         }
 
         val orderClause = "ORDER BY isFavorite DESC, useCount DESC, isUserCreated DESC, name ASC"
@@ -200,20 +204,17 @@ class Repository(
     suspend fun updateMealQuantity(meal: MealEntry, newQuantityGrams: Int): MealEntry {
         val safeQuantity = newQuantityGrams.coerceIn(1, 5_000)
         val hasSnapshot = meal.caloriesPer100g > 0 || meal.proteinPer100g > 0f || meal.carbsPer100g > 0f || meal.fatPer100g > 0f || (meal.calories == 0 && meal.protein == 0f && meal.carbs == 0f && meal.fat == 0f)
+        val food = if (!hasSnapshot && meal.foodId > 0) foodDao.getFoodById(meal.foodId) else null
         val calPer100 = if (hasSnapshot) meal.caloriesPer100g else {
-            val food = if (meal.foodId > 0) foodDao.getFoodById(meal.foodId) else null
             food?.caloriesPer100g ?: if (meal.quantityGrams > 0) kotlin.math.round((meal.calories * 100f) / meal.quantityGrams).toInt() else 0
         }
         val proPer100 = if (hasSnapshot) meal.proteinPer100g else {
-            val food = if (meal.foodId > 0) foodDao.getFoodById(meal.foodId) else null
             food?.proteinPer100g ?: if (meal.quantityGrams > 0) (meal.protein * 100f) / meal.quantityGrams else 0f
         }
         val carbPer100 = if (hasSnapshot) meal.carbsPer100g else {
-            val food = if (meal.foodId > 0) foodDao.getFoodById(meal.foodId) else null
             food?.carbsPer100g ?: if (meal.quantityGrams > 0) (meal.carbs * 100f) / meal.quantityGrams else 0f
         }
         val fatPer100 = if (hasSnapshot) meal.fatPer100g else {
-            val food = if (meal.foodId > 0) foodDao.getFoodById(meal.foodId) else null
             food?.fatPer100g ?: if (meal.quantityGrams > 0) (meal.fat * 100f) / meal.quantityGrams else 0f
         }
 

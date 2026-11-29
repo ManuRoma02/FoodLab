@@ -24,20 +24,22 @@ object CreaDatabaseImporter {
     suspend fun importIfNeeded(context: Context, repository: Repository) {
         withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences(IMPORT_PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(PREF_KEY_MASTER_IMPORTED, false)) {
+                Log.d(TAG, "Master Italian food dataset already imported.")
+                return@withContext
+            }
             val legacyPrefs = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
             if (!prefs.contains(PREF_KEY_MASTER_IMPORTED) && legacyPrefs.getBoolean(PREF_KEY_MASTER_IMPORTED, false)) {
                 prefs.edit()
                     .putBoolean(PREF_KEY_MASTER_IMPORTED, true)
                     .putBoolean(PREF_KEY_CREA_IMPORTED, legacyPrefs.getBoolean(PREF_KEY_CREA_IMPORTED, true))
                     .apply()
+                Log.d(TAG, "Master Italian food dataset already imported.")
+                return@withContext
             } else if (!prefs.contains(PREF_KEY_CREA_IMPORTED) && legacyPrefs.getBoolean(PREF_KEY_CREA_IMPORTED, false)) {
                 prefs.edit()
                     .putBoolean(PREF_KEY_CREA_IMPORTED, true)
                     .apply()
-            }
-            if (prefs.getBoolean(PREF_KEY_MASTER_IMPORTED, false)) {
-                Log.d(TAG, "Master Italian food dataset already imported.")
-                return@withContext
             }
 
             // Check if foodlab_master.db.gz exists in assets

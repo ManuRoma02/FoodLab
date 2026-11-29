@@ -37,10 +37,29 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.util.LocalSoundManager
-import com.example.ui.theme.macroColors
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingCornerRadiusCard
+import com.example.ui.theme.NothingCornerRadiusCompact
+import com.example.ui.theme.NothingDisplayFontFamily
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingScreenTopBar
+import com.example.ui.theme.NothingSectionHeader
+import com.example.ui.theme.NothingSurface
+import com.example.ui.theme.NothingSurfaceRaised
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextPrimary
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.NothingTextField
 import com.example.ui.theme.isNeoBrutalist
+import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.macroColors
 import com.example.ui.theme.neoHardShadow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val CalorieBlue = Color(0xFF38BDF8)
 private val CarbYellow = Color(0xFFFACC15)
@@ -109,14 +128,25 @@ fun CreateRecipeScreen(
         if (servings > 0) totalFat / servings else 0f
     }
 
-    val searchResults = remember(searchQuery, allFoods) {
-        if (searchQuery.isBlank()) {
-            allFoods.take(25)
+    val searchResults by produceState<List<FoodItem>>(initialValue = emptyList(), searchQuery, allFoods) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) {
+            value = allFoods.take(25)
         } else {
-            allFoods.filter { 
-                it.name.contains(searchQuery, ignoreCase = true) || 
-                it.brand.contains(searchQuery, ignoreCase = true) 
-            }.take(25)
+            delay(120)
+            value = withContext(Dispatchers.Default) {
+                val matches = ArrayList<FoodItem>(25)
+                for (i in allFoods.indices) {
+                    val food = allFoods[i]
+                    if (food.name.contains(query, ignoreCase = true) ||
+                        food.brand.contains(query, ignoreCase = true)
+                    ) {
+                        matches.add(food)
+                        if (matches.size >= 25) break
+                    }
+                }
+                matches
+            }
         }
     }
 
@@ -138,65 +168,90 @@ fun CreateRecipeScreen(
         }
     }
 
+    val isNothing = MaterialTheme.isNothingOs
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
             .imePadding()
     ) {
-        // Header Bar (ZERO ARROWS)
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 2.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Chiudi",
-                        tint = MaterialTheme.colorScheme.onSurface
+        // Header Bar
+        if (isNothing) {
+            NothingScreenTopBar(
+                title = "Nuova Ricetta",
+                subtitle = "RECIPE // BUILDER",
+                onBackClick = onNavigateBack,
+                trailingAction = {
+                    NothingPillButton(
+                        text = "SALVA",
+                        onClick = {
+                            if (isSaveEnabled) {
+                                safeHaptics()
+                                safePlaySound("power_up")
+                                viewModel.saveRecipe(recipeName, servings, selectedIngredients)
+                                onNavigateBack()
+                            }
+                        },
+                        enabled = isSaveEnabled,
+                        isPrimary = true,
+                        minHeight = 36.dp
                     )
                 }
-
-                Text(
-                    text = "Crea Nuova Ricetta",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Button(
-                    onClick = {
-                        if (isSaveEnabled) {
-                            safeHaptics()
-                            safePlaySound("power_up")
-                            viewModel.saveRecipe(recipeName, servings, selectedIngredients)
-                            onNavigateBack()
-                        }
-                    },
-                    enabled = isSaveEnabled,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            )
+        } else {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Chiudi",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
                     Text(
-                        text = "Salva",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        text = "Crea Nuova Ricetta",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+
+                    Button(
+                        onClick = {
+                            if (isSaveEnabled) {
+                                safeHaptics()
+                                safePlaySound("power_up")
+                                viewModel.saveRecipe(recipeName, servings, selectedIngredients)
+                                onNavigateBack()
+                            }
+                        },
+                        enabled = isSaveEnabled,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "Salva",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
         }
@@ -280,9 +335,21 @@ fun CreateRecipeScreen(
 
             // Live Hero Macro Summary Card
             val isNeo = MaterialTheme.isNeoBrutalist
-            val heroShape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(22.dp)
-            val heroBorder = if (isNeo) androidx.compose.foundation.BorderStroke(2.dp, Color.Black) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-            val heroBg = if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainer
+            val heroShape = when {
+                isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
+                isNeo -> RoundedCornerShape(12.dp)
+                else -> RoundedCornerShape(22.dp)
+            }
+            val heroBorder = when {
+                isNothing -> androidx.compose.foundation.BorderStroke(1.dp, NothingBorderVisible)
+                isNeo -> androidx.compose.foundation.BorderStroke(2.dp, Color.Black)
+                else -> androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            }
+            val heroBg = when {
+                isNothing -> NothingSurface
+                isNeo -> Color.White
+                else -> MaterialTheme.colorScheme.surfaceContainer
+            }
 
             Card(
                 modifier = Modifier
@@ -390,16 +457,16 @@ fun CreateRecipeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(if (isNothing) NothingCornerRadiusCard else 18.dp))
+                        .background(if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainer)
+                        .border(1.dp, if (isNothing) NothingBorderVisible else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(if (isNothing) NothingCornerRadiusCard else 18.dp))
                         .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Nessun ingrediente aggiunto. Seleziona gli ingredienti in basso.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = if (isNothing) "[NO_INGREDIENTS] Seleziona ingredienti dal database." else "Nessun ingrediente aggiunto. Seleziona gli ingredienti in basso.",
+                        style = if (isNothing) MaterialTheme.typography.bodySmall.copy(fontFamily = NothingMonoFontFamily) else MaterialTheme.typography.bodyMedium,
+                        color = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } else {
@@ -408,9 +475,21 @@ fun CreateRecipeScreen(
                         val factor = weight / 100f
                         val itemCals = (food.caloriesPer100g * factor).toInt()
 
-                        val itemShape = if (isNeo) RoundedCornerShape(10.dp) else RoundedCornerShape(20.dp)
-                        val itemBorder = if (isNeo) androidx.compose.foundation.BorderStroke(2.dp, Color.Black) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                        val itemBg = if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainer
+                        val itemShape = when {
+                            isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
+                            isNeo -> RoundedCornerShape(10.dp)
+                            else -> RoundedCornerShape(20.dp)
+                        }
+                        val itemBorder = when {
+                            isNothing -> androidx.compose.foundation.BorderStroke(1.dp, NothingBorderVisible)
+                            isNeo -> androidx.compose.foundation.BorderStroke(2.dp, Color.Black)
+                            else -> androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        }
+                        val itemBg = when {
+                            isNothing -> NothingSurface
+                            isNeo -> Color.White
+                            else -> MaterialTheme.colorScheme.surfaceContainer
+                        }
 
                         Card(
                             modifier = Modifier
@@ -529,21 +608,32 @@ fun CreateRecipeScreen(
             )
 
             // Search Bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Cerca alimento...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
+            if (isNothing) {
+                NothingTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = "CERCA INGREDIENTE",
+                    placeholder = "Nome alimento...",
+                    isUnderlineStyle = false,
+                    leadingContent = { Icon(Icons.Default.Search, contentDescription = null, tint = NothingTextSecondary, modifier = Modifier.size(18.dp)) }
                 )
-            )
+            } else {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Cerca alimento...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                )
+            }
 
             // Search Results List
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -556,11 +646,19 @@ fun CreateRecipeScreen(
                             safePlaySound("coin")
                             selectedIngredients = selectedIngredients + (food to 100)
                         },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isAlreadyAdded) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(if (isNothing) NothingCornerRadiusCard else 16.dp),
+                        color = when {
+                            isNothing -> if (isAlreadyAdded) NothingSurfaceRaised else NothingSurface
+                            isAlreadyAdded -> MaterialTheme.colorScheme.surfaceContainerHigh
+                            else -> MaterialTheme.colorScheme.surfaceContainer
+                        },
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            if (isAlreadyAdded) ProteinGreen.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            when {
+                                isNothing -> if (isAlreadyAdded) NothingTextDisplay else NothingBorderVisible
+                                isAlreadyAdded -> ProteinGreen.copy(alpha = 0.5f)
+                                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            }
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {

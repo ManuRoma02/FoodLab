@@ -1,10 +1,14 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.R
 
 // Apple HIG System Typography using FontFamily.Default
 val AppleFontFamily: FontFamily = FontFamily.Default
@@ -335,113 +339,198 @@ val BentoCraftTypography = Typography(
     )
 )
 
-// Nothing OS Typography: technical monospace, ALL CAPS instrument labels, high contrast
-val NothingFontFamily: FontFamily = FontFamily.Monospace
+// Nothing OS Typography Stack:
+// - Display (36sp+ hero moments): Doto variable dot-matrix (closest to NDot 57)
+// - Body / UI: Space Grotesk (Colophon Foundry)
+// - Data / Labels: Space Mono (Colophon Foundry), ALL CAPS instrument-panel styling
+@OptIn(ExperimentalTextApi::class)
+val NothingDisplayFontFamily: FontFamily = FontFamily(
+    Font(
+        resId = R.font.doto,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(400),
+            FontVariation.Setting("ROND", 100f)
+        )
+    ),
+    Font(
+        resId = R.font.doto,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(500),
+            FontVariation.Setting("ROND", 100f)
+        )
+    ),
+    Font(
+        resId = R.font.doto,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(700),
+            FontVariation.Setting("ROND", 100f)
+        )
+    )
+)
 
-val NothingTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = NothingFontFamily,
+@OptIn(ExperimentalTextApi::class)
+val NothingBodyFontFamily: FontFamily = FontFamily(
+    Font(
+        resId = R.font.space_grotesk,
+        weight = FontWeight.Light,
+        variationSettings = FontVariation.Settings(FontVariation.weight(300))
+    ),
+    Font(
+        resId = R.font.space_grotesk,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400))
+    ),
+    Font(
+        resId = R.font.space_grotesk,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500))
+    ),
+    Font(
+        resId = R.font.space_grotesk,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600))
+    ),
+    Font(
+        resId = R.font.space_grotesk,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700))
+    )
+)
+
+val NothingMonoFontFamily: FontFamily = FontFamily(
+    Font(resId = R.font.space_mono_regular, weight = FontWeight.Normal),
+    Font(resId = R.font.space_mono_bold, weight = FontWeight.Bold)
+)
+
+// Backwards-compatible alias for Space Mono
+val NothingFontFamily: FontFamily = NothingMonoFontFamily
+
+// Exact Nothing Design System type tokens (tokens.md) for hero & instrument-panel moments
+object NothingTypeScale {
+    val DisplayXl = TextStyle(
+        fontFamily = NothingDisplayFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 72.sp,
+        lineHeight = 72.sp,
+        letterSpacing = (-2.1).sp
+    )
+    val DisplayLg = TextStyle(
+        fontFamily = NothingDisplayFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 48.sp,
+        lineHeight = 50.sp,
+        letterSpacing = (-1.0).sp
+    )
+    val DisplayMd = TextStyle(
+        fontFamily = NothingDisplayFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
-        lineHeight = 42.sp,
-        letterSpacing = (-1.0).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    displaySmall = TextStyle(
-        fontFamily = NothingFontFamily,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.7).sp
+    )
+    val Heading = TextStyle(
+        fontFamily = NothingBodyFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 25.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = NothingFontFamily,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.25).sp
+    )
+    val Subheading = TextStyle(
+        fontFamily = NothingBodyFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 18.sp,
+        lineHeight = 23.sp,
+        letterSpacing = 0.sp
+    )
+    val Body = TextStyle(
+        fontFamily = NothingBodyFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.5.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.5.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.5.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = NothingFontFamily,
+    )
+    val BodySm = TextStyle(
+        fontFamily = NothingBodyFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = NothingFontFamily,
+        lineHeight = 21.sp,
+        letterSpacing = 0.15.sp
+    )
+    val Caption = TextStyle(
+        fontFamily = NothingMonoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
+        lineHeight = 17.sp,
         letterSpacing = 0.5.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = NothingFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 1.0.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = NothingFontFamily,
+    )
+    val Label = TextStyle(
+        fontFamily = NothingMonoFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 1.0.sp
+        lineHeight = 13.sp,
+        letterSpacing = 0.9.sp
+    )
+}
+
+val NothingTypography = Typography(
+    displayLarge = NothingTypeScale.DisplayLg,
+    displayMedium = NothingTypeScale.DisplayMd,
+    displaySmall = TextStyle(
+        fontFamily = NothingBodyFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.4).sp
     ),
+    headlineLarge = NothingTypeScale.Heading,
+    headlineMedium = TextStyle(
+        fontFamily = NothingBodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.15).sp
+    ),
+    headlineSmall = NothingTypeScale.Subheading,
+    titleLarge = TextStyle(
+        fontFamily = NothingBodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.1).sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = NothingBodyFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = NothingMonoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.6.sp
+    ),
+    bodyLarge = NothingTypeScale.Body,
+    bodyMedium = NothingTypeScale.BodySm,
+    bodySmall = NothingTypeScale.Caption,
+    labelLarge = TextStyle(
+        fontFamily = NothingMonoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.8.sp
+    ),
+    labelMedium = NothingTypeScale.Label,
     labelSmall = TextStyle(
-        fontFamily = NothingFontFamily,
+        fontFamily = NothingMonoFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 10.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 1.2.sp
+        lineHeight = 13.sp,
+        letterSpacing = 1.0.sp
     )
 )

@@ -70,7 +70,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import com.example.data.FoodItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.runtime.mutableFloatStateOf
@@ -80,6 +84,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.CheckCircle
@@ -99,6 +104,37 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorder
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingDivider
+import com.example.ui.theme.NothingEmptyState
+import com.example.ui.theme.NothingInlineStatus
+import com.example.ui.theme.NothingLoadingIndicator
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingScreenTopBar
+import com.example.ui.theme.NothingSectionHeader
+import com.example.ui.theme.NothingSegmentedProgressBar
+import com.example.ui.theme.NothingStatRow
+import com.example.ui.theme.NothingSuccess
+import com.example.ui.theme.NothingSurfaceCard
+import com.example.ui.theme.NothingSurfaceRaised
+import com.example.ui.theme.NothingTechnicalChip
+import com.example.ui.theme.NothingTechnicalShape
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextPrimary
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.NothingTypeScale
+import com.example.ui.theme.NothingTextField
+import com.example.ui.theme.isNothingOs
+
+private data class FoodDetailLoadState(
+    val food: FoodItem? = null,
+    val portions: List<com.example.data.FoodPortion> = emptyList(),
+    val isLoading: Boolean = true
+)
 
 @Composable
 fun FoodDetailScreen(
@@ -121,9 +157,21 @@ fun FoodDetailScreen(
     val preferencesManager = com.example.util.LocalPreferencesManager.current
     val syncStepsEnabled by preferencesManager.syncSteps.collectAsStateWithLifecycle()
     val isDateToday = remember(currentDate) { com.example.ui.SessionManager.isToday(currentDate) }
-    val steps = if (isDateToday) liveSteps else remember(currentDate, syncStepsEnabled) {
-        if (syncStepsEnabled) com.example.util.StepCounterStore.savedSteps(context, currentDate) else 0
+    val savedStepsForDate by produceState(
+        initialValue = 0,
+        isDateToday,
+        currentDate,
+        syncStepsEnabled
+    ) {
+        value = if (!isDateToday && syncStepsEnabled) {
+            withContext(Dispatchers.IO) {
+                com.example.util.StepCounterStore.savedSteps(context, currentDate)
+            }
+        } else {
+            0
+        }
     }
+    val steps = if (isDateToday) liveSteps else savedStepsForDate
     
     val caloriesBurned = remember(steps, latestWeight) {
         com.example.util.NutritionCalculator.calculateCaloriesBurned(steps, latestWeight?.weightKg)
@@ -140,15 +188,25 @@ fun FoodDetailScreen(
     }
     val currentMealCalories = remember(mealsForCurrentCategory) { mealsForCurrentCategory.sumOf { it.calories } }
 
-    var isFoodLoading by remember(foodId) { mutableStateOf(true) }
-    val food by produceState<FoodItem?>(initialValue = null, foodId) {
-        value = viewModel.getFoodById(foodId)
-        isFoodLoading = false
+    val detailState by produceState(
+        initialValue = FoodDetailLoadState(),
+        foodId
+    ) {
+        value = withContext(Dispatchers.IO) {
+            coroutineScope {
+                val foodDeferred = async { viewModel.getFoodById(foodId) }
+                val portionsDeferred = async { viewModel.getPortionsForFood(foodId) }
+                FoodDetailLoadState(
+                    food = foodDeferred.await(),
+                    portions = portionsDeferred.await(),
+                    isLoading = false
+                )
+            }
+        }
     }
-    
-    val portions by produceState<List<com.example.data.FoodPortion>>(initialValue = emptyList(), foodId) {
-        value = viewModel.getPortionsForFood(foodId)
-    }
+    val isFoodLoading = detailState.isLoading
+    val food = detailState.food
+    val portions = detailState.portions
 
     val selectablePortions = remember(food, portions) {
         val list = mutableListOf<com.example.data.FoodPortion>()
@@ -182,8 +240,47 @@ fun FoodDetailScreen(
     }
 
     val currentFood = food
-    
+    val isNothing = MaterialTheme.isNothingOs
+
     if (currentFood == null) {
+        if (isNothing) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(NothingBlack)
+            ) {
+                if (isFoodLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        NothingLoadingIndicator(label = "CARICAMENTO ALIMENTO...")
+                    }
+                } else {
+                    NothingScreenTopBar(
+                        title = "Dettagli alimento",
+                        subtitle = "Errore recupero dati",
+                        onBackClick = onNavigateBack
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        NothingEmptyState(
+                            title = "Dettagli non disponibili",
+                            description = "Risultato online scaduto o non trovato. Torna indietro e riprova.",
+                            actionText = "Torna alla ricerca",
+                            onAction = onNavigateBack
+                        )
+                    }
+                }
+            }
+            return
+        }
         Column(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -224,6 +321,357 @@ fun FoodDetailScreen(
     val currentCarbs = nutrition.carbs
     val currentFat = nutrition.fat
     val mealAccent = mealAccentColor(mealType)
+
+    if (isNothing) {
+        val overAfterLog = (currentCalories - remainingCalories).coerceAtLeast(0)
+        val macroPalette = MaterialTheme.macroColors
+        val totalMacroG = (currentCarbs + currentPro + currentFat).coerceAtLeast(1f)
+        val isGramPortion = selectedPortion.name == "Grammi" || selectedPortion.name == "Gram"
+        val maxRange = if (isGramPortion) 1000f.coerceAtLeast(quantity) else 20f.coerceAtLeast(quantity)
+        val stepSize = if (isGramPortion) 10f else 0.5f
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NothingBlack)
+                .imePadding()
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                NothingScreenTopBar(
+                    title = "Registra alimento",
+                    subtitle = "Pasto // ${MealTypes.displayName(mealType)}",
+                    showLiveDot = overAfterLog > 0,
+                    onBackClick = onNavigateBack
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    NothingSurfaceCard(showDotGrid = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NothingTechnicalChip(
+                                label = MealTypes.displayName(mealType),
+                                accentDot = overAfterLog > 0,
+                                isActive = true
+                            )
+                            if (currentMealCalories > 0) {
+                                Text(
+                                    text = "GIÀ IN PASTO: $currentMealCalories KCAL",
+                                    style = NothingTypeScale.Label.copy(fontSize = 10.sp),
+                                    color = NothingTextSecondary
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = currentFood.name,
+                            style = NothingTypeScale.Heading,
+                            color = NothingTextDisplay
+                        )
+                        if (currentFood.brand.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = currentFood.brand.uppercase(),
+                                style = NothingTypeScale.Label,
+                                color = NothingTextSecondary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "$currentCalories",
+                                style = NothingTypeScale.DisplayLg,
+                                color = if (overAfterLog > 0) NothingRed else NothingTextDisplay
+                            )
+                            Text(
+                                text = "KCAL",
+                                style = NothingTypeScale.Label,
+                                color = if (overAfterLog > 0) NothingRed else NothingTextSecondary,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        NothingInlineStatus(
+                            message = if (overAfterLog > 0) "+$overAfterLog KCAL OLTRE OBIETTIVO" else "$remainingCalories KCAL DISPONIBILI OGGI",
+                            isError = overAfterLog > 0,
+                            isSuccess = overAfterLog == 0
+                        )
+                    }
+
+                    NothingSurfaceCard {
+                        NothingSectionHeader(
+                            title = "Macronutrienti porzione",
+                            trailingText = "${finalGrams}G"
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("CARBOIDRATI", style = NothingTypeScale.Label, color = NothingTextSecondary)
+                                    Text("${String.format(Locale.US, "%.1f", currentCarbs)} G", style = NothingTypeScale.Label, color = macroPalette.carbs)
+                                }
+                                NothingSegmentedProgressBar(
+                                    progress = (currentCarbs / totalMacroG).coerceIn(0f, 1f),
+                                    segments = 20,
+                                    segmentHeight = 6.dp,
+                                    activeColor = macroPalette.carbs,
+                                    emptyColor = NothingBorder
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("PROTEINE", style = NothingTypeScale.Label, color = NothingTextSecondary)
+                                    Text("${String.format(Locale.US, "%.1f", currentPro)} G", style = NothingTypeScale.Label, color = NothingSuccess)
+                                }
+                                NothingSegmentedProgressBar(
+                                    progress = (currentPro / totalMacroG).coerceIn(0f, 1f),
+                                    segments = 20,
+                                    segmentHeight = 6.dp,
+                                    activeColor = NothingSuccess,
+                                    emptyColor = NothingBorder
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("GRASSI", style = NothingTypeScale.Label, color = NothingTextSecondary)
+                                    Text("${String.format(Locale.US, "%.1f", currentFat)} G", style = NothingTypeScale.Label, color = macroPalette.fat)
+                                }
+                                NothingSegmentedProgressBar(
+                                    progress = (currentFat / totalMacroG).coerceIn(0f, 1f),
+                                    segments = 20,
+                                    segmentHeight = 6.dp,
+                                    activeColor = macroPalette.fat,
+                                    emptyColor = NothingBorder
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        NothingDivider()
+                        NothingStatRow(
+                            label = "Calorie",
+                            value = "$currentCalories",
+                            unit = "KCAL",
+                            valueColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay
+                        )
+                        NothingStatRow(
+                            label = "Carboidrati",
+                            value = String.format(Locale.US, "%.1f", currentCarbs),
+                            unit = "G"
+                        )
+                        NothingStatRow(
+                            label = "Proteine",
+                            value = String.format(Locale.US, "%.1f", currentPro),
+                            unit = "G",
+                            valueColor = NothingSuccess
+                        )
+                        NothingStatRow(
+                            label = "Grassi",
+                            value = String.format(Locale.US, "%.1f", currentFat),
+                            unit = "G",
+                            showDivider = false
+                        )
+                    }
+
+                    NothingSurfaceCard {
+                        NothingSectionHeader(
+                            title = "Porzione e quantità",
+                            trailingText = if (isGramPortion) "${quantity.toInt()} G" else "${totalGrams.toInt()} G"
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            selectablePortions.forEach { portion ->
+                                val isSelected = selectedPortion == portion
+                                NothingTechnicalChip(
+                                    label = portion.name,
+                                    isActive = isSelected,
+                                    accentDot = isSelected,
+                                    onClick = {
+                                        selectedPortion = portion
+                                        soundManager.playRandomSelect()
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        NothingTextField(
+                            value = quantityText,
+                            onValueChange = { newValue ->
+                                val replaced = newValue.replace(',', '.')
+                                val sb = StringBuilder()
+                                var dotCount = 0
+                                for (ch in replaced) {
+                                    if (ch.isDigit()) {
+                                        sb.append(ch)
+                                    } else if (ch == '.' && dotCount == 0) {
+                                        sb.append('.')
+                                        dotCount++
+                                    }
+                                }
+                                val sanitized = sb.toString().take(6)
+                                quantityText = sanitized
+                                val parsed = sanitized.toFloatOrNull()?.takeIf { it.isFinite() }
+                                if (parsed != null && parsed > 0f) {
+                                    quantity = parsed.coerceIn(0.1f, 5000f)
+                                } else if (sanitized.isEmpty()) {
+                                    quantity = 0f
+                                }
+                            },
+                            label = "Quantità (${if (isGramPortion) "g" else "porzioni"})",
+                            isUnderlineStyle = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val quickPresets = if (isGramPortion) listOf(50f, 80f, 100f, 150f, 200f) else listOf(0.5f, 1f, 1.5f, 2f)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        ) {
+                            quickPresets.forEach { p ->
+                                val isCurrent = quantity == p
+                                val label = if (isGramPortion) "${p.toInt()}G" else "${if (p == p.toInt().toFloat()) "${p.toInt()}" else "$p"}X"
+                                NothingTechnicalChip(
+                                    label = label,
+                                    isActive = isCurrent,
+                                    onClick = { updateQuantity(p) }
+                                )
+                            }
+                            if (isGramPortion) {
+                                NothingTechnicalChip(
+                                    label = "+25G",
+                                    onClick = { updateQuantity((quantity + 25f).coerceAtMost(5000f)) }
+                                )
+                                NothingTechnicalChip(
+                                    label = "+50G",
+                                    onClick = { updateQuantity((quantity + 50f).coerceAtMost(5000f)) }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(NothingTechnicalShape)
+                                    .background(NothingSurfaceRaised)
+                                    .border(1.dp, NothingBorderVisible, NothingTechnicalShape)
+                                    .clickable {
+                                        val minQty = if (isGramPortion) 1f else 0.1f
+                                        updateQuantity((quantity - stepSize).coerceAtLeast(minQty))
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "-",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = NothingMonoFontFamily, fontWeight = FontWeight.Bold),
+                                    color = NothingTextDisplay
+                                )
+                            }
+
+                            Slider(
+                                value = quantity.coerceIn(0f, maxRange),
+                                onValueChange = { raw ->
+                                    val snapped = if (isGramPortion) {
+                                        ((raw / 5f).roundToInt() * 5f).coerceIn(1f, maxRange)
+                                    } else {
+                                        ((raw * 2f).roundToInt() / 2f).coerceIn(0.5f, maxRange)
+                                    }
+                                    updateQuantity(snapped)
+                                },
+                                valueRange = 0f..maxRange,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay,
+                                    activeTrackColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay,
+                                    inactiveTrackColor = NothingBorderVisible
+                                )
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(NothingTechnicalShape)
+                                    .background(NothingSurfaceRaised)
+                                    .border(1.dp, NothingBorderVisible, NothingTechnicalShape)
+                                    .clickable {
+                                        val maxQty = if (isGramPortion) 5000f else 100f
+                                        updateQuantity((quantity + stepSize).coerceAtMost(maxQty))
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "+",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = NothingMonoFontFamily, fontWeight = FontWeight.Bold),
+                                    color = NothingTextDisplay
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(NothingBlack)
+                        .navigationBarsPadding()
+                ) {
+                    NothingDivider()
+                    Box(modifier = Modifier.padding(16.dp)) {
+                        NothingPillButton(
+                            text = "Registra in ${MealTypes.displayName(mealType)}",
+                            onClick = {
+                                soundManager.playSound("coin")
+                                val gramsToLog = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
+                                viewModel.addMealEntry(currentFood, gramsToLog, mealType, currentDate)
+                                android.widget.Toast.makeText(context, "${currentFood.name} registrato in ${MealTypes.displayName(mealType).lowercase()}!", android.widget.Toast.LENGTH_SHORT).show()
+                                onMealLogged()
+                            },
+                            isPrimary = true,
+                            enabled = quantity.isFinite() && totalGrams in 1f..5_000f,
+                            minHeight = 48.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -345,12 +793,13 @@ fun FoodDetailScreen(
                         }
 
                         // Portion selection chips
-                        androidx.compose.foundation.lazy.LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(selectablePortions.size) { index ->
-                                val portion = selectablePortions[index]
+                            selectablePortions.forEach { portion ->
                                 val isSelected = selectedPortion == portion
                                 Box(
                                     modifier = Modifier
@@ -421,12 +870,13 @@ fun FoodDetailScreen(
 
                         // Quick Preset Chips
                         val quickPresets = if (isGramPortion) listOf(50f, 80f, 100f, 150f, 200f) else listOf(0.5f, 1f, 1.5f, 2f)
-                        androidx.compose.foundation.lazy.LazyRow(
+                        Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
                         ) {
-                            items(quickPresets.size) { idx ->
-                                val p = quickPresets[idx]
+                            quickPresets.forEach { p ->
                                 val isCurrent = quantity == p
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
@@ -443,35 +893,31 @@ fun FoodDetailScreen(
                                 }
                             }
                             if (isGramPortion) {
-                                item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                        modifier = Modifier.clickable { updateQuantity((quantity + 25f).coerceAtMost(5000f)) }
-                                    ) {
-                                        Text(
-                                            text = "+25g",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = servingAccent,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                    modifier = Modifier.clickable { updateQuantity((quantity + 25f).coerceAtMost(5000f)) }
+                                ) {
+                                    Text(
+                                        text = "+25g",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = servingAccent,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
                                 }
-                                item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                        modifier = Modifier.clickable { updateQuantity((quantity + 50f).coerceAtMost(5000f)) }
-                                    ) {
-                                        Text(
-                                            text = "+50g",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = servingAccent,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                    modifier = Modifier.clickable { updateQuantity((quantity + 50f).coerceAtMost(5000f)) }
+                                ) {
+                                    Text(
+                                        text = "+50g",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = servingAccent,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
                                 }
                             }
                         }

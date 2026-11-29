@@ -19,12 +19,15 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewModelScope
 import com.example.util.PreferencesManager
 import com.example.util.StepCounterStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class PedometerViewModel(application: Application) : AndroidViewModel(application), SensorEventListener, DefaultLifecycleObserver {
     private val sensorManager = application.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -34,7 +37,9 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
     private val appContext = application.applicationContext
     private val preferencesManager = PreferencesManager.getInstance(application)
     
-    private val _steps = MutableStateFlow(StepCounterStore.savedSteps(appContext))
+    private val _steps = MutableStateFlow(
+        if (preferencesManager.syncSteps.value) StepCounterStore.savedSteps(appContext) else 0
+    )
     val steps: StateFlow<Int> = _steps.asStateFlow()
     private var isTracking = false
     private var lastAccelMagnitude = 0f
@@ -54,11 +59,11 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
             steps
         } else {
             flow { emit(if (preferencesManager.syncSteps.value) StepCounterStore.savedSteps(appContext, dateString) else 0) }
+                .flowOn(Dispatchers.IO)
         }
     }
 
     init {
-        refresh()
         viewModelScope.launch {
             preferencesManager.syncSteps.collect { enabled ->
                 if (enabled) {
@@ -75,7 +80,7 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(10_000L)
-                val today = StepCounterStore.today()
+                val today = withContext(Dispatchers.Default) { StepCounterStore.today() }
                 if (today != currentTrackingDate) {
                     onDateChanged(today)
                 }
@@ -100,7 +105,9 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             0
         }
-        com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+        viewModelScope.launch(Dispatchers.IO) {
+            com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+        }
     }
 
     fun refresh() {
@@ -116,7 +123,9 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
     fun resetTodaySteps(dateString: String = StepCounterStore.today()) {
         StepCounterStore.resetStepsForDate(appContext, dateString)
         _steps.value = 0
-        com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+        viewModelScope.launch(Dispatchers.IO) {
+            com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+        }
     }
 
     override fun onResume(owner: LifecycleOwner) {
@@ -209,7 +218,9 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastWidgetUpdateTime >= 10_000L) {
                     lastWidgetUpdateTime = now
-                    com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+                    viewModelScope.launch(Dispatchers.IO) {
+                        com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+                    }
                 }
             }
         }
@@ -220,7 +231,7 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun syncWithHealthConnect() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>() as? com.example.FoodLabApplication ?: return@launch
             val hcManager = app.healthConnectManager
             if (hcManager.checkAvailability() == com.example.util.HealthConnectAvailability.AVAILABLE) {

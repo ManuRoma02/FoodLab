@@ -53,14 +53,15 @@ class AppleDesignFoundationTest {
     @Test
     fun testAppleSpringCurves() {
         val springSpec = appleSpring<Float>()
-        assertEquals(0.75f, springSpec.dampingRatio)
-        assertEquals(300f, springSpec.stiffness)
+        assertEquals(0.86f, springSpec.dampingRatio)
+        assertEquals(650f, springSpec.stiffness)
 
-        assertEquals(0.75f, AppleSprings.DefaultFloat.dampingRatio)
-        assertEquals(300f, AppleSprings.DefaultFloat.stiffness)
-        assertEquals(0.85f, AppleSprings.SnappyFloat.dampingRatio)
-        assertEquals(500f, AppleSprings.SnappyFloat.stiffness)
+        assertEquals(0.86f, AppleSprings.DefaultFloat.dampingRatio)
+        assertEquals(650f, AppleSprings.DefaultFloat.stiffness)
+        assertEquals(0.92f, AppleSprings.SnappyFloat.dampingRatio)
+        assertEquals(950f, AppleSprings.SnappyFloat.stiffness)
         assertEquals(1.0f, AppleSprings.CriticallyDampedFloat.dampingRatio)
+        assertEquals(700f, AppleSprings.CriticallyDampedFloat.stiffness)
     }
 
     @Test

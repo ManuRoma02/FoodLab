@@ -10,9 +10,12 @@ import com.example.util.NotificationScheduler
 import com.example.util.PreferencesManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class FoodLabApplication : Application() {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     val database: AppDatabase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         AppDatabase.getDatabase(this)
     }
@@ -43,10 +46,14 @@ class FoodLabApplication : Application() {
         super.onCreate()
         try {
             NotificationScheduler.createChannels(this)
-            val notificationsEnabled = PreferencesManager.getInstance(this).notificationsEnabled.value
-            NotificationScheduler.scheduleReminders(this, notificationsEnabled)
-            com.example.util.WidgetUpdater.updateAllWidgets(this)
-            CoroutineScope(Dispatchers.IO).launch {
+            applicationScope.launch {
+                try {
+                    val notificationsEnabled = PreferencesManager.getInstance(this@FoodLabApplication).notificationsEnabled.value
+                    NotificationScheduler.scheduleReminders(this@FoodLabApplication, notificationsEnabled)
+                    com.example.util.WidgetUpdater.updateAllWidgets(this@FoodLabApplication)
+                } catch (e: Exception) {
+                    android.util.Log.e("FoodLabApp", "Error during background startup scheduling", e)
+                }
                 try {
                     CreaDatabaseImporter.importIfNeeded(this@FoodLabApplication, repository)
                     repository.ensureDefaultFoodsSeeded()

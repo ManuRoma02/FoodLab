@@ -9,13 +9,17 @@ import com.example.data.*
 import com.example.util.NutritionCalculator
 import com.example.util.MealTypes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Locale
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class FoodSearchViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as FoodLabApplication
     private val repository = app.repository
@@ -28,7 +32,6 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val cleanName = name.trim().take(80)
             if (cleanName.isEmpty() || entries.isEmpty()) return@launch
-            val templateId = repository.insertTemplate(MealTemplate(name = cleanName))
             val foodsById = repository.getFoodsByIds(entries.map { it.foodId }.filter { it > 0 }.distinct())
                 .associateBy { it.id }
             val items = entries.map { entry ->
@@ -41,7 +44,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
                 val defaultServing = food?.defaultServingSize ?: 100
 
                 MealTemplateItem(
-                    templateId = templateId.toInt(),
+                    templateId = 0,
                     foodId = entry.foodId,
                     foodName = entry.foodName,
                     brand = brand,
@@ -53,7 +56,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
                     quantityGrams = entry.quantityGrams
                 )
             }
-            repository.insertTemplateItems(items)
+            repository.insertTemplateWithItems(MealTemplate(name = cleanName), items)
         }
     }
 
@@ -135,6 +138,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     private val localSearchResults = _searchQuery
         .map(SearchOptimizer::normalizeQuery)
         .distinctUntilChanged()
+        .debounce { query -> if (query.isEmpty()) 0L else 50L }
         .flatMapLatest { query ->
             if (query.isBlank()) repository.allFoods else repository.searchFoods(query)
         }
@@ -146,18 +150,19 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     ) { localFoods, offFoods, query ->
         SearchOptimizer.rank(localFoods, offFoods, query).distinctBy { it.id }
     }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var searchJob: kotlinx.coroutines.Job? = null
 
     fun updateSearchQuery(query: String) {
         val normalizedQuery = SearchOptimizer.normalizeQuery(query)
-        val queryKey = SearchOptimizer.cacheKey(query)
+        val queryKey = normalizedQuery.lowercase(Locale.ROOT)
         _searchQuery.value = query
         _searchError.value = null
         searchJob?.cancel()
 
-        if (SearchOptimizer.shouldSearch(query)) {
+        if (normalizedQuery.length >= 2) {
             val cachedResults = offSearchCache[queryKey]
             if (cachedResults != null) {
                 _offResults.value = cachedResults

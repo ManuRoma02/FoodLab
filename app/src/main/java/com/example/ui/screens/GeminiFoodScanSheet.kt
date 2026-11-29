@@ -40,6 +40,27 @@ import com.example.ui.foundation.rememberAppleHaptics
 import com.example.ui.theme.AppleBlue
 import com.example.ui.theme.AppleGreen
 import com.example.ui.theme.AppleOrange
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorder
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingBottomSheetHeader
+import com.example.ui.theme.NothingCornerRadiusCard
+import com.example.ui.theme.NothingCornerRadiusCompact
+import com.example.ui.theme.NothingCornerRadiusModal
+import com.example.ui.theme.NothingDisplayFontFamily
+import com.example.ui.theme.NothingLoadingIndicator
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingRedSubtle
+import com.example.ui.theme.NothingStatRow
+import com.example.ui.theme.NothingSuccess
+import com.example.ui.theme.NothingSurface
+import com.example.ui.theme.NothingSurfaceRaised
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextPrimary
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.macroColors
 import com.example.util.MealTypes
 
@@ -62,17 +83,29 @@ fun GeminiFoodScanSheet(
     if (uiState is GeminiScanUiState.Idle) return
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isNothing = MaterialTheme.isNothingOs
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
+        scrimColor = if (isNothing) Color(0xCC000000) else BottomSheetDefaults.ScrimColor,
         dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-            )
+            if (isNothing) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 4.dp)
+                        .width(36.dp)
+                        .height(2.dp)
+                        .background(NothingBorderVisible)
+                )
+            } else {
+                BottomSheetDefaults.DragHandle(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                )
+            }
         },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = if (isNothing) NothingCornerRadiusModal else 28.dp, topEnd = if (isNothing) NothingCornerRadiusModal else 28.dp),
         modifier = modifier
     ) {
         GeminiFoodScanSheetContent(
@@ -103,6 +136,7 @@ fun GeminiFoodScanSheetContent(
     modifier: Modifier = Modifier
 ) {
     val appleHaptics = rememberAppleHaptics()
+    val isNothing = MaterialTheme.isNothingOs
     var selectedMealType by remember(currentMealType) {
         mutableStateOf(MealTypes.canonicalize(currentMealType))
     }
@@ -111,53 +145,64 @@ fun GeminiFoodScanSheetContent(
         modifier = modifier.verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top Row: Title + Close Icon
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(AppleBlue, Color(0xFF8B5CF6), AppleGreen)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "Scansione alimenti",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Text(
-                    text = "Gemini Food Scanner",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            IconButton(
-                onClick = {
+        if (isNothing) {
+            NothingBottomSheetHeader(
+                title = "VISION // SCANNER",
+                subtitle = "ANALISI NUTRIZIONALE AI",
+                onClose = {
                     appleHaptics.tactileClick()
                     onDismiss()
                 }
+            )
+        } else {
+            // Top Row: Title + Close Icon
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Chiudi",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(AppleBlue, Color(0xFF8B5CF6), AppleGreen)
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = "Scansione alimenti",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = "Gemini Food Scanner",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        appleHaptics.tactileClick()
+                        onDismiss()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Chiudi",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -219,6 +264,23 @@ fun GeminiFoodScanSheetContent(
 
 @Composable
 private fun AnalyzingView(progressHint: String) {
+    if (MaterialTheme.isNothingOs) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            NothingLoadingIndicator(
+                label = "SCANNING // ${progressHint.uppercase()}",
+                segments = 16,
+                modifier = Modifier.fillMaxWidth(0.85f)
+            )
+        }
+        return
+    }
+
     val infiniteTransition = rememberInfiniteTransition(label = "GeminiOrbPulse")
     val scale by infiniteTransition.animateFloat(
         initialValue = 0.94f,
@@ -325,6 +387,190 @@ private fun SuccessView(
     onConfirm: () -> Unit
 ) {
     val result = state.effectiveResult
+    val isNothing = MaterialTheme.isNothingOs
+
+    if (isNothing) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(NothingCornerRadiusCard),
+                color = NothingBlack,
+                border = BorderStroke(1.dp, NothingBorderVisible)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = result.foodName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = NothingTextDisplay,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, NothingSuccess)
+                        ) {
+                            Text(
+                                text = result.confidence.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = NothingMonoFontFamily),
+                                color = NothingSuccess,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    if (!result.notes.isNullOrBlank()) {
+                        Text(
+                            text = result.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NothingTextSecondary
+                        )
+                    }
+
+                    if (result.detectedItems.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            result.detectedItems.forEach { ingredient ->
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = NothingSurfaceRaised,
+                                    border = BorderStroke(1.dp, NothingBorderVisible)
+                                ) {
+                                    Text(
+                                        text = ingredient.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = NothingMonoFontFamily),
+                                        color = NothingTextPrimary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(NothingCornerRadiusCard),
+                color = NothingBlack,
+                border = BorderStroke(1.dp, NothingBorderVisible)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "${result.calories}",
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontFamily = NothingDisplayFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = NothingTextDisplay
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "KCAL",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = NothingMonoFontFamily),
+                                color = NothingTextSecondary,
+                                modifier = Modifier.padding(bottom = 6.dp)
+                            )
+                        }
+                        Text(
+                            text = "${state.adjustedGrams} G",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = NothingMonoFontFamily, fontWeight = FontWeight.Bold),
+                            color = NothingTextDisplay
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    NothingStatRow(label = "PROTEINE", value = "%.1f".format(result.protein), unit = "G", valueColor = NothingSuccess)
+                    NothingStatRow(label = "CARBOIDRATI", value = "%.1f".format(result.carbs), unit = "G", valueColor = NothingTextPrimary)
+                    NothingStatRow(label = "GRASSI", value = "%.1f".format(result.fat), unit = "G", valueColor = NothingTextSecondary, showDivider = false)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(-50, -10, 10, 50).forEach { delta ->
+                    val label = if (delta > 0) "+${delta}G" else "${delta}G"
+                    Surface(
+                        onClick = { onAdjustGrams(delta) },
+                        shape = RoundedCornerShape(NothingCornerRadiusCompact),
+                        color = NothingSurfaceRaised,
+                        border = BorderStroke(1.dp, NothingBorderVisible),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = NothingMonoFontFamily, fontWeight = FontWeight.Bold),
+                            color = NothingTextDisplay,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+
+            val meals = listOf(
+                MealTypes.BREAKFAST to "COLAZ.",
+                MealTypes.LUNCH to "PRANZO",
+                MealTypes.DINNER to "CENA",
+                MealTypes.SNACK to "SNACK"
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                meals.forEach { (type, label) ->
+                    val isSelected = selectedMealType == type
+                    Surface(
+                        onClick = { onSelectMealType(type) },
+                        shape = RoundedCornerShape(NothingCornerRadiusCompact),
+                        color = if (isSelected) NothingTextDisplay else NothingSurfaceRaised,
+                        border = BorderStroke(1.dp, if (isSelected) NothingTextDisplay else NothingBorderVisible),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = NothingMonoFontFamily, fontWeight = FontWeight.Bold),
+                            color = if (isSelected) NothingBlack else NothingTextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+
+            NothingPillButton(
+                text = if (state.isSaving) "SALVATAGGIO..." else "AGGIUNGI AL PASTO",
+                onClick = onConfirm,
+                enabled = !state.isSaving,
+                isPrimary = true,
+                modifier = Modifier.fillMaxWidth(),
+                minHeight = 50.dp
+            )
+        }
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -665,6 +911,50 @@ private fun ErrorView(
     onRetry: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    if (MaterialTheme.isNothingOs) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Surface(
+                color = NothingRedSubtle,
+                shape = RoundedCornerShape(NothingCornerRadiusCompact),
+                border = BorderStroke(1.dp, NothingRed),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "[ERROR] $message",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = NothingMonoFontFamily),
+                    color = NothingTextDisplay,
+                    modifier = Modifier.padding(14.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                NothingPillButton(
+                    text = "ANNULLA",
+                    onClick = onDismiss,
+                    isPrimary = false,
+                    modifier = Modifier.weight(1f),
+                    minHeight = 46.dp
+                )
+                if (canRetry) {
+                    NothingPillButton(
+                        text = "RIPROVA",
+                        onClick = onRetry,
+                        isPrimary = true,
+                        modifier = Modifier.weight(1f),
+                        minHeight = 46.dp
+                    )
+                }
+            }
+        }
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()

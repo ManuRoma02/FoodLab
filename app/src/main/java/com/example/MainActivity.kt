@@ -25,11 +25,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,8 +55,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
+import com.example.ui.foundation.AppleSprings
+import com.example.ui.foundation.animatorDurationScale
+import com.example.ui.theme.isNothingOs
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -313,6 +317,8 @@ class MainActivity : ComponentActivity() {
 
                     val haptic = LocalHapticFeedback.current
                     val density = LocalDensity.current
+                    val isNothingOs = MaterialTheme.isNothingOs
+                    val motionAllowed = animatorDurationScale() > 0f
                     val topLevelRoutes = remember {
                         listOf(
                             Routes.Dashboard,
@@ -341,9 +347,18 @@ class MainActivity : ComponentActivity() {
                             .graphicsLayer {
                                 translationX = dragAnimatable.value
                             }
-                            .pointerInput(currentRoute) {
+                            .pointerInput(currentRoute, isNothingOs, motionAllowed) {
                                 val thresholdPx = with(density) { 56.dp.toPx() }
                                 val screenWidthPx = size.width.toFloat()
+                                val exitTween = tween<Float>(
+                                    durationMillis = if (isNothingOs) 80 else 100,
+                                    easing = FastOutLinearInEasing
+                                )
+                                val snapBackSpec = if (isNothingOs) {
+                                    AppleSprings.nothingEnterTween<Float>(120)
+                                } else {
+                                    AppleSprings.SnappyFloat
+                                }
                                 detectHorizontalDragGestures(
                                     onDragStart = { },
                                     onDragEnd = {
@@ -354,7 +369,9 @@ class MainActivity : ComponentActivity() {
                                             soundManager.playSound("click")
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             coroutineScope.launch {
-                                                dragAnimatable.animateTo(screenWidthPx, tween(140, easing = FastOutLinearInEasing))
+                                                if (motionAllowed) {
+                                                    dragAnimatable.animateTo(screenWidthPx, exitTween)
+                                                }
                                                 dragAnimatable.snapTo(0f)
                                             }
                                             navigateToTopLevel(topLevelRoutes[currentIdx - 1])
@@ -363,24 +380,34 @@ class MainActivity : ComponentActivity() {
                                             soundManager.playSound("click")
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             coroutineScope.launch {
-                                                dragAnimatable.animateTo(-screenWidthPx, tween(140, easing = FastOutLinearInEasing))
+                                                if (motionAllowed) {
+                                                    dragAnimatable.animateTo(-screenWidthPx, exitTween)
+                                                }
                                                 dragAnimatable.snapTo(0f)
                                             }
                                             navigateToTopLevel(topLevelRoutes[currentIdx + 1])
                                         } else {
                                             coroutineScope.launch {
-                                                dragAnimatable.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+                                                if (motionAllowed) {
+                                                    dragAnimatable.animateTo(0f, snapBackSpec)
+                                                } else {
+                                                    dragAnimatable.snapTo(0f)
+                                                }
                                             }
                                         }
                                     },
                                     onDragCancel = {
                                         coroutineScope.launch {
-                                            dragAnimatable.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+                                            if (motionAllowed) {
+                                                dragAnimatable.animateTo(0f, snapBackSpec)
+                                            } else {
+                                                dragAnimatable.snapTo(0f)
+                                            }
                                         }
                                     },
                                     onHorizontalDrag = { change, dragAmount ->
                                         change.consume()
-                                        coroutineScope.launch {
+                                        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                                             val currentIdx = getRouteIndex(currentRoute)
                                             val newOffset = dragAnimatable.value + dragAmount
                                             // Soft resistance at boundaries
@@ -481,112 +508,115 @@ private fun FoodLabNavHost(
     hasCompletedOnboarding: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val isNothingOs = MaterialTheme.isNothingOs
+    val motionAllowed = animatorDurationScale() > 0f
+
     NavHost(
         navController = navController,
         startDestination = if (hasCompletedOnboarding) Routes.Dashboard else Routes.Onboarding,
         modifier = modifier,
         enterTransition = {
-            val initialRoute = initialState.destination.route
-            val targetRoute = targetState.destination.route
-            val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
-            if (bothTopLevel) {
-                val initialIdx = getRouteIndex(initialRoute)
-                val targetIdx = getRouteIndex(targetRoute)
-                if (targetIdx >= initialIdx) {
-                    slideInHorizontally(
-                        initialOffsetX = { fullWidth -> fullWidth },
-                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
-                } else {
-                    slideInHorizontally(
-                        initialOffsetX = { fullWidth -> -fullWidth },
-                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
-                }
+            if (!motionAllowed) {
+                EnterTransition.None
+            } else if (isNothingOs) {
+                fadeIn(animationSpec = tween(120, easing = FastOutSlowInEasing))
             } else {
-                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
-                slideInHorizontally(
-                    initialOffsetX = { fullWidth -> (fullWidth * 0.20f).toInt() },
-                    animationSpec = tween(220, easing = FastOutSlowInEasing)
-                )
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
+                if (bothTopLevel) {
+                    val initialIdx = getRouteIndex(initialRoute)
+                    val targetIdx = getRouteIndex(targetRoute)
+                    val dir = if (targetIdx >= initialIdx) 1 else -1
+                    slideInHorizontally(
+                        initialOffsetX = { fullWidth -> (fullWidth * 0.30f * dir).toInt() },
+                        animationSpec = tween(150, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing))
+                } else {
+                    fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(
+                            initialOffsetX = { fullWidth -> (fullWidth * 0.16f).toInt() },
+                            animationSpec = tween(150, easing = FastOutSlowInEasing)
+                        )
+                }
             }
         },
         exitTransition = {
-            val initialRoute = initialState.destination.route
-            val targetRoute = targetState.destination.route
-            val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
-            if (bothTopLevel) {
-                val initialIdx = getRouteIndex(initialRoute)
-                val targetIdx = getRouteIndex(targetRoute)
-                if (targetIdx >= initialIdx) {
-                    slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> -fullWidth },
-                        animationSpec = tween(280, easing = FastOutLinearInEasing)
-                    ) + fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing))
-                } else {
-                    slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> fullWidth },
-                        animationSpec = tween(280, easing = FastOutLinearInEasing)
-                    ) + fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing))
-                }
+            if (!motionAllowed) {
+                ExitTransition.None
+            } else if (isNothingOs) {
+                fadeOut(animationSpec = tween(80, easing = FastOutLinearInEasing))
             } else {
-                fadeOut(animationSpec = tween(140, easing = FastOutLinearInEasing)) +
-                slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> (-fullWidth * 0.15f).toInt() },
-                    animationSpec = tween(180, easing = FastOutLinearInEasing)
-                )
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
+                if (bothTopLevel) {
+                    val initialIdx = getRouteIndex(initialRoute)
+                    val targetIdx = getRouteIndex(targetRoute)
+                    val dir = if (targetIdx >= initialIdx) -1 else 1
+                    slideOutHorizontally(
+                        targetOffsetX = { fullWidth -> (fullWidth * 0.22f * dir).toInt() },
+                        animationSpec = tween(100, easing = FastOutLinearInEasing)
+                    ) + fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing))
+                } else {
+                    fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing)) +
+                        slideOutHorizontally(
+                            targetOffsetX = { fullWidth -> (-fullWidth * 0.12f).toInt() },
+                            animationSpec = tween(100, easing = FastOutLinearInEasing)
+                        )
+                }
             }
         },
         popEnterTransition = {
-            val initialRoute = initialState.destination.route
-            val targetRoute = targetState.destination.route
-            val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
-            if (bothTopLevel) {
-                val initialIdx = getRouteIndex(initialRoute)
-                val targetIdx = getRouteIndex(targetRoute)
-                if (targetIdx >= initialIdx) {
-                    slideInHorizontally(
-                        initialOffsetX = { fullWidth -> fullWidth },
-                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
-                } else {
-                    slideInHorizontally(
-                        initialOffsetX = { fullWidth -> -fullWidth },
-                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
-                }
+            if (!motionAllowed) {
+                EnterTransition.None
+            } else if (isNothingOs) {
+                fadeIn(animationSpec = tween(120, easing = FastOutSlowInEasing))
             } else {
-                fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
-                slideInHorizontally(
-                    initialOffsetX = { fullWidth -> (-fullWidth * 0.15f).toInt() },
-                    animationSpec = tween(220, easing = FastOutSlowInEasing)
-                )
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
+                if (bothTopLevel) {
+                    val initialIdx = getRouteIndex(initialRoute)
+                    val targetIdx = getRouteIndex(targetRoute)
+                    val dir = if (targetIdx >= initialIdx) 1 else -1
+                    slideInHorizontally(
+                        initialOffsetX = { fullWidth -> (fullWidth * 0.30f * dir).toInt() },
+                        animationSpec = tween(150, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing))
+                } else {
+                    fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(
+                            initialOffsetX = { fullWidth -> (-fullWidth * 0.12f).toInt() },
+                            animationSpec = tween(150, easing = FastOutSlowInEasing)
+                        )
+                }
             }
         },
         popExitTransition = {
-            val initialRoute = initialState.destination.route
-            val targetRoute = targetState.destination.route
-            val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
-            if (bothTopLevel) {
-                val initialIdx = getRouteIndex(initialRoute)
-                val targetIdx = getRouteIndex(targetRoute)
-                if (targetIdx >= initialIdx) {
-                    slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> -fullWidth },
-                        animationSpec = tween(280, easing = FastOutLinearInEasing)
-                    ) + fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing))
-                } else {
-                    slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> fullWidth },
-                        animationSpec = tween(280, easing = FastOutLinearInEasing)
-                    ) + fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing))
-                }
+            if (!motionAllowed) {
+                ExitTransition.None
+            } else if (isNothingOs) {
+                fadeOut(animationSpec = tween(80, easing = FastOutLinearInEasing))
             } else {
-                fadeOut(animationSpec = tween(140, easing = FastOutLinearInEasing)) +
-                slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> (fullWidth * 0.20f).toInt() },
-                    animationSpec = tween(180, easing = FastOutLinearInEasing)
-                )
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                val bothTopLevel = isTopLevelRoute(initialRoute) && isTopLevelRoute(targetRoute)
+                if (bothTopLevel) {
+                    val initialIdx = getRouteIndex(initialRoute)
+                    val targetIdx = getRouteIndex(targetRoute)
+                    val dir = if (targetIdx >= initialIdx) -1 else 1
+                    slideOutHorizontally(
+                        targetOffsetX = { fullWidth -> (fullWidth * 0.22f * dir).toInt() },
+                        animationSpec = tween(100, easing = FastOutLinearInEasing)
+                    ) + fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing))
+                } else {
+                    fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing)) +
+                        slideOutHorizontally(
+                            targetOffsetX = { fullWidth -> (fullWidth * 0.16f).toInt() },
+                            animationSpec = tween(100, easing = FastOutLinearInEasing)
+                        )
+                }
             }
         }
     ) {

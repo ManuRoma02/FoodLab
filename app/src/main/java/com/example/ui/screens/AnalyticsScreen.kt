@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -31,6 +33,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -240,12 +243,15 @@ private fun AppleHighlightTile(
 }
 
 private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+private val DayOfWeekFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("EEE", Locale.ITALIAN)
+}
 
 @Composable
 private fun chartVisibility(visible: Boolean, content: @Composable () -> Unit) {
     val motionAllowed = animatorDurationScale() > 0f
-    val enterFade = fadeIn(tween(200, easing = EaseOut))
-    val exitFade = fadeOut(tween(140, easing = EaseOut))
+    val enterFade = fadeIn(tween(150, easing = EaseOut))
+    val exitFade = fadeOut(tween(100, easing = EaseOut))
     AnimatedVisibility(
         visible = visible,
         enter = if (motionAllowed) {
@@ -255,7 +261,7 @@ private fun chartVisibility(visible: Boolean, content: @Composable () -> Unit) {
                 animationSpec = AppleSprings.SheetFloat
             )
         } else {
-            enterFade
+            EnterTransition.None
         },
         exit = if (motionAllowed) {
             exitFade + scaleOut(
@@ -264,7 +270,7 @@ private fun chartVisibility(visible: Boolean, content: @Composable () -> Unit) {
                 animationSpec = AppleSprings.SheetFloat
             )
         } else {
-            exitFade
+            ExitTransition.None
         },
         content = { content() }
     )
@@ -281,6 +287,7 @@ fun AnalyticsScreen(
     val soundManager = LocalSoundManager.current
     val prefsManager = LocalPreferencesManager.current
     val isNeo = MaterialTheme.isNeoBrutalist
+    val isNothing = MaterialTheme.isNothingOs
 
     val weights by viewModel.weights.collectAsStateWithLifecycle()
     val allMeals by viewModel.allMeals.collectAsStateWithLifecycle()
@@ -341,11 +348,13 @@ fun AnalyticsScreen(
     val defaultTargetCarbs = fixedTarget?.targetCarbs ?: 220
     val defaultTargetFat = fixedTarget?.targetFat ?: 65
 
+    val mealsByDate = remember(allMeals) { allMeals.groupBy { it.dateString } }
+
     // Compute horizon intake data
-    val dailyIntakes = remember(allMeals, allTargets, horizonDaysList, defaultTargetCalories) {
-        val sdf = SimpleDateFormat("EEE", Locale.US)
+    val dailyIntakes = remember(mealsByDate, allTargets, horizonDaysList, defaultTargetCalories) {
+        val sdf = DayOfWeekFormatter.get()!!
         horizonDaysList.map { date ->
-            val mealsForDate = allMeals.filter { it.dateString == date }
+            val mealsForDate = mealsByDate[date].orEmpty()
             val cals = mealsForDate.sumOf { it.calories }
             val prot = mealsForDate.fold(0f) { acc, m -> acc + m.protein }
             val carbs = mealsForDate.fold(0f) { acc, m -> acc + m.carbs }
@@ -370,8 +379,8 @@ fun AnalyticsScreen(
     }
 
     // Filter to only days where the user actually logged meals in this horizon
-    val loggedDaysIntakes = remember(dailyIntakes, allMeals) {
-        dailyIntakes.filter { day -> allMeals.any { it.dateString == day.date } }
+    val loggedDaysIntakes = remember(dailyIntakes, mealsByDate) {
+        dailyIntakes.filter { day -> mealsByDate.containsKey(day.date) }
     }
 
     // Aggregated Metrics (computed ONLY on days with logged meals so unlogged days don't distort averages or balance)
@@ -387,7 +396,7 @@ fun AnalyticsScreen(
     val avgFat = if (loggedDaysIntakes.isNotEmpty()) loggedDaysIntakes.map { it.fat }.average().toFloat() else 0f
 
     // Today's macros
-    val todayMeals = remember(allMeals, todayStr) { allMeals.filter { it.dateString == todayStr } }
+    val todayMeals = remember(mealsByDate, todayStr) { mealsByDate[todayStr].orEmpty() }
     val todayProtein = remember(todayMeals) { todayMeals.fold(0f) { acc, m -> acc + m.protein } }
     val todayCarbs = remember(todayMeals) { todayMeals.fold(0f) { acc, m -> acc + m.carbs } }
     val todayFat = remember(todayMeals) { todayMeals.fold(0f) { acc, m -> acc + m.fat } }
@@ -420,9 +429,38 @@ fun AnalyticsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
     ) {
         // Unified Header
+        if (isNothing) {
+            NothingScreenTopBar(
+                title = "Statistiche",
+                subtitle = "TELEMETRY // ANALYTICS",
+                showLiveDot = true,
+                trailingAction = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NothingPillButton(
+                            text = "PESO",
+                            onClick = {
+                                soundManager.playSound("click")
+                                showLogWeightDialog = true
+                            },
+                            isPrimary = false,
+                            minHeight = 36.dp
+                        )
+                        NothingPillButton(
+                            text = "MODULI",
+                            onClick = {
+                                soundManager.playSound("click")
+                                showCustomizationSheet = true
+                            },
+                            isPrimary = false,
+                            minHeight = 36.dp
+                        )
+                    }
+                }
+            )
+        } else {
         FoodLabScreenHeader(
             title = "Statistiche",
             subtitle = "Panoramica andamento e progressi",
@@ -502,6 +540,7 @@ fun AnalyticsScreen(
                 }
             }
         )
+        }
 
         // Scrollable Body
         Column(
@@ -522,55 +561,75 @@ fun AnalyticsScreen(
             val pickerBorder = if (isBento) BorderStroke(1.2.dp, BentoBorder) else null
 
             // Timeframe Segmented Picker (7G | 14G | 30G)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(pickerShape)
-                    .background(pickerBg)
-                    .then(if (pickerBorder != null) Modifier.border(pickerBorder.width, pickerBorder.brush, pickerShape) else Modifier)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                listOf(7 to "7 Giorni", 14 to "14 Giorni", 30 to "30 Giorni").forEach { (days, label) ->
-                    val isSelected = selectedHorizonDays == days
-                    val pillShape = if (isBento) RoundedCornerShape(99.dp) else RoundedCornerShape(8.dp)
-                    val pillBg = if (isSelected) {
-                        when {
-                            isNeo -> NeoBrutalAmber
-                            isBento -> BentoBerryPink
-                            else -> MaterialTheme.colorScheme.primary
+            if (isNothing) {
+                NothingSegmentedControl(
+                    options = listOf("7 GIORNI", "14 GIORNI", "30 GIORNI"),
+                    selectedIndex = when (selectedHorizonDays) {
+                        7 -> 0
+                        14 -> 1
+                        else -> 2
+                    },
+                    onSelect = { idx ->
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        soundManager.playSound("click")
+                        selectedHorizonDays = when (idx) {
+                            0 -> 7
+                            1 -> 14
+                            else -> 30
                         }
-                    } else Color.Transparent
-                    val pillFg = if (isSelected) {
-                        when {
-                            isNeo -> Color.Black
-                            isBento -> Color.White
-                            else -> MaterialTheme.colorScheme.onPrimary
-                        }
-                    } else if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(pillShape)
-                            .background(pillBg)
-                            .then(
-                                if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, pillShape)
-                                else Modifier
-                            )
-                            .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                soundManager.playSound("click")
-                                selectedHorizonDays = days
+                    }
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(pickerShape)
+                        .background(pickerBg)
+                        .then(if (pickerBorder != null) Modifier.border(pickerBorder.width, pickerBorder.brush, pickerShape) else Modifier)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(7 to "7 Giorni", 14 to "14 Giorni", 30 to "30 Giorni").forEach { (days, label) ->
+                        val isSelected = selectedHorizonDays == days
+                        val pillShape = if (isBento) RoundedCornerShape(99.dp) else RoundedCornerShape(8.dp)
+                        val pillBg = if (isSelected) {
+                            when {
+                                isNeo -> NeoBrutalAmber
+                                isBento -> BentoBerryPink
+                                else -> MaterialTheme.colorScheme.primary
                             }
-                            .padding(vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = pillFg
-                        )
+                        } else Color.Transparent
+                        val pillFg = if (isSelected) {
+                            when {
+                                isNeo -> Color.Black
+                                isBento -> Color.White
+                                else -> MaterialTheme.colorScheme.onPrimary
+                            }
+                        } else if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(pillShape)
+                                .background(pillBg)
+                                .then(
+                                    if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, pillShape)
+                                    else Modifier
+                                )
+                                .clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    soundManager.playSound("click")
+                                    selectedHorizonDays = days
+                                }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = pillFg
+                            )
+                        }
                     }
                 }
             }
@@ -897,13 +956,13 @@ private fun UnifiedIntakeExplorerCard(
                 }
             }
 
-            // Interactive Bar Chart Canvas
+            // Interactive Bar Chart (cached draw allocations)
             val textMeasurer = rememberTextMeasurer()
             val onSurface = MaterialTheme.colorScheme.onSurface
             val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
             val itemCount = dailyIntakes.size.coerceAtLeast(1)
 
-            Canvas(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(170.dp)
@@ -914,115 +973,121 @@ private fun UnifiedIntakeExplorerCard(
                             selectedDayIndex = idx
                         }
                     }
-            ) {
-                val canvasWidth = size.width
-                val canvasHeight = size.height
-                val bottomLabelHeight = 22.dp.toPx()
-                val topLabelHeight = 16.dp.toPx()
-                val chartHeight = canvasHeight - bottomLabelHeight - topLabelHeight
+                    .drawWithCache {
+                        val canvasWidth = size.width
+                        val canvasHeight = size.height
+                        val bottomLabelHeight = 22.dp.toPx()
+                        val topLabelHeight = 16.dp.toPx()
+                        val chartHeight = canvasHeight - bottomLabelHeight - topLabelHeight
 
-                val maxVal = maxOf(
-                    targetVal * 1.25f,
-                    (dailyIntakes.maxOfOrNull {
-                        when (selectedMetric) {
-                            ChartMetricMode.CALORIES -> maxOf(it.intake.toFloat(), it.target.toFloat())
-                            ChartMetricMode.PROTEIN -> it.protein
-                            ChartMetricMode.CARBS -> it.carbs
-                            ChartMetricMode.FAT -> it.fat
-                        }
-                    } ?: targetVal) * 1.15f
-                ).coerceAtLeast(10f)
+                        val maxVal = maxOf(
+                            targetVal * 1.25f,
+                            (dailyIntakes.maxOfOrNull {
+                                when (selectedMetric) {
+                                    ChartMetricMode.CALORIES -> maxOf(it.intake.toFloat(), it.target.toFloat())
+                                    ChartMetricMode.PROTEIN -> it.protein
+                                    ChartMetricMode.CARBS -> it.carbs
+                                    ChartMetricMode.FAT -> it.fat
+                                }
+                            } ?: targetVal) * 1.15f
+                        ).coerceAtLeast(10f)
 
-                val stepX = canvasWidth / itemCount
-                val barWidth = (stepX * 0.50f).coerceIn(12.dp.toPx(), 32.dp.toPx())
-
-                // Dashed target reference line
-                val targetY = topLabelHeight + chartHeight * (1f - (targetVal / maxVal))
-                drawLine(
-                    color = onSurfaceVariant.copy(alpha = 0.5f),
-                    start = Offset(0f, targetY),
-                    end = Offset(canvasWidth, targetY),
-                    strokeWidth = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
-                )
-
-                dailyIntakes.forEachIndexed { index, dayData ->
-                    val centerX = stepX * index + stepX / 2f
-                    val dayValue = when (selectedMetric) {
-                        ChartMetricMode.CALORIES -> dayData.intake.toFloat()
-                        ChartMetricMode.PROTEIN -> dayData.protein
-                        ChartMetricMode.CARBS -> dayData.carbs
-                        ChartMetricMode.FAT -> dayData.fat
-                    }
-
-                    val isSelected = selectedDayIndex == index
-
-                    // Background track bar (Apple Health style)
-                    val trackColor = if (isSelected) {
-                        onSurfaceVariant.copy(alpha = 0.22f)
-                    } else {
-                        onSurfaceVariant.copy(alpha = 0.08f)
-                    }
-                    drawRoundRect(
-                        color = trackColor,
-                        topLeft = Offset(centerX - barWidth / 2f, topLabelHeight),
-                        size = Size(barWidth, chartHeight),
-                        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
-                    )
-
-                    if (dayValue > 0f) {
-                        val barHeight = ((dayValue / maxVal) * chartHeight).coerceIn(4.dp.toPx(), chartHeight)
-                        val barTopY = topLabelHeight + (chartHeight - barHeight)
-
-                        val barColor = if (isSelected) {
-                            if (isNeo) NeoBrutalAmber else metricColor
-                        } else {
-                            metricColor.copy(alpha = 0.85f)
-                        }
-
-                        // Bar
-                        drawRoundRect(
-                            color = barColor,
-                            topLeft = Offset(centerX - barWidth / 2f, barTopY),
-                            size = Size(barWidth, barHeight),
-                            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
-                        )
-
-                        if (isNeo) {
-                            drawRoundRect(
-                                color = Color.Black,
-                                topLeft = Offset(centerX - barWidth / 2f, barTopY),
-                                size = Size(barWidth, barHeight),
-                                cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
-                                style = Stroke(width = 1.5.dp.toPx())
+                        val stepX = canvasWidth / itemCount
+                        val barWidth = (stepX * 0.50f).coerceIn(12.dp.toPx(), 32.dp.toPx())
+                        val barCornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                        val baselineCornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                        val targetY = topLabelHeight + chartHeight * (1f - (targetVal / maxVal))
+                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
+                        val targetStrokeWidth = 1.5.dp.toPx()
+                        val neoStroke = Stroke(width = 1.5.dp.toPx())
+                        val minBarHeight = 4.dp.toPx()
+                        val baselineHeight = 3.dp.toPx()
+                        val labelY = canvasHeight - bottomLabelHeight + 4.dp.toPx()
+                        val targetLineColor = onSurfaceVariant.copy(alpha = 0.5f)
+                        val selectedTrackColor = onSurfaceVariant.copy(alpha = 0.22f)
+                        val defaultTrackColor = onSurfaceVariant.copy(alpha = 0.08f)
+                        val selectedBarColor = if (isNeo) NeoBrutalAmber else metricColor
+                        val defaultBarColor = metricColor.copy(alpha = 0.85f)
+                        val baselineColor = onSurfaceVariant.copy(alpha = 0.20f)
+                        val labelLayouts = Array(dailyIntakes.size) { index ->
+                            val dayData = dailyIntakes[index]
+                            val dayLabel = dayData.dayLabel.ifEmpty { dayData.date.takeLast(2) }
+                            val isSelected = selectedDayIndex == index
+                            textMeasurer.measure(
+                                text = dayLabel,
+                                style = TextStyle(
+                                    fontSize = 10.sp,
+                                    color = if (isSelected) onSurface else onSurfaceVariant,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
                             )
                         }
-                    } else {
-                        // Subtle baseline indicator when no intake
-                        drawRoundRect(
-                            color = onSurfaceVariant.copy(alpha = 0.20f),
-                            topLeft = Offset(centerX - barWidth / 2f, topLabelHeight + chartHeight - 3.dp.toPx()),
-                            size = Size(barWidth, 3.dp.toPx()),
-                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                        )
-                    }
 
-                    // Day label
-                    val dayLabel = dayData.dayLabel.ifEmpty { dayData.date.takeLast(2) }
-                    val labelLayout = textMeasurer.measure(
-                        text = dayLabel,
-                        style = TextStyle(
-                            fontSize = 10.sp,
-                            color = if (isSelected) onSurface else onSurfaceVariant,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    )
-                    drawText(
-                        textLayoutResult = labelLayout,
-                        topLeft = Offset(centerX - labelLayout.size.width / 2f, canvasHeight - bottomLabelHeight + 4.dp.toPx())
-                    )
-                }
-            }
+                        onDrawBehind {
+                            drawLine(
+                                color = targetLineColor,
+                                start = Offset(0f, targetY),
+                                end = Offset(canvasWidth, targetY),
+                                strokeWidth = targetStrokeWidth,
+                                pathEffect = dashEffect
+                            )
+
+                            for (index in dailyIntakes.indices) {
+                                val dayData = dailyIntakes[index]
+                                val centerX = stepX * index + stepX / 2f
+                                val dayValue = when (selectedMetric) {
+                                    ChartMetricMode.CALORIES -> dayData.intake.toFloat()
+                                    ChartMetricMode.PROTEIN -> dayData.protein
+                                    ChartMetricMode.CARBS -> dayData.carbs
+                                    ChartMetricMode.FAT -> dayData.fat
+                                }
+                                val isSelected = selectedDayIndex == index
+
+                                drawRoundRect(
+                                    color = if (isSelected) selectedTrackColor else defaultTrackColor,
+                                    topLeft = Offset(centerX - barWidth / 2f, topLabelHeight),
+                                    size = Size(barWidth, chartHeight),
+                                    cornerRadius = barCornerRadius
+                                )
+
+                                if (dayValue > 0f) {
+                                    val barHeight = ((dayValue / maxVal) * chartHeight).coerceIn(minBarHeight, chartHeight)
+                                    val barTopY = topLabelHeight + (chartHeight - barHeight)
+
+                                    drawRoundRect(
+                                        color = if (isSelected) selectedBarColor else defaultBarColor,
+                                        topLeft = Offset(centerX - barWidth / 2f, barTopY),
+                                        size = Size(barWidth, barHeight),
+                                        cornerRadius = barCornerRadius
+                                    )
+
+                                    if (isNeo) {
+                                        drawRoundRect(
+                                            color = Color.Black,
+                                            topLeft = Offset(centerX - barWidth / 2f, barTopY),
+                                            size = Size(barWidth, barHeight),
+                                            cornerRadius = barCornerRadius,
+                                            style = neoStroke
+                                        )
+                                    }
+                                } else {
+                                    drawRoundRect(
+                                        color = baselineColor,
+                                        topLeft = Offset(centerX - barWidth / 2f, topLabelHeight + chartHeight - baselineHeight),
+                                        size = Size(barWidth, baselineHeight),
+                                        cornerRadius = baselineCornerRadius
+                                    )
+                                }
+
+                                val labelLayout = labelLayouts[index]
+                                drawText(
+                                    textLayoutResult = labelLayout,
+                                    topLeft = Offset(centerX - labelLayout.size.width / 2f, labelY)
+                                )
+                            }
+                        }
+                    }
+            )
         }
     }
 }
@@ -1208,10 +1273,12 @@ private fun ConsistencyStreakCard(
         (6 downTo 0).map { SessionManager.getPreviousDay(today, it) }
     }
 
-    val daysWithMeals = remember(allMeals, last7Days) {
+    val mealCountByDate = remember(allMeals) {
+        allMeals.groupingBy { it.dateString }.eachCount()
+    }
+    val daysWithMeals = remember(mealCountByDate, last7Days) {
         last7Days.map { date ->
-            val count = allMeals.count { it.dateString == date }
-            date to count
+            date to (mealCountByDate[date] ?: 0)
         }
     }
     val loggedCount = daysWithMeals.count { it.second > 0 }
@@ -1266,7 +1333,7 @@ private fun ConsistencyStreakCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val sdf = SimpleDateFormat("EEE", Locale.US)
+                val sdf = DayOfWeekFormatter.get()!!
                 daysWithMeals.forEach { (date, mealCount) ->
                     val isLogged = mealCount > 0
                     val dayLabel = try {
@@ -1382,87 +1449,114 @@ private fun AppleWeightProgressionCard(
             } else {
                 val textMeasurer = rememberTextMeasurer()
                 val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+                val fillPath = remember { Path() }
+                val linePath = remember { Path() }
 
-                Canvas(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(160.dp)
-                ) {
-                    val canvasWidth = size.width
-                    val canvasHeight = size.height
-                    val paddingX = 24.dp.toPx()
-                    val paddingTop = 20.dp.toPx()
-                    val paddingBottom = 20.dp.toPx()
-                    val chartHeight = canvasHeight - paddingTop - paddingBottom
-                    val chartWidth = canvasWidth - 2 * paddingX
+                        .drawWithCache {
+                            val canvasWidth = size.width
+                            val canvasHeight = size.height
+                            val paddingX = 24.dp.toPx()
+                            val paddingTop = 20.dp.toPx()
+                            val paddingBottom = 20.dp.toPx()
+                            val chartHeight = canvasHeight - paddingTop - paddingBottom
+                            val chartWidth = canvasWidth - 2 * paddingX
 
-                    val allWeights = sortedWeights.map { it.weightKg } + targetWeightKg
-                    val minW = (allWeights.minOrNull() ?: 70f) - 1.5f
-                    val maxW = (allWeights.maxOrNull() ?: 75f) + 1.5f
-                    val rangeW = (maxW - minW).coerceAtLeast(0.5f)
+                            var minWeightVal = targetWeightKg
+                            var maxWeightVal = targetWeightKg
+                            for (idx in sortedWeights.indices) {
+                                val w = sortedWeights[idx].weightKg
+                                if (w < minWeightVal) minWeightVal = w
+                                if (w > maxWeightVal) maxWeightVal = w
+                            }
+                            val minW = minWeightVal - 1.5f
+                            val maxW = maxWeightVal + 1.5f
+                            val rangeW = (maxW - minW).coerceAtLeast(0.5f)
 
-                    // Target weight line
-                    val targetY = paddingTop + chartHeight * (1f - (targetWeightKg - minW) / rangeW)
-                    drawLine(
-                        color = AppleOrange.copy(alpha = 0.6f),
-                        start = Offset(0f, targetY),
-                        end = Offset(canvasWidth, targetY),
-                        strokeWidth = 1.5.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
-                    )
-
-                    val points = sortedWeights.mapIndexed { idx, entry ->
-                        val ratioX = if (sortedWeights.size > 1) idx.toFloat() / (sortedWeights.size - 1) else 0.5f
-                        val x = paddingX + ratioX * chartWidth
-                        val y = paddingTop + chartHeight * (1f - (entry.weightKg - minW) / rangeW)
-                        Offset(x, y)
-                    }
-
-                    if (points.isNotEmpty()) {
-                        val firstPt = points.first()
-                        val lastPt = points.last()
-
-                        // Gradient fill under curve
-                        val fillPath = Path().apply {
-                            moveTo(firstPt.x, paddingTop + chartHeight)
-                            points.forEach { lineTo(it.x, it.y) }
-                            lineTo(lastPt.x, paddingTop + chartHeight)
-                            close()
-                        }
-                        drawPath(
-                            path = fillPath,
-                            brush = Brush.verticalGradient(
+                            val targetY = paddingTop + chartHeight * (1f - (targetWeightKg - minW) / rangeW)
+                            val targetColor = AppleOrange.copy(alpha = 0.6f)
+                            val targetStrokeWidth = 1.5.dp.toPx()
+                            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                            val lineStroke = Stroke(width = 3.dp.toPx())
+                            val outerRadius = 4.5.dp.toPx()
+                            val innerRadius = 2.dp.toPx()
+                            val labelGap = 4.dp.toPx()
+                            val fillBrush = Brush.verticalGradient(
                                 colors = listOf(AppleBlue.copy(alpha = 0.35f), AppleBlue.copy(alpha = 0.03f)),
                                 startY = paddingTop,
                                 endY = paddingTop + chartHeight
                             )
-                        )
 
-                        // Line stroke
-                        val linePath = Path().apply {
-                            moveTo(firstPt.x, firstPt.y)
-                            points.forEach { lineTo(it.x, it.y) }
-                        }
-                        drawPath(
-                            path = linePath,
-                            color = AppleBlue,
-                            style = Stroke(width = 3.dp.toPx())
-                        )
+                            val count = sortedWeights.size
+                            val points = Array(count) { idx ->
+                                val ratioX = if (count > 1) idx.toFloat() / (count - 1) else 0.5f
+                                val x = paddingX + ratioX * chartWidth
+                                val y = paddingTop + chartHeight * (1f - (sortedWeights[idx].weightKg - minW) / rangeW)
+                                Offset(x, y)
+                            }
 
-                        // Data points
-                        points.forEachIndexed { i, pt ->
-                            drawCircle(color = AppleBlue, radius = 4.5.dp.toPx(), center = pt)
-                            drawCircle(color = Color.White, radius = 2.dp.toPx(), center = pt)
+                            fillPath.rewind()
+                            linePath.rewind()
+                            if (points.isNotEmpty()) {
+                                val firstPt = points[0]
+                                val lastPt = points[count - 1]
+                                fillPath.moveTo(firstPt.x, paddingTop + chartHeight)
+                                for (i in points.indices) {
+                                    fillPath.lineTo(points[i].x, points[i].y)
+                                }
+                                fillPath.lineTo(lastPt.x, paddingTop + chartHeight)
+                                fillPath.close()
 
-                            // Show label for first, last, or every few
-                            if (i == 0 || i == points.size - 1 || points.size <= 5) {
-                                val label = "${sortedWeights[i].weightKg}"
-                                val l = textMeasurer.measure(label, TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = onSurfaceVariant))
-                                drawText(l, topLeft = Offset(pt.x - l.size.width / 2f, (pt.y - l.size.height - 4.dp.toPx()).coerceAtLeast(0f)))
+                                linePath.moveTo(firstPt.x, firstPt.y)
+                                for (i in points.indices) {
+                                    linePath.lineTo(points[i].x, points[i].y)
+                                }
+                            }
+
+                            val labelStyle = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = onSurfaceVariant)
+                            val labelLayouts = Array(count) { i ->
+                                if (i == 0 || i == count - 1 || count <= 5) {
+                                    textMeasurer.measure("${sortedWeights[i].weightKg}", labelStyle)
+                                } else {
+                                    null
+                                }
+                            }
+
+                            onDrawBehind {
+                                drawLine(
+                                    color = targetColor,
+                                    start = Offset(0f, targetY),
+                                    end = Offset(canvasWidth, targetY),
+                                    strokeWidth = targetStrokeWidth,
+                                    pathEffect = dashEffect
+                                )
+
+                                if (points.isNotEmpty()) {
+                                    drawPath(path = fillPath, brush = fillBrush)
+                                    drawPath(path = linePath, color = AppleBlue, style = lineStroke)
+
+                                    for (i in points.indices) {
+                                        val pt = points[i]
+                                        drawCircle(color = AppleBlue, radius = outerRadius, center = pt)
+                                        drawCircle(color = Color.White, radius = innerRadius, center = pt)
+                                        val l = labelLayouts[i]
+                                        if (l != null) {
+                                            drawText(
+                                                l,
+                                                topLeft = Offset(
+                                                    pt.x - l.size.width / 2f,
+                                                    (pt.y - l.size.height - labelGap).coerceAtLeast(0f)
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
-                }
+                )
             }
         }
     }
@@ -1479,9 +1573,12 @@ private fun CustomizationBottomSheet(
     val showWeightChart by prefsManager.showWeightChart.collectAsStateWithLifecycle()
     val showStreakCard by prefsManager.showStreakCard.collectAsStateWithLifecycle()
 
+    val isNothing = MaterialTheme.isNothingOs
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainer,
+        scrimColor = if (isNothing) Color(0xCC000000) else BottomSheetDefaults.ScrimColor,
+        shape = RoundedCornerShape(topStart = if (isNothing) NothingCornerRadiusModal else 24.dp, topEnd = if (isNothing) NothingCornerRadiusModal else 24.dp)
     ) {
         Column(
             modifier = Modifier
@@ -1489,17 +1586,25 @@ private fun CustomizationBottomSheet(
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                "Personalizza Statistiche",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                "Attiva o disattiva i moduli visibili nella schermata.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
+            if (isNothing) {
+                NothingBottomSheetHeader(
+                    title = "MODULI STATISTICHE",
+                    subtitle = "VISIBILITÀ CARD",
+                    onClose = onDismiss
+                )
+            } else {
+                Text(
+                    "Personalizza Statistiche",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    "Attiva o disattiva i moduli visibili nella schermata.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
+            }
 
             val items = listOf(
                 Triple("Grafico Nutrizionale", "show_calorie_chart", showCalorieChart),
@@ -1512,19 +1617,30 @@ private fun CustomizationBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clip(RoundedCornerShape(if (isNothing) NothingCornerRadiusCompact else 10.dp))
+                        .background(if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .then(if (isNothing) Modifier.border(1.dp, NothingBorderVisible, RoundedCornerShape(NothingCornerRadiusCompact)) else Modifier)
                         .clickable { prefsManager.setCardVisibility(key, !checked) }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-                    Switch(
-                        checked = checked,
-                        onCheckedChange = { prefsManager.setCardVisibility(key, it) },
-                        modifier = Modifier.scale(0.85f)
+                    Text(
+                        if (isNothing) label.uppercase() else label,
+                        style = if (isNothing) NothingTypeScale.Label.copy(color = NothingTextDisplay) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
+                    if (isNothing) {
+                        NothingSwitch(
+                            checked = checked,
+                            onCheckedChange = { prefsManager.setCardVisibility(key, it) }
+                        )
+                    } else {
+                        Switch(
+                            checked = checked,
+                            onCheckedChange = { prefsManager.setCardVisibility(key, it) },
+                            modifier = Modifier.scale(0.85f)
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(20.dp))

@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,7 +48,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.NothingPocketOperatorLcd
+import com.example.ui.theme.isNothingOs
 import com.example.util.LocalSoundManager
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -70,6 +76,14 @@ fun AnimatedFoodLabMascot(
     state: MascotState = MascotState.Idle,
     modifier: Modifier = Modifier
 ) {
+    if (androidx.compose.material3.MaterialTheme.isNothingOs) {
+        NothingPocketOperatorLcd(
+            isOverLimit = state is MascotState.OverTarget,
+            isTyping = state is MascotState.Typing,
+            modifier = modifier
+        )
+        return
+    }
     val soundManager = LocalSoundManager.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
@@ -86,61 +100,55 @@ fun AnimatedFoodLabMascot(
 
     LaunchedEffect(tapSequence) {
         if (tapSequence == 0) return@LaunchedEffect
+        if (!motionAllowed) return@LaunchedEffect
         coroutineScope {
+            val recoverySpring = spring<Float>(
+                dampingRatio = 0.68f,
+                stiffness = 750f
+            )
             launch {
-                tapLift.animateTo(-24f, tween(110, easing = FastOutSlowInEasing))
-                tapLift.animateTo(
-                    0f,
-                    spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessLow
-                    )
-                )
+                tapLift.animateTo(-24f, tween(65, easing = FastOutSlowInEasing))
+                tapLift.animateTo(0f, recoverySpring)
             }
             launch {
                 // Organic jelly squash & stretch on tap
-                tapScaleX.animateTo(1.18f, tween(90, easing = FastOutSlowInEasing))
-                tapScaleX.animateTo(
-                    1f,
-                    spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
+                tapScaleX.animateTo(1.18f, tween(60, easing = FastOutSlowInEasing))
+                tapScaleX.animateTo(1f, recoverySpring)
             }
             launch {
-                tapScaleY.animateTo(0.85f, tween(90, easing = FastOutSlowInEasing))
-                tapScaleY.animateTo(
-                    1f,
-                    spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
+                tapScaleY.animateTo(0.85f, tween(60, easing = FastOutSlowInEasing))
+                tapScaleY.animateTo(1f, recoverySpring)
             }
         }
     }
 
-    // Breathing and floating animation
-    val motion = rememberInfiniteTransition(label = "MascotAliveMotion")
-    val idlePhase by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = if (motionAllowed) (2f * PI).toFloat() else 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "MascotIdlePhase"
-    )
-    val glowPulse by motion.animateFloat(
-        initialValue = if (motionAllowed) 0.25f else 0.425f,
-        targetValue = if (motionAllowed) 0.60f else 0.425f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "MascotGlowPulse"
-    )
+    // Breathing and floating animation (only active when reduced motion is off)
+    val idlePhaseState: State<Float>
+    val glowPulseState: State<Float>
+    if (motionAllowed) {
+        val motion = rememberInfiniteTransition(label = "MascotAliveMotion")
+        idlePhaseState = motion.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(2800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "MascotIdlePhase"
+        )
+        glowPulseState = motion.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.60f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "MascotGlowPulse"
+        )
+    } else {
+        idlePhaseState = remember { mutableFloatStateOf(0f) }
+        glowPulseState = remember { mutableFloatStateOf(0.425f) }
+    }
 
     // State Reactive Colors
     val targetPrimaryColor = when (state) {
@@ -150,11 +158,24 @@ fun AnimatedFoodLabMascot(
         is MascotState.Cooking -> Color(0xFFF97316)
         else -> Color(0xFF22C55E)
     }
-    val primaryAuraColor by animateColorAsState(
+    val primaryAuraColorState = animateColorAsState(
         targetValue = targetPrimaryColor,
-        animationSpec = tween(300),
+        animationSpec = tween(if (motionAllowed) 200 else 0),
         label = "AuraColor"
     )
+
+    // Cached unit radial gradient for contact shadow to avoid per-frame Brush allocations
+    val shadowBrush = remember {
+        Brush.radialGradient(
+            colors = listOf(
+                Color.Black.copy(alpha = 0.55f),
+                Color.Black.copy(alpha = 0.18f),
+                Color.Transparent
+            ),
+            center = Offset.Zero,
+            radius = 1f
+        )
+    }
 
     // State Motion Multipliers
     val bobMultiplier = when (state) {
@@ -172,39 +193,37 @@ fun AnimatedFoodLabMascot(
 
     Box(
         modifier = modifier
-            .pointerInput(Unit) {
+            .pointerInput(motionAllowed) {
+                val dragRecoverySpring = spring<Float>(
+                    dampingRatio = 0.72f,
+                    stiffness = 750f
+                )
                 detectDragGestures(
                     onDragEnd = {
                         coroutineScope.launch {
-                            launch {
-                                rotX.animateTo(
-                                    0f,
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    )
-                                )
-                            }
-                            launch {
-                                rotY.animateTo(
-                                    0f,
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    )
-                                )
+                            if (motionAllowed) {
+                                launch { rotX.animateTo(0f, dragRecoverySpring) }
+                                launch { rotY.animateTo(0f, dragRecoverySpring) }
+                            } else {
+                                rotX.snapTo(0f)
+                                rotY.snapTo(0f)
                             }
                         }
                     },
                     onDragCancel = {
                         coroutineScope.launch {
-                            launch { rotX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
-                            launch { rotY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+                            if (motionAllowed) {
+                                launch { rotX.animateTo(0f, dragRecoverySpring) }
+                                launch { rotY.animateTo(0f, dragRecoverySpring) }
+                            } else {
+                                rotX.snapTo(0f)
+                                rotY.snapTo(0f)
+                            }
                         }
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        coroutineScope.launch {
+                        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                             val newRotY = (rotY.value + dragAmount.x * 0.5f).coerceIn(-40f, 40f)
                             val newRotX = (rotX.value - dragAmount.y * 0.5f).coerceIn(-35f, 35f)
                             rotY.snapTo(newRotY)
@@ -235,20 +254,19 @@ fun AnimatedFoodLabMascot(
                     val shadowHeight = size.height * 0.15f * (1f - (tapLift.value / -50f).coerceIn(0f, 0.4f))
                     val shadowOffsetX = size.width * 0.5f + (rotY.value * 0.65f)
                     val shadowOffsetY = size.height * 0.88f - (rotX.value * 0.35f)
+                    val shadowAlpha = (1f - (-tapLift.value / 35f).coerceIn(0f, 0.5f))
 
-                    drawOval(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.55f * (1f - (-tapLift.value / 35f).coerceIn(0f, 0.5f))),
-                                Color.Black.copy(alpha = 0.18f),
-                                Color.Transparent
-                            ),
-                            center = Offset(shadowOffsetX, shadowOffsetY),
-                            radius = shadowWidth * 0.5f
-                        ),
-                        topLeft = Offset(shadowOffsetX - shadowWidth * 0.5f, shadowOffsetY - shadowHeight * 0.5f),
-                        size = Size(shadowWidth, shadowHeight)
-                    )
+                    withTransform({
+                        translate(left = shadowOffsetX, top = shadowOffsetY)
+                        scale(scaleX = shadowWidth * 0.5f, scaleY = shadowHeight * 0.5f, pivot = Offset.Zero)
+                    }) {
+                        drawCircle(
+                            brush = shadowBrush,
+                            radius = 1f,
+                            center = Offset.Zero,
+                            alpha = shadowAlpha
+                        )
+                    }
                 }
         )
 
@@ -259,12 +277,14 @@ fun AnimatedFoodLabMascot(
                 .drawBehind {
                     val lightSourceX = size.width * 0.5f + (rotY.value * 1.5f)
                     val lightSourceY = size.height * 0.5f - (rotX.value * 1.5f)
+                    val auraColor = primaryAuraColorState.value
+                    val pulse = glowPulseState.value
 
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                primaryAuraColor.copy(alpha = glowPulse * 0.38f),
-                                primaryAuraColor.copy(alpha = glowPulse * 0.12f),
+                                auraColor.copy(alpha = pulse * 0.38f),
+                                auraColor.copy(alpha = pulse * 0.12f),
                                 Color.Transparent
                             ),
                             center = Offset(lightSourceX, lightSourceY),
@@ -274,7 +294,7 @@ fun AnimatedFoodLabMascot(
                 }
         )
 
-        // 3. Mascot rendering with motion and tilt
+        // 3. Mascot rendering with motion and tilt (GPU RenderThread only)
         Image(
             painter = painterResource(R.drawable.foodlab_mascot_duo),
             contentDescription = null,
@@ -282,11 +302,11 @@ fun AnimatedFoodLabMascot(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val currentPhase = idlePhase
-                    val idleBob = sin(currentPhase) * bobMultiplier
-                    val idleBreath = 1f + sin(currentPhase * 1.5f) * 0.035f
-                    val idleSway = sin(currentPhase * 0.8f) * swayMultiplier
-                    val idleTiltX = cos(currentPhase) * 4f
+                    val currentPhase = idlePhaseState.value
+                    val idleBob = if (motionAllowed) sin(currentPhase) * bobMultiplier else 0f
+                    val idleBreath = if (motionAllowed) 1f + sin(currentPhase * 1.5f) * 0.035f else 1f
+                    val idleSway = if (motionAllowed) sin(currentPhase * 0.8f) * swayMultiplier else 0f
+                    val idleTiltX = if (motionAllowed) cos(currentPhase) * 4f else 0f
 
                     // Camera perspective depth
                     cameraDistance = 12f * density.density
@@ -294,7 +314,7 @@ fun AnimatedFoodLabMascot(
                     // 3D Rotations
                     rotationX = rotX.value + idleTiltX
                     rotationY = rotY.value + idleSway
-                    rotationZ = (rotY.value * 0.15f) + sin(currentPhase) * 2.5f
+                    rotationZ = (rotY.value * 0.15f) + if (motionAllowed) sin(currentPhase) * 2.5f else 0f
 
                     // 3D Translations & Scaling
                     translationX = (rotY.value * 0.4f).dp.toPx()

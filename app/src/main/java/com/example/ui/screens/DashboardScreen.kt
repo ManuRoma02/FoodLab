@@ -46,6 +46,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,12 +54,27 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.animation.core.tween
+import com.example.ui.foundation.AppleSprings
+import com.example.ui.foundation.animatorDurationScale
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingInlineStatus
+import com.example.ui.theme.NothingMotion
+import com.example.ui.theme.NothingPillShape
+import com.example.ui.theme.NothingSurface
+import com.example.ui.theme.isNothingOs
+import androidx.compose.foundation.border
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class NutritionSummary(
     val calories: Int,
@@ -122,6 +138,15 @@ fun DashboardScreen(
     var showWeightDialog by remember { mutableStateOf(false) }
     var showStreakCalendarDialog by remember { mutableStateOf(false) }
     var showStepOptionsDialog by remember { mutableStateOf(false) }
+    val isNothing = MaterialTheme.isNothingOs
+    var inlineStatusMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(inlineStatusMessage) {
+        if (inlineStatusMessage != null) {
+            delay(1800)
+            inlineStatusMessage = null
+        }
+    }
 
     var hasActivityPermission by remember {
         mutableStateOf(
@@ -162,12 +187,25 @@ fun DashboardScreen(
         }
     }
 
+    val motionAllowed = animatorDurationScale() > 0f
+
     // Synchronize pager when currentDate changes externally (e.g. from top date picker)
-    LaunchedEffect(currentDate, today) {
+    LaunchedEffect(currentDate, today, motionAllowed) {
         val targetPage = pageIndexForDate(currentDate, today)
         if (!pagerState.isScrollInProgress && pagerState.currentPage != targetPage) {
             try {
-                pagerState.animateScrollToPage(targetPage)
+                if (motionAllowed) {
+                    if (isNothing) {
+                        pagerState.animateScrollToPage(
+                            targetPage,
+                            animationSpec = tween(NothingMotion.TransitionDurationMs, easing = NothingMotion.EaseOut)
+                        )
+                    } else {
+                        pagerState.animateScrollToPage(targetPage, animationSpec = AppleSprings.DefaultFloat)
+                    }
+                } else {
+                    pagerState.scrollToPage(targetPage)
+                }
             } catch (_: Exception) {}
         }
     }
@@ -199,15 +237,19 @@ fun DashboardScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isNothing) {
         dragDropState.onDropListener = { meal, targetType ->
             viewModel.moveMealToType(meal, targetType)
             soundManager.playSound("click")
-            android.widget.Toast.makeText(
-                context,
-                "${meal.foodName} spostato in ${MealTypes.displayName(targetType).lowercase()}",
-                android.widget.Toast.LENGTH_SHORT
-            ).show()
+            if (isNothing) {
+                inlineStatusMessage = "MOVED -> ${MealTypes.displayName(targetType)}"
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    "${meal.foodName} spostato in ${MealTypes.displayName(targetType).lowercase()}",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -236,10 +278,10 @@ fun DashboardScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { coords ->
+            .onPlaced { coords ->
                 dashboardTopLeftInRoot = coords.positionInRoot()
             }
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier.fillMaxSize()
@@ -296,13 +338,16 @@ fun DashboardScreen(
                 val pageTarget = remember(allTargets, dailyTarget, pageDate) {
                     viewModel.resolveTargetForDateSync(pageDate, allTargets)
                 }
-                val pageSteps = if (pageDate == today) {
-                    currentLiveSteps
-                } else {
-                    remember(pageDate, syncStepsEnabled) {
-                        if (syncStepsEnabled) StepCounterStore.savedSteps(context, pageDate) else 0
+                val savedStepsForPage by produceState(initialValue = 0, pageDate, syncStepsEnabled) {
+                    value = if (syncStepsEnabled && pageDate != today) {
+                        withContext(Dispatchers.IO) {
+                            StepCounterStore.savedSteps(context, pageDate)
+                        }
+                    } else {
+                        0
                     }
                 }
+                val pageSteps = if (pageDate == today) currentLiveSteps else savedStepsForPage
 
                 val pageBurnedCalories = remember(pageSteps, latestWeight) {
                     com.example.util.NutritionCalculator.calculateCaloriesBurned(pageSteps, latestWeight?.weightKg)
@@ -311,19 +356,17 @@ fun DashboardScreen(
                     pageTarget.targetCalories - pageSummary.calories + pageBurnedCalories
                 }
 
-                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
-                val absOffset = kotlin.math.abs(pageOffset)
-                val pageScale = 1f - (absOffset * 0.03f)
-                val pageAlpha = 1f - (absOffset * 0.15f)
-
                 LazyColumn(
                     state = pageListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
+                            val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                            val absOffset = kotlin.math.abs(pageOffset)
+                            val pageScale = if (isNothing) 1f else 1f - (absOffset * 0.03f)
                             scaleX = pageScale
                             scaleY = pageScale
-                            alpha = pageAlpha
+                            alpha = 1f - (absOffset * if (isNothing) 0.25f else 0.15f)
                         },
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -343,7 +386,7 @@ fun DashboardScreen(
                             fatTarget = pageTarget.targetFat.toFloat(),
                             steps = pageSteps,
                             stepsTarget = stepGoal,
-                            weightText = latestWeight?.let { String.format(Locale.getDefault(), "%.1f KG", it.weightKg) } ?: "+ Peso",
+                            weightText = latestWeight?.let { String.format(Locale.getDefault(), "%.1f KG", it.weightKg) } ?: if (isNothing) "+ PESO" else "+ Peso",
                             onWeightClick = { showWeightDialog = true },
                             onStepClick = {
                                 if (!hasActivityPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -372,7 +415,11 @@ fun DashboardScreen(
                                 val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                                 val mealType = com.example.util.MealTypes.inferMealTypeFromHour(hour)
                                 viewModel.quickLogFood(food, mealType)
-                                android.widget.Toast.makeText(context, "${food.name} registrato in ${com.example.util.MealTypes.displayName(mealType).lowercase()}", android.widget.Toast.LENGTH_SHORT).show()
+                                if (isNothing) {
+                                    inlineStatusMessage = "LOGGED // ${food.name}"
+                                } else {
+                                    android.widget.Toast.makeText(context, "${food.name} registrato in ${com.example.util.MealTypes.displayName(mealType).lowercase()}", android.widget.Toast.LENGTH_SHORT).show()
+                                }
                             },
                             onDeleteMeal = { meal ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -410,6 +457,23 @@ fun DashboardScreen(
                 accentColor = sourceAccentColor,
                 containerOffset = dashboardTopLeftInRoot
             )
+        }
+
+        if (isNothing && inlineStatusMessage != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 84.dp)
+                    .clip(NothingPillShape)
+                    .background(NothingSurface)
+                    .border(1.dp, NothingBorderVisible, NothingPillShape)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                NothingInlineStatus(
+                    message = inlineStatusMessage!!,
+                    isSuccess = true
+                )
+            }
         }
     }
 

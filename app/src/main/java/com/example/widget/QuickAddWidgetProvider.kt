@@ -14,6 +14,16 @@ class QuickAddWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.widget_quick_add)
+            val isNothing = try {
+                com.example.util.PreferencesManager.getInstance(context).themeSkin.value == com.example.util.ThemeSkin.NOTHING_OS
+            } catch (_: Exception) {
+                false
+            }
+            views.setInt(
+                R.id.widget_quick_add_container,
+                "setBackgroundResource",
+                if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
+            )
 
             val searchIntent = Intent(context, MainActivity::class.java).apply {
                 action = "WIDGET_ADD_FOOD"

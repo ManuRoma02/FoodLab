@@ -41,7 +41,25 @@ import com.example.util.LocalSoundManager
 import com.example.util.MealTypes
 import com.example.ui.theme.macroColors
 import com.example.ui.theme.isNeoBrutalist
+import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.neoHardShadow
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingDivider
+import com.example.ui.theme.NothingEmptyState
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingScreenTopBar
+import com.example.ui.theme.NothingSectionHeader
+import com.example.ui.theme.NothingStatRow
+import com.example.ui.theme.NothingSuccess
+import com.example.ui.theme.NothingSurfaceCard
+import com.example.ui.theme.NothingTechnicalChip
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextPrimary
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.NothingTypeScale
 import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Locale
@@ -64,6 +82,82 @@ fun RecipesScreen(
     val today = remember { SessionManager.formatDate(Date()) }
 
     val templatesWithItems by viewModel.allTemplates.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val isNothing = MaterialTheme.isNothingOs
+
+    if (isNothing) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NothingBlack)
+        ) {
+            NothingScreenTopBar(
+                title = "Le Mie Ricette",
+                subtitle = "Piatti composti // Personalizzati",
+                onBackClick = onNavigateBack,
+                trailingAction = {
+                    NothingPillButton(
+                        text = "+ Nuova",
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            soundManager.playSound("click")
+                            onNavigateToCreateRecipe()
+                        },
+                        isPrimary = true,
+                        minHeight = 36.dp
+                    )
+                }
+            )
+
+            if (templatesWithItems.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    NothingEmptyState(
+                        title = "Nessuna ricetta salvata",
+                        description = "Crea un piatto composto combinando più ingredienti per registrarlo in 1 tap.",
+                        actionText = "Crea prima ricetta",
+                        onAction = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            soundManager.playSound("click")
+                            onNavigateToCreateRecipe()
+                        }
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 16.dp, bottom = 110.dp)
+                ) {
+                    items(
+                        items = templatesWithItems,
+                        key = { it.template.id },
+                        contentType = { "recipe_template" }
+                    ) { recipeWithItems ->
+                        RecipeCard(
+                            recipeWithItems = recipeWithItems,
+                            onDelete = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                soundManager.playSound("click")
+                                viewModel.deleteRecipe(recipeWithItems.template.id)
+                            },
+                            onLogToMeal = { mealType ->
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                soundManager.playSound("coin")
+                                viewModel.logRecipeMeal(recipeWithItems, mealType, today)
+                                onNavigateBack()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -216,7 +310,11 @@ fun RecipesScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(top = 16.dp, bottom = 110.dp)
             ) {
-                items(templatesWithItems, key = { it.template.id }) { recipeWithItems ->
+                items(
+                    items = templatesWithItems,
+                    key = { it.template.id },
+                    contentType = { "recipe_template" }
+                ) { recipeWithItems ->
                     RecipeCard(
                         recipeWithItems = recipeWithItems,
                         onDelete = {
@@ -276,6 +374,124 @@ private fun RecipeCard(
     }
 
     val isNeo = MaterialTheme.isNeoBrutalist
+    val isNothing = MaterialTheme.isNothingOs
+
+    if (isNothing) {
+        NothingSurfaceCard(onClick = { expanded = !expanded }) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = recipeWithItems.template.name,
+                        style = NothingTypeScale.Subheading,
+                        color = NothingTextDisplay
+                    )
+                    Text(
+                        text = "${recipeWithItems.items.size} INGREDIENTI • $servings ${if (servings == 1) "PORZIONE" else "PORZIONI"}",
+                        style = NothingTypeScale.Label.copy(fontSize = 10.sp),
+                        color = NothingTextSecondary
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "$perServingCals",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = NothingMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = NothingTextDisplay
+                    )
+                    Text(
+                        text = "KCAL / PORZ",
+                        style = NothingTypeScale.Label.copy(fontSize = 9.sp),
+                        color = NothingTextSecondary
+                    )
+                }
+
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Elimina",
+                        tint = NothingRed
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                NothingTechnicalChip(label = "C", value = "${String.format(Locale.getDefault(), "%.1f", perServingCarbs)}G")
+                NothingTechnicalChip(label = "P", value = "${String.format(Locale.getDefault(), "%.1f", perServingPro)}G")
+                NothingTechnicalChip(label = "F", value = "${String.format(Locale.getDefault(), "%.1f", perServingFat)}G")
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    NothingDivider()
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    NothingSectionHeader(title = "Riepilogo nutrizionale")
+                    NothingStatRow(
+                        label = "Per porzione (1/$servings)",
+                        value = "$perServingCals",
+                        unit = "KCAL"
+                    )
+                    NothingStatRow(
+                        label = "Totale ricetta",
+                        value = "$totalCals",
+                        unit = "KCAL",
+                        showDivider = false
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    NothingSectionHeader(title = "Ingredienti")
+                    recipeWithItems.items.forEachIndexed { idx, item ->
+                        val itemCals = (item.caloriesPer100g * item.quantityGrams / 100f).toInt()
+                        NothingStatRow(
+                            label = "${item.foodName} (${item.quantityGrams}g)",
+                            value = "$itemCals",
+                            unit = "KCAL",
+                            showDivider = idx < recipeWithItems.items.lastIndex
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    NothingSectionHeader(title = "Registra 1 porzione")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(MealTypes.BREAKFAST, MealTypes.LUNCH, MealTypes.DINNER, MealTypes.SNACK).forEach { meal ->
+                            NothingTechnicalChip(
+                                label = "+ ${meal.take(4)}",
+                                isActive = false,
+                                onClick = { onLogToMeal(meal) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val cardShape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(22.dp)
     val cardBorder = if (isNeo) androidx.compose.foundation.BorderStroke(2.dp, Color.Black) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     val cardBg = if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainer

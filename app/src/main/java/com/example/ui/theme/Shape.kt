@@ -62,21 +62,25 @@ val BentoCraftShapes = Shapes(
     extraLarge = RoundedCornerShape(BentoCraftCornerRadiusModal)
 )
 
-// Nothing OS Shapes (Industrial, flat surfaces, 12-16px cards & 999px pills)
-val NothingCornerRadiusSmall = 6.dp
-val NothingCornerRadiusMedium = 10.dp
+// Nothing OS Shapes (Industrial, flat surfaces: 4dp technical, 8dp compact, 14-16dp cards, 999dp pills)
+val NothingCornerRadiusTechnical = 4.dp
+val NothingCornerRadiusCompact = 8.dp
+val NothingCornerRadiusSmall = 8.dp
+val NothingCornerRadiusMedium = 12.dp
 val NothingCornerRadiusCard = 14.dp
 val NothingCornerRadiusModal = 16.dp
 val NothingCornerRadiusPill = 999.dp
 
+val NothingTechnicalShape = RoundedCornerShape(NothingCornerRadiusTechnical)
+val NothingCompactShape = RoundedCornerShape(NothingCornerRadiusCompact)
 val NothingCardShape = RoundedCornerShape(NothingCornerRadiusCard)
 val NothingModalShape = RoundedCornerShape(NothingCornerRadiusModal)
 val NothingPillShape = RoundedCornerShape(NothingCornerRadiusPill)
 
 val NothingShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(NothingCornerRadiusSmall),
+    extraSmall = NothingTechnicalShape,
+    small = NothingCompactShape,
     medium = RoundedCornerShape(NothingCornerRadiusMedium),
-    large = RoundedCornerShape(NothingCornerRadiusCard),
-    extraLarge = RoundedCornerShape(NothingCornerRadiusModal)
+    large = NothingCardShape,
+    extraLarge = NothingModalShape
 )

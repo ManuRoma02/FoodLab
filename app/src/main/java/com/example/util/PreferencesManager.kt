@@ -54,11 +54,13 @@ class PreferencesManager private constructor(context: Context) {
     val stepGoal: StateFlow<Int> = _stepGoal.asStateFlow()
 
     fun setWaterGoal(goalMl: Int) {
+        if (_waterGoal.value == goalMl) return
         prefs.edit { putInt("water_goal_ml", goalMl) }
         _waterGoal.value = goalMl
     }
 
     fun setStepGoal(steps: Int) {
+        if (_stepGoal.value == steps) return
         prefs.edit { putInt("step_goal_steps", steps) }
         _stepGoal.value = steps
     }
@@ -92,18 +94,21 @@ class PreferencesManager private constructor(context: Context) {
     val showStreakCard: StateFlow<Boolean> = _showStreakCard.asStateFlow()
 
     fun setCardVisibility(key: String, visible: Boolean) {
-        prefs.edit { putBoolean(key, visible) }
-        when (key) {
-            "show_calorie_deficit" -> _showCalorieDeficit.value = visible
-            "show_calorie_chart" -> _showCalorieChart.value = visible
-            "show_macro_breakdown" -> _showMacroBreakdown.value = visible
-            "show_protein_chart" -> _showProteinChart.value = visible
-            "show_carbs_chart" -> _showCarbsChart.value = visible
-            "show_fat_chart" -> _showFatChart.value = visible
-            "show_weight_chart" -> _showWeightChart.value = visible
-            "show_steps_chart" -> _showStepsChart.value = visible
-            "show_streak_card" -> _showStreakCard.value = visible
+        val targetFlow = when (key) {
+            "show_calorie_deficit" -> _showCalorieDeficit
+            "show_calorie_chart" -> _showCalorieChart
+            "show_macro_breakdown" -> _showMacroBreakdown
+            "show_protein_chart" -> _showProteinChart
+            "show_carbs_chart" -> _showCarbsChart
+            "show_fat_chart" -> _showFatChart
+            "show_weight_chart" -> _showWeightChart
+            "show_steps_chart" -> _showStepsChart
+            "show_streak_card" -> _showStreakCard
+            else -> null
         }
+        if (targetFlow != null && targetFlow.value == visible) return
+        prefs.edit { putBoolean(key, visible) }
+        targetFlow?.value = visible
     }
 
     private fun loadThemeSkin(): ThemeSkin {
@@ -112,6 +117,7 @@ class PreferencesManager private constructor(context: Context) {
     }
 
     fun setThemeSkin(skin: ThemeSkin) {
+        if (_themeSkin.value == skin) return
         prefs.edit { putString("theme_skin", skin.name) }
         _themeSkin.value = skin
     }
@@ -121,6 +127,7 @@ class PreferencesManager private constructor(context: Context) {
     }
 
     fun setSyncSteps(enabled: Boolean) {
+        if (_syncSteps.value == enabled) return
         prefs.edit { putBoolean("sync_steps", enabled) }
         _syncSteps.value = enabled
     }
@@ -130,16 +137,19 @@ class PreferencesManager private constructor(context: Context) {
     }
 
     fun setSoundEnabled(enabled: Boolean) {
+        if (_soundEnabled.value == enabled) return
         prefs.edit { putBoolean("sound_enabled", enabled) }
         _soundEnabled.value = enabled
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
+        if (_notificationsEnabled.value == enabled) return
         prefs.edit { putBoolean(KEY_NOTIFICATIONS, enabled) }
         _notificationsEnabled.value = enabled
     }
 
     fun completeOnboarding() {
+        if (_hasCompletedOnboarding.value) return
         prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETE, true) }
         _hasCompletedOnboarding.value = true
     }

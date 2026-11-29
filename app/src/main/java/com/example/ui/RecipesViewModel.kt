@@ -8,8 +8,10 @@ import com.example.data.*
 import com.example.util.MealTypes
 import com.example.util.NutritionCalculator
 import com.example.util.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -17,6 +19,7 @@ class RecipesViewModel(application: Application) : AndroidViewModel(application)
     private val repository = (application as FoodLabApplication).repository
 
     val allTemplates: StateFlow<List<MealTemplateWithItems>> = repository.allTemplates
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allFoods: StateFlow<List<FoodItem>> = repository.allFoods
@@ -30,7 +33,7 @@ class RecipesViewModel(application: Application) : AndroidViewModel(application)
         val cleanName = name.trim().take(160)
         if (cleanName.isEmpty() || ingredients.isEmpty() || servings < 1) return
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val template = MealTemplate(name = cleanName, servings = servings)
             val items = ingredients.map { (food, grams) ->
                 MealTemplateItem(
@@ -52,7 +55,7 @@ class RecipesViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun deleteRecipe(templateId: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.deleteTemplate(templateId)
             WidgetUpdater.updateAllWidgets(getApplication())
         }
@@ -63,7 +66,7 @@ class RecipesViewModel(application: Application) : AndroidViewModel(application)
         mealType: String,
         dateString: String
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val servings = recipeWithItems.template.servings.coerceAtLeast(1)
             val canonicalMealType = MealTypes.canonicalize(mealType)
             val entries = recipeWithItems.items.map { item ->

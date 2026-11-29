@@ -95,6 +95,33 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.NothingBorder
+import com.example.ui.theme.NothingBorderVisible
+import com.example.ui.theme.NothingCornerRadiusCompact
+import com.example.ui.theme.NothingDivider
+import com.example.ui.theme.NothingEmptyState
+import com.example.ui.theme.NothingLoadingIndicator
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingScreenTopBar
+import com.example.ui.theme.NothingSectionHeader
+import com.example.ui.theme.NothingSegmentedProgressBar
+import com.example.ui.theme.NothingStatRow
+import com.example.ui.theme.NothingSurfaceCard
+import com.example.ui.theme.NothingSurfaceRaised
+import com.example.ui.theme.NothingSuccess
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextPrimary
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.NothingTypeScale
+import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.macroColors
+
+private val QuickPortionGrams = listOf(50, 100, 150)
 
 
 @Composable
@@ -102,6 +129,143 @@ fun FoodDetailCardContent(
     food: com.example.data.FoodItem,
     modifier: Modifier = Modifier
 ) {
+    if (MaterialTheme.isNothingOs) {
+        val macroPalette = MaterialTheme.macroColors
+        val totalMacroGrams = (food.carbsPer100g + food.proteinPer100g + food.fatPer100g).coerceAtLeast(1f)
+        Column(
+            modifier = modifier
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            NothingSurfaceCard(showDotGrid = true) {
+                NothingSectionHeader(
+                    title = food.brand.ifEmpty { "Alimento personalizzato" },
+                    trailingText = "100G"
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = food.name,
+                    style = NothingTypeScale.Heading,
+                    color = NothingTextDisplay
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "${food.caloriesPer100g}",
+                        style = NothingTypeScale.DisplayLg,
+                        color = if (food.caloriesPer100g > 550) NothingRed else NothingTextDisplay
+                    )
+                    Text(
+                        text = "KCAL / 100G",
+                        style = NothingTypeScale.Label,
+                        color = NothingTextSecondary,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                NothingDivider()
+                Spacer(modifier = Modifier.height(12.dp))
+                NothingSectionHeader(title = "Macronutrienti // 100g")
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("CARBOIDRATI", style = NothingTypeScale.Label, color = NothingTextSecondary)
+                            Text("${String.format(Locale.US, "%.1f", food.carbsPer100g)} G", style = NothingTypeScale.Label, color = macroPalette.carbs)
+                        }
+                        NothingSegmentedProgressBar(
+                            progress = (food.carbsPer100g / totalMacroGrams).coerceIn(0f, 1f),
+                            segments = 18,
+                            segmentHeight = 6.dp,
+                            activeColor = macroPalette.carbs,
+                            emptyColor = NothingBorder
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("PROTEINE", style = NothingTypeScale.Label, color = NothingTextSecondary)
+                            Text("${String.format(Locale.US, "%.1f", food.proteinPer100g)} G", style = NothingTypeScale.Label, color = NothingSuccess)
+                        }
+                        NothingSegmentedProgressBar(
+                            progress = (food.proteinPer100g / totalMacroGrams).coerceIn(0f, 1f),
+                            segments = 18,
+                            segmentHeight = 6.dp,
+                            activeColor = NothingSuccess,
+                            emptyColor = NothingBorder
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("GRASSI", style = NothingTypeScale.Label, color = NothingTextSecondary)
+                            Text("${String.format(Locale.US, "%.1f", food.fatPer100g)} G", style = NothingTypeScale.Label, color = macroPalette.fat)
+                        }
+                        NothingSegmentedProgressBar(
+                            progress = (food.fatPer100g / totalMacroGrams).coerceIn(0f, 1f),
+                            segments = 18,
+                            segmentHeight = 6.dp,
+                            activeColor = macroPalette.fat,
+                            emptyColor = NothingBorder
+                        )
+                    }
+                }
+            }
+
+            NothingSurfaceCard {
+                NothingSectionHeader(title = "Valori nutrizionali", trailingText = "PER 100G")
+                Spacer(modifier = Modifier.height(6.dp))
+                NothingStatRow(label = "Energia", value = "${food.caloriesPer100g}", unit = "KCAL", valueColor = NothingTextDisplay)
+                NothingStatRow(label = "Carboidrati", value = String.format(Locale.US, "%.1f", food.carbsPer100g), unit = "G")
+                NothingStatRow(label = "Proteine", value = String.format(Locale.US, "%.1f", food.proteinPer100g), unit = "G", valueColor = NothingSuccess)
+                NothingStatRow(label = "Grassi", value = String.format(Locale.US, "%.1f", food.fatPer100g), unit = "G", showDivider = false)
+            }
+
+            NothingSurfaceCard {
+                NothingSectionHeader(title = "Porzioni rapide")
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickPortionGrams.forEach { grams ->
+                        val ratio = grams / 100f
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(NothingCornerRadiusCompact))
+                                .background(NothingSurfaceRaised)
+                                .border(1.dp, NothingBorderVisible, RoundedCornerShape(NothingCornerRadiusCompact))
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${grams}G",
+                                style = NothingTypeScale.Label,
+                                color = NothingTextSecondary
+                            )
+                            Text(
+                                text = "${(food.caloriesPer100g * ratio).toInt()}",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = NothingMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = NothingTextDisplay
+                            )
+                            Text(
+                                text = "KCAL",
+                                style = NothingTypeScale.Label.copy(fontSize = 9.sp),
+                                color = NothingTextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -164,7 +328,7 @@ fun FoodDetailCardContent(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(50, 100, 150).forEach { grams ->
+                QuickPortionGrams.forEach { grams ->
                     val ratio = grams / 100f
                     Column(
                         modifier = Modifier
@@ -196,17 +360,59 @@ fun FoodDatabaseDetailScreen(
         initialValue = null to true,
         foodId
     ) {
-        value = viewModel.getFoodById(foodId) to false
+        value = withContext(Dispatchers.IO) {
+            viewModel.getFoodById(foodId) to false
+        }
     }
 
     val (currentFood, isLoading) = foodState
+    val isNothing = MaterialTheme.isNothingOs
 
     if (isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+        if (isNothing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(NothingBlack)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                NothingLoadingIndicator(label = "LOADING FOOD DATA...")
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+        }
         return
     }
 
     if (currentFood == null) {
+        if (isNothing) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(NothingBlack)
+            ) {
+                NothingScreenTopBar(
+                    title = "Dettagli alimento",
+                    subtitle = "Non trovato",
+                    onBackClick = onNavigateBack
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    NothingEmptyState(
+                        title = "Alimento non trovato",
+                        description = "L'elemento richiesto non è disponibile nel database.",
+                        actionText = "Torna indietro",
+                        onAction = onNavigateBack
+                    )
+                }
+            }
+            return
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -230,6 +436,45 @@ fun FoodDatabaseDetailScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        return
+    }
+
+    if (isNothing) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NothingBlack)
+                .imePadding()
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                NothingScreenTopBar(
+                    title = "Dettagli alimento",
+                    subtitle = "Valori nutrizionali // 100g",
+                    onBackClick = onNavigateBack
+                )
+                FoodDetailCardContent(food = currentFood, modifier = Modifier.weight(1f))
+
+                if (onLogFood != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(NothingBlack)
+                            .navigationBarsPadding()
+                    ) {
+                        NothingDivider()
+                        Box(modifier = Modifier.padding(16.dp)) {
+                            NothingPillButton(
+                                text = "Registra nel diario",
+                                onClick = { onLogFood(currentFood.id) },
+                                isPrimary = true,
+                                minHeight = 48.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
             }
         }
         return

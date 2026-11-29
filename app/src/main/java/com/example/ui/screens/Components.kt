@@ -31,10 +31,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import com.example.Routes
+import com.example.ui.foundation.AppleSprings
+import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.foundation.appleSpring
 import com.example.util.LocalSoundManager
 import kotlinx.coroutines.launch
@@ -53,6 +56,13 @@ import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.NothingTextPrimary
 import com.example.ui.theme.NothingTextDisplay
 import com.example.ui.theme.NothingRed
+import com.example.ui.theme.NothingBottomNavBar
+import com.example.ui.theme.NothingNavItem
+import com.example.ui.theme.NothingBodyFontFamily
+import com.example.ui.theme.NothingMonoFontFamily
+import com.example.ui.theme.NothingTypeScale
+import com.example.ui.theme.NothingTechnicalShape
+import com.example.ui.theme.NothingPillShape
 import com.example.ui.theme.BentoCocoa
 import com.example.ui.theme.BentoBerryPink
 import com.example.ui.theme.BentoSurface
@@ -80,6 +90,51 @@ fun BottomNavBar(
         currentRoute == Routes.Stats || currentRoute == Routes.Analytics -> 2
         currentRoute == Routes.Settings -> 3
         else -> 0
+    }
+
+    if (isNothing) {
+        NothingBottomNavBar(
+            items = listOf(
+                NothingNavItem(
+                    id = "home",
+                    label = "HOME",
+                    selected = selectedIndex == 0,
+                    onClick = {
+                        soundManager.playSound("click")
+                        onNavigateToRoute(Routes.Dashboard)
+                    }
+                ),
+                NothingNavItem(
+                    id = "db",
+                    label = "DB",
+                    selected = selectedIndex == 1,
+                    onClick = {
+                        soundManager.playSound("click")
+                        onNavigateToRoute(Routes.FoodsDatabase)
+                    }
+                ),
+                NothingNavItem(
+                    id = "stats",
+                    label = "STATS",
+                    selected = selectedIndex == 2,
+                    onClick = {
+                        soundManager.playSound("click")
+                        onNavigateToRoute(Routes.Stats)
+                    }
+                ),
+                NothingNavItem(
+                    id = "cfg",
+                    label = "CFG",
+                    selected = selectedIndex == 3,
+                    onClick = {
+                        soundManager.playSound("click")
+                        onNavigateToRoute(Routes.Settings)
+                    }
+                )
+            ),
+            modifier = modifier
+        )
+        return
     }
 
     val navShape = when {
@@ -139,30 +194,31 @@ fun BottomNavBar(
             color = navColor,
             border = navBorder
         ) {
-            BoxWithConstraints(
+            val motionAllowed = animatorDurationScale() > 0f
+            var containerWidthPx by remember { mutableIntStateOf(0) }
+            val animatedIndexState = animateFloatAsState(
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = when {
+                    !motionAllowed -> snap()
+                    isNothing -> tween(durationMillis = 110, easing = FastOutSlowInEasing)
+                    else -> AppleSprings.SnappyFloat
+                },
+                label = "nav_sliding_indicator_index"
+            )
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .onSizeChanged { containerWidthPx = it.width }
             ) {
-                val totalWidth = maxWidth
-                val tabWidth = totalWidth / 4
-
-                val animatedIndex by animateFloatAsState(
-                    targetValue = selectedIndex.toFloat(),
-                    animationSpec = tween(
-                        durationMillis = 150,
-                        easing = FastOutSlowInEasing
-                    ),
-                    label = "nav_sliding_indicator_index"
-                )
-
-                // Sliding active pill behind the navigation items with cartoon bouncy spring
+                // Sliding active pill behind the navigation items on GPU RenderThread
                 Box(
                     modifier = Modifier
-                        .width(tabWidth)
+                        .fillMaxWidth(0.25f)
                         .height(48.dp)
                         .graphicsLayer {
-                            translationX = animatedIndex * tabWidth.toPx()
+                            translationX = animatedIndexState.value * (containerWidthPx / 4f)
                         }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
@@ -302,6 +358,83 @@ fun FoodLabNavigationRail(
     modifier: Modifier = Modifier
 ) {
     val soundManager = LocalSoundManager.current
+    val isNothing = MaterialTheme.isNothingOs
+    if (isNothing) {
+        val selectedIndex = when {
+            currentRoute == Routes.Dashboard -> 0
+            currentRoute == Routes.FoodsDatabase ||
+                    currentRoute?.startsWith("foods_database_detail") == true ||
+                    currentRoute == Routes.CreateFood -> 1
+            currentRoute == Routes.Stats || currentRoute == Routes.Analytics -> 2
+            currentRoute == Routes.Settings -> 3
+            else -> 0
+        }
+        val items = listOf(
+            "HOME" to Routes.Dashboard,
+            "DB" to Routes.FoodsDatabase,
+            "STATS" to Routes.Stats,
+            "CFG" to Routes.Settings
+        )
+        Row(modifier = modifier) {
+            Column(
+                modifier = Modifier
+                    .width(84.dp)
+                    .fillMaxHeight()
+                    .background(NothingBlack)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
+                    .padding(vertical = 20.dp, horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items.forEachIndexed { idx, (label, route) ->
+                    val selected = idx == selectedIndex
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(NothingTechnicalShape)
+                            .then(
+                                if (selected) Modifier
+                                    .background(NothingSurfaceRaised)
+                                    .border(1.dp, NothingBorderVisible, NothingTechnicalShape)
+                                else Modifier
+                            )
+                            .clickable {
+                                soundManager.playSound("click")
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = if (selected) "[$label]" else label,
+                            style = NothingTypeScale.Label.copy(fontSize = 10.sp),
+                            color = if (selected) NothingTextDisplay else NothingTextDisabled,
+                            maxLines = 1
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) NothingRed else Color.Transparent)
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(NothingBorder)
+            )
+        }
+        return
+    }
     NavigationRail(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)),
@@ -391,14 +524,16 @@ fun NavBarItem(
         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
     }
 
+    val motionAllowed = animatorDurationScale() > 0f
+    val instant = !motionAllowed || isNothing
     val contentColor by animateColorAsState(
         targetValue = if (isSelected) primaryColor else unselectedColor,
-        animationSpec = tween(120),
+        animationSpec = if (instant) snap() else tween(90),
         label = "nav_item_color"
     )
-    val iconScale by animateFloatAsState(
+    val iconScaleState = animateFloatAsState(
         targetValue = if (isSelected) 1.06f else 1.0f,
-        animationSpec = tween(120),
+        animationSpec = if (instant) snap() else tween(90),
         label = "nav_icon_scale"
     )
 
@@ -427,8 +562,9 @@ fun NavBarItem(
                 modifier = Modifier
                     .size(22.dp)
                     .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
+                        val s = iconScaleState.value
+                        scaleX = s
+                        scaleY = s
                     }
             )
             Spacer(modifier = Modifier.height(2.dp))
@@ -543,6 +679,32 @@ fun ImprovedTagButton(
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
+    val isNothing = MaterialTheme.isNothingOs
+    if (isNothing) {
+        val borderColor = if (isSelected) NothingTextDisplay else NothingBorderVisible
+        val bgColor = if (isSelected) NothingSurfaceRaised else Color.Transparent
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 36.dp)
+                .clip(NothingPillShape)
+                .background(bgColor)
+                .border(1.dp, borderColor, NothingPillShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text.uppercase(),
+                style = NothingTypeScale.Caption.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    letterSpacing = 0.8.sp
+                ),
+                color = if (isSelected) NothingTextDisplay else NothingTextSecondary,
+                maxLines = 1
+            )
+        }
+        return
+    }
     val targetBg = when {
         isNeo -> if (isSelected) NeoBrutalAmber else Color.White
         isBento -> if (isSelected) BentoBerryPink else BentoSurface
@@ -559,30 +721,6 @@ fun ImprovedTagButton(
         else -> if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     }
 
-    val animatedBg by animateColorAsState(
-        targetValue = targetBg,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "tagBg"
-    )
-    val animatedText by animateColorAsState(
-        targetValue = targetText,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "tagText"
-    )
-    val animatedBorder by animateColorAsState(
-        targetValue = targetBorder,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "tagBorder"
-    )
-    val tagScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.06f else 1.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = 380f
-        ),
-        label = "tagScale"
-    )
-
     val tagShape = when {
         isNeo -> RoundedCornerShape(8.dp)
         isBento -> RoundedCornerShape(99.dp)
@@ -592,10 +730,6 @@ fun ImprovedTagButton(
 
     Box(
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = tagScale
-                scaleY = tagScale
-            }
             .then(
                 if (isNeo) Modifier.neoHardShadow(offset = 3.dp, color = Color.Black, cornerRadius = 8.dp)
                 else if (isBento) Modifier.shadow(elevation = 2.dp, shape = tagShape, spotColor = BentoCocoa.copy(alpha = 0.12f))
@@ -603,8 +737,8 @@ fun ImprovedTagButton(
             )
             .applePressEffect(pressedScale = 0.93f, onClick = onClick)
             .clip(tagShape)
-            .background(animatedBg)
-            .border(borderWidth, animatedBorder, tagShape)
+            .background(targetBg)
+            .border(borderWidth, targetBorder, tagShape)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -614,7 +748,7 @@ fun ImprovedTagButton(
                 fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.Bold,
                 letterSpacing = 0.3.sp
             ),
-            color = animatedText
+            color = targetText
         )
     }
 }
@@ -661,10 +795,9 @@ fun MacroBadge(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "$label ",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Black,
-                    fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
+                text = "${label.uppercase()} ",
+                style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 10.sp) else MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Black
                 ),
                 color = contentColor ?: when {
                     isNothing -> NothingTextSecondary
@@ -674,10 +807,9 @@ fun MacroBadge(
                 }
             )
             Text(
-                text = value,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (isNothing || isNeo || isBento) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
+                text = if (isNothing) value.uppercase() else value,
+                style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 10.sp) else MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (isNeo || isBento) FontWeight.ExtraBold else FontWeight.SemiBold
                 ),
                 color = contentColor ?: when {
                     isNothing -> NothingTextDisplay
@@ -755,40 +887,55 @@ fun SearchResultCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = food.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (isBento) FontWeight.Bold else FontWeight.SemiBold,
-                        letterSpacing = (-0.2).sp
-                    ),
-                    color = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface,
+                    style = when {
+                        isNothing -> NothingTypeScale.Body.copy(fontWeight = FontWeight.Medium)
+                        else -> MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = if (isBento) FontWeight.Bold else FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp
+                        )
+                    },
+                    color = when {
+                        isNothing -> NothingTextDisplay
+                        isBento -> BentoCocoa
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 if (food.brand.isNotBlank()) {
                     Text(
-                        text = food.brand,
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
-                        color = if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        text = if (isNothing) food.brand.uppercase() else food.brand,
+                        style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 10.sp) else MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
+                        color = when {
+                            isNothing -> NothingTextSecondary
+                            isBento -> BentoCocoa.copy(alpha = 0.7f)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     // Line 1: Calories
                     val calShape = when {
+                        isNothing -> NothingTechnicalShape
                         isNeo -> RoundedCornerShape(6.dp)
                         isBento -> RoundedCornerShape(99.dp)
                         else -> RoundedCornerShape(8.dp)
                     }
                     val calColor = when {
+                        isNothing -> NothingSurfaceRaised
                         isNeo -> NeoBrutalAmber
                         isBento -> BentoBerryPink.copy(alpha = 0.15f)
                         else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                     }
                     val calBorder = when {
+                        isNothing -> BorderStroke(1.dp, NothingBorderVisible)
                         isNeo -> BorderStroke(1.5.dp, Color.Black)
                         isBento -> BorderStroke(1.2.dp, BentoBerryPink.copy(alpha = 0.45f))
                         else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                     }
                     val calTextColor = when {
+                        isNothing -> NothingTextDisplay
                         isNeo -> Color.Black
                         isBento -> BentoBerryPink
                         else -> MaterialTheme.colorScheme.primary
@@ -804,8 +951,8 @@ fun SearchResultCard(
                             border = calBorder
                         ) {
                             Text(
-                                text = "${food.caloriesPer100g} kcal/100g",
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                text = if (isNothing) "${food.caloriesPer100g} KCAL/100G" else "${food.caloriesPer100g} kcal/100g",
+                                style = if (isNothing) NothingTypeScale.Label else MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.ExtraBold,
                                     letterSpacing = (-0.1).sp
                                 ),
@@ -829,25 +976,28 @@ fun SearchResultCard(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onToggleFavorite != null) {
-                    val heartScale by animateFloatAsState(
-                        targetValue = if (food.isFavorite) 1.25f else 1.0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = 350f
-                        ),
+                    val motionAllowed = animatorDurationScale() > 0f && !isNothing
+                    val heartScaleState = animateFloatAsState(
+                        targetValue = if (food.isFavorite && !isNothing) 1.25f else 1.0f,
+                        animationSpec = if (motionAllowed) AppleSprings.SnappyFloat else snap(),
                         label = "fav_pop"
                     )
                     IconButton(
                         onClick = onToggleFavorite,
-                        modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                        modifier = if (isNothing) Modifier else Modifier.applePressEffect(pressedScale = 0.96f)
                     ) {
                         Icon(
                             imageVector = if (food.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Favorite",
-                            tint = if (food.isFavorite) (if (isBento) BentoBerryPink else Color(0xFFEF4444)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = when {
+                                isNothing -> if (food.isFavorite) NothingRed else NothingTextSecondary
+                                food.isFavorite -> if (isBento) BentoBerryPink else Color(0xFFEF4444)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             modifier = Modifier.graphicsLayer {
-                                scaleX = heartScale
-                                scaleY = heartScale
+                                val s = heartScaleState.value
+                                scaleX = s
+                                scaleY = s
                             }
                         )
                     }
@@ -855,12 +1005,16 @@ fun SearchResultCard(
                 if (showAddIcon && onAddClick != null) {
                     IconButton(
                         onClick = onAddClick,
-                        modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                        modifier = if (isNothing) Modifier else Modifier.applePressEffect(pressedScale = 0.96f)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Add",
-                            tint = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+                            tint = when {
+                                isNothing -> NothingTextDisplay
+                                isBento -> BentoBerryPink
+                                else -> MaterialTheme.colorScheme.primary
+                            }
                         )
                     }
                 }

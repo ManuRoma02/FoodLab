@@ -164,9 +164,6 @@ fun GhostMealCard(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val localDragPos = dragDropState.dragPosition - containerOffset
-    val topLeft = localDragPos - dragDropState.fingerGrabOffset
-
     val targetWidth = if (dragDropState.itemWidthPx > 0f) {
         with(density) { dragDropState.itemWidthPx.toDp() }
     } else {
@@ -175,9 +172,11 @@ fun GhostMealCard(
 
     Box(
         modifier = modifier
-            .offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
             .width(targetWidth)
             .graphicsLayer {
+                val topLeft = dragDropState.dragPosition - containerOffset - dragDropState.fingerGrabOffset
+                translationX = topLeft.x
+                translationY = topLeft.y
                 scaleX = 1.04f
                 scaleY = 1.04f
                 alpha = 0.95f

@@ -1,9 +1,9 @@
 {
-  "versionCode": 54,
-  "versionName": "1.0.54",
+  "versionCode": 55,
+  "versionName": "1.0.55",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Database & Ricerca**: fix collisione ID all'avvio, **ricerca** più veloce e ordinata per **preferiti**\n• **Dashboard & Pager**: fix cambio giorno a **mezzanotte**, calendario **streak** allineato e **drag-drop** sicuro\n• **Scanner AI & OTA**: blocco duplicati al **salvataggio**, **download OTA** stabile e permessi **Health Connect** corretti\n• **Widget & Impostazioni**: layout **2x2/1x1** ottimizzati, **obiettivo passi** sincronizzato e input target fluidi",
-  "releaseDate": "2026-11-24",
+  "changelog": "• **Nothing OS Totale**: design system completo con font **Doto**, **Space Grotesk**, **Space Mono**, canvas **OLED**, **LCD Pocket Operator**, **navigazione**, **dialog** e **widget**\n• **Fast-Anything & Zero Lag**: ricerca (**3.08x**) e streak (**7.70x**) più veloci, **MotionGate** e **ViewModel** off-main-thread, zero recomposition a **60fps**\n• **Animazioni Istantanee**: fisica **high-stiffness** su **RenderThread** (`graphicsLayer`), transizioni **120–150ms** e avvio **ultra-rapido**",
+  "releaseDate": "2026-11-29",
   "forceUpdate": false,
-  "sha256": "ab34fcd5839dc53b1d959045b4f6dca1a6541e679943ef3a84ccc9f3a814a175"
+  "sha256": "a495d924f850ef65659a128abdc7642dac78753908e73156152b86affc77ce67"
 }

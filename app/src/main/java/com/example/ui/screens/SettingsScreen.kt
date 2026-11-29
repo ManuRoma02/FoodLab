@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,8 +22,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.DailyTarget
 import com.example.ui.SettingsViewModel
+import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.foundation.appleSpring
 import com.example.ui.theme.*
 import com.example.util.LocalPreferencesManager
@@ -159,23 +162,35 @@ private fun IosIconTile(
     iconTint: Color = Color.White
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
-    val shape = if (isNeo) RoundedCornerShape(6.dp) else RoundedCornerShape(8.dp)
+    val isNothing = MaterialTheme.isNothingOs
+    val shape = when {
+        isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
+        isNeo -> RoundedCornerShape(6.dp)
+        else -> RoundedCornerShape(8.dp)
+    }
     Box(
         modifier = modifier
             .size(30.dp)
             .clip(shape)
-            .background(backgroundColor)
+            .background(if (isNothing) NothingSurfaceRaised else backgroundColor)
             .then(
-                if (isNeo) Modifier.border(1.5.dp, Color.Black, shape)
-                else Modifier
+                when {
+                    isNothing -> Modifier.border(1.dp, NothingBorderVisible, shape)
+                    isNeo -> Modifier.border(1.5.dp, Color.Black, shape)
+                    else -> Modifier
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (isNeo && backgroundColor == NeoBrutalAmber) Color.Black else iconTint,
-            modifier = Modifier.size(17.dp)
+            tint = when {
+                isNothing -> NothingTextDisplay
+                isNeo && backgroundColor == NeoBrutalAmber -> Color.Black
+                else -> iconTint
+            },
+            modifier = Modifier.size(16.dp)
         )
     }
 }
@@ -240,10 +255,11 @@ private fun IosSettingsRow(
 
 @Composable
 private fun IosRowDivider() {
+    val isNothing = MaterialTheme.isNothingOs
     HorizontalDivider(
-        modifier = Modifier.padding(start = 54.dp, end = 12.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-        thickness = 0.5.dp
+        modifier = Modifier.padding(start = if (isNothing) 14.dp else 54.dp, end = if (isNothing) 14.dp else 12.dp),
+        color = if (isNothing) NothingBorder else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+        thickness = if (isNothing) 1.dp else 0.5.dp
     )
 }
 
@@ -259,6 +275,7 @@ private fun IosTargetControlRow(
     onValueChange: (Float) -> Unit
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
+    val isNothing = MaterialTheme.isNothingOs
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
     var textValue by remember { mutableStateOf(value.roundToInt().toString()) }
@@ -297,19 +314,24 @@ private fun IosTargetControlRow(
                 IosIconTile(icon = icon, backgroundColor = accentColor)
                 Column {
                     Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium.copy(
+                        text = if (isNothing) label.uppercase() else label,
+                        style = if (isNothing) NothingTypeScale.Label.copy(color = NothingTextSecondary) else MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = if (isNeo) FontWeight.Bold else FontWeight.SemiBold
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${value.roundToInt()} $unit",
+                        text = "${value.roundToInt()} ${if (isNothing) unit.uppercase() else unit}",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = if (isNothing) NothingMonoFontFamily else null,
                             fontWeight = FontWeight.Bold,
-                            color = if (isNeo) Color.Black else accentColor
+                            color = when {
+                                isNothing -> NothingTextDisplay
+                                isNeo -> Color.Black
+                                else -> accentColor
+                            }
                         ),
                         maxLines = 1
                     )
@@ -317,9 +339,21 @@ private fun IosTargetControlRow(
             }
 
             // Stepper Box (- [Valore] +)
-            val stepperShape = if (isNeo) RoundedCornerShape(6.dp) else RoundedCornerShape(10.dp)
-            val stepperBorder = if (isNeo) BorderStroke(1.5.dp, Color.Black) else BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            val stepperBg = if (isNeo) Color(0xFFF7F5ED) else MaterialTheme.colorScheme.surfaceContainerHigh
+            val stepperShape = when {
+                isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
+                isNeo -> RoundedCornerShape(6.dp)
+                else -> RoundedCornerShape(10.dp)
+            }
+            val stepperBorder = when {
+                isNothing -> BorderStroke(1.dp, NothingBorderVisible)
+                isNeo -> BorderStroke(1.5.dp, Color.Black)
+                else -> BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            }
+            val stepperBg = when {
+                isNothing -> NothingSurfaceRaised
+                isNeo -> Color(0xFFF7F5ED)
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -339,7 +373,7 @@ private fun IosTargetControlRow(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("-", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                    Text("-", style = MaterialTheme.typography.titleMedium.copy(fontFamily = if (isNothing) NothingMonoFontFamily else null, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
                 }
 
                 Box(
@@ -354,6 +388,7 @@ private fun IosTargetControlRow(
                             textValue = input
                         },
                         textStyle = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = if (isNothing) NothingMonoFontFamily else null,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
@@ -366,7 +401,7 @@ private fun IosTargetControlRow(
                             }
                         ),
                         singleLine = true,
-                        cursorBrush = SolidColor(accentColor),
+                        cursorBrush = SolidColor(if (isNothing) NothingTextDisplay else accentColor),
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { focusState ->
@@ -389,7 +424,7 @@ private fun IosTargetControlRow(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("+", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                    Text("+", style = MaterialTheme.typography.titleMedium.copy(fontFamily = if (isNothing) NothingMonoFontFamily else null, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -405,9 +440,13 @@ private fun IosTargetControlRow(
                 .fillMaxWidth()
                 .height(26.dp),
             colors = SliderDefaults.colors(
-                thumbColor = if (isNeo) Color.Black else accentColor,
-                activeTrackColor = if (isNeo) accentColor else accentColor,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                thumbColor = when {
+                    isNothing -> NothingTextDisplay
+                    isNeo -> Color.Black
+                    else -> accentColor
+                },
+                activeTrackColor = if (isNothing) NothingTextDisplay else accentColor,
+                inactiveTrackColor = if (isNothing) NothingBorder else MaterialTheme.colorScheme.surfaceContainerHigh
             )
         )
     }
@@ -549,87 +588,111 @@ fun SettingsScreen(
     val isExact100 = totalMacroPct in 99..101
 
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.TARGETS) }
+    val isNothing = MaterialTheme.isNothingOs
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
     ) {
         // Sticky Header & Category Bar
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            FoodLabScreenHeader(
+        if (isNothing) {
+            NothingScreenTopBar(
                 title = "Impostazioni",
-                subtitle = "Preferenze, obiettivi e sistema"
+                subtitle = "SYSTEM // TARGETS // THEME",
+                showLiveDot = true
             )
-
-            // Segmented Category Switcher (Apple Health Style)
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
-                        else Modifier
-                    )
-                    .clip(if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp))
-                    .background(if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .then(
-                        if (isNeo) Modifier.border(2.dp, Color.Black, RoundedCornerShape(8.dp))
-                        else Modifier
-                    )
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                SettingsCategory.values().forEach { cat ->
-                    val isSelected = cat == selectedCategory
-                    val pillBg = if (isSelected) {
-                        if (isNeo) NeoBrutalAmber else MaterialTheme.colorScheme.primary
-                    } else Color.Transparent
-                    val pillFg = if (isSelected) {
-                        if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
-                    } else MaterialTheme.colorScheme.onSurfaceVariant
+                NothingSegmentedControl(
+                    options = SettingsCategory.values().map { it.title },
+                    selectedIndex = SettingsCategory.values().indexOf(selectedCategory),
+                    onSelect = { idx ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        soundManager.playSound("click")
+                        selectedCategory = SettingsCategory.values()[idx]
+                    }
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FoodLabScreenHeader(
+                    title = "Impostazioni",
+                    subtitle = "Preferenze, obiettivi e sistema"
+                )
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(if (isNeo) RoundedCornerShape(6.dp) else RoundedCornerShape(9.dp))
-                            .background(pillBg)
-                            .then(
-                                if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, RoundedCornerShape(6.dp))
-                                else Modifier
-                            )
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                soundManager.playSound("click")
-                                selectedCategory = cat
-                            }
-                            .padding(vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                // Segmented Category Switcher (Apple Health Style)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
+                            else Modifier
+                        )
+                        .clip(if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp))
+                        .background(if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .then(
+                            if (isNeo) Modifier.border(2.dp, Color.Black, RoundedCornerShape(8.dp))
+                            else Modifier
+                        )
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SettingsCategory.values().forEach { cat ->
+                        val isSelected = cat == selectedCategory
+                        val pillBg = if (isSelected) {
+                            if (isNeo) NeoBrutalAmber else MaterialTheme.colorScheme.primary
+                        } else Color.Transparent
+                        val pillFg = if (isSelected) {
+                            if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
+                        } else MaterialTheme.colorScheme.onSurfaceVariant
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(if (isNeo) RoundedCornerShape(6.dp) else RoundedCornerShape(9.dp))
+                                .background(pillBg)
+                                .then(
+                                    if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, RoundedCornerShape(6.dp))
+                                    else Modifier
+                                )
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    soundManager.playSound("click")
+                                    selectedCategory = cat
+                                }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = cat.icon,
-                                contentDescription = null,
-                                tint = pillFg,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = cat.title,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.sp
-                                ),
-                                color = pillFg,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = cat.icon,
+                                    contentDescription = null,
+                                    tint = pillFg,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = cat.title,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = pillFg,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -637,6 +700,7 @@ fun SettingsScreen(
         }
 
         // Scrollable Body for Selected Category
+        val motionAllowed = animatorDurationScale() > 0f
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -648,7 +712,11 @@ fun SettingsScreen(
             AnimatedContent(
                 targetState = selectedCategory,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(120))
+                    if (motionAllowed) {
+                        fadeIn(animationSpec = tween(120)) togetherWith fadeOut(animationSpec = tween(80))
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
                 },
                 label = "settings_category_content"
             ) { category ->
@@ -702,28 +770,40 @@ fun SettingsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
-                                        LazyRow(
+                                        Row(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
                                         ) {
-                                            items(dayOptions.size) { idx ->
-                                                val opt = dayOptions[idx]
+                                            dayOptions.forEach { opt ->
                                                 val selected = opt == selectedTargetKey
-                                                val chipShape = if (isNeo) RoundedCornerShape(6.dp) else RoundedCornerShape(8.dp)
-                                                val chipBg = if (isNeo) {
-                                                    if (selected) NeoBrutalAmber else Color.White
-                                                } else {
-                                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                val chipShape = when {
+                                                    isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
+                                                    isNeo -> RoundedCornerShape(6.dp)
+                                                    else -> RoundedCornerShape(8.dp)
                                                 }
-                                                val chipText = if (isNeo) Color.Black else (if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                                val chipBg = when {
+                                                    isNothing -> if (selected) NothingTextDisplay else NothingSurfaceRaised
+                                                    isNeo -> if (selected) NeoBrutalAmber else Color.White
+                                                    else -> if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                }
+                                                val chipText = when {
+                                                    isNothing -> if (selected) NothingBlack else NothingTextSecondary
+                                                    isNeo -> Color.Black
+                                                    else -> if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                                }
 
                                                 Box(
                                                     modifier = Modifier
                                                         .clip(chipShape)
                                                         .background(chipBg)
                                                         .then(
-                                                            if (isNeo) Modifier.border(1.5.dp, Color.Black, chipShape)
-                                                            else Modifier
+                                                            when {
+                                                                isNothing -> Modifier.border(1.dp, if (selected) NothingTextDisplay else NothingBorderVisible, chipShape)
+                                                                isNeo -> Modifier.border(1.5.dp, Color.Black, chipShape)
+                                                                else -> Modifier
+                                                            }
                                                         )
                                                         .clickable {
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -733,8 +813,11 @@ fun SettingsScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
-                                                        text = dayLabels[opt] ?: opt,
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        text = if (isNothing) (dayLabels[opt] ?: opt).uppercase() else (dayLabels[opt] ?: opt),
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontFamily = if (isNothing) NothingMonoFontFamily else null,
+                                                            fontWeight = FontWeight.Bold
+                                                        ),
                                                         color = chipText
                                                     )
                                                 }
@@ -847,38 +930,58 @@ fun SettingsScreen(
 
                                     // Save Button
                                     Box(modifier = Modifier.padding(14.dp)) {
-                                        Button(
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                soundManager.playSound("click")
-                                                viewModel.updateDailyTarget(
-                                                    dateString = selectedTargetKey,
-                                                    calories = calories.roundToInt(),
-                                                    protein = protein.roundToInt(),
-                                                    carbs = carbs.roundToInt(),
-                                                    fat = fat.roundToInt()
-                                                )
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (isNeo) NeoBrutalAmber else MaterialTheme.colorScheme.primary,
-                                                contentColor = if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
-                                            ),
-                                            shape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp),
-                                            border = if (isNeo) BorderStroke(2.dp, Color.Black) else null,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(44.dp)
-                                                .then(
-                                                    if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
-                                                    else Modifier
-                                                )
-                                        ) {
-                                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                "SALVA OBIETTIVO ($selectedTargetKey)",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                        if (isNothing) {
+                                            NothingPillButton(
+                                                text = "SALVA OBIETTIVO ($selectedTargetKey)",
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    soundManager.playSound("click")
+                                                    viewModel.updateDailyTarget(
+                                                        dateString = selectedTargetKey,
+                                                        calories = calories.roundToInt(),
+                                                        protein = protein.roundToInt(),
+                                                        carbs = carbs.roundToInt(),
+                                                        fat = fat.roundToInt()
+                                                    )
+                                                },
+                                                isPrimary = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                minHeight = 44.dp
                                             )
+                                        } else {
+                                            Button(
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    soundManager.playSound("click")
+                                                    viewModel.updateDailyTarget(
+                                                        dateString = selectedTargetKey,
+                                                        calories = calories.roundToInt(),
+                                                        protein = protein.roundToInt(),
+                                                        carbs = carbs.roundToInt(),
+                                                        fat = fat.roundToInt()
+                                                    )
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (isNeo) NeoBrutalAmber else MaterialTheme.colorScheme.primary,
+                                                    contentColor = if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
+                                                ),
+                                                shape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp),
+                                                border = if (isNeo) BorderStroke(2.dp, Color.Black) else null,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(44.dp)
+                                                    .then(
+                                                        if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
+                                                        else Modifier
+                                                    )
+                                            ) {
+                                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    "SALVA OBIETTIVO ($selectedTargetKey)",
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1113,6 +1216,7 @@ fun SettingsScreen(
                                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                     soundManager.playSound("click")
                                                                     preferencesManager.setThemeSkin(theme)
+                                                                    com.example.util.WidgetUpdater.updateAllWidgets(context)
                                                                 }
                                                                 .padding(vertical = 9.dp, horizontal = 8.dp),
                                                             contentAlignment = Alignment.Center
@@ -1157,18 +1261,29 @@ fun SettingsScreen(
                                         title = "Effetti Sonori",
                                         subtitle = "Feedback audio alle interazioni",
                                         trailing = {
-                                            Switch(
-                                                checked = soundEffectsEnabled,
-                                                onCheckedChange = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    soundManager.playSound("click")
-                                                    preferencesManager.setSoundEnabled(it)
-                                                },
-                                                modifier = Modifier.scale(0.85f),
-                                                colors = SwitchDefaults.colors(
-                                                    checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                            if (isNothing) {
+                                                NothingSwitch(
+                                                    checked = soundEffectsEnabled,
+                                                    onCheckedChange = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        soundManager.playSound("click")
+                                                        preferencesManager.setSoundEnabled(it)
+                                                    }
                                                 )
-                                            )
+                                            } else {
+                                                Switch(
+                                                    checked = soundEffectsEnabled,
+                                                    onCheckedChange = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        soundManager.playSound("click")
+                                                        preferencesManager.setSoundEnabled(it)
+                                                    },
+                                                    modifier = Modifier.scale(0.85f),
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                                    )
+                                                )
+                                            }
                                         }
                                     )
 
@@ -1180,22 +1295,27 @@ fun SettingsScreen(
                                         title = "Sensore Passi",
                                         subtitle = "Contapassi integrato in background",
                                         trailing = {
-                                            Switch(
-                                                checked = syncStepsEnabled,
-                                                onCheckedChange = { checked ->
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    soundManager.playSound("click")
-                                                    if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                                        activityPermissionLauncher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
-                                                    } else {
-                                                        preferencesManager.setSyncSteps(checked)
-                                                    }
-                                                },
-                                                modifier = Modifier.scale(0.85f),
-                                                colors = SwitchDefaults.colors(
-                                                    checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                            val onStepsToggle: (Boolean) -> Unit = { checked ->
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                soundManager.playSound("click")
+                                                if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                                    activityPermissionLauncher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                                                } else {
+                                                    preferencesManager.setSyncSteps(checked)
+                                                }
+                                            }
+                                            if (isNothing) {
+                                                NothingSwitch(checked = syncStepsEnabled, onCheckedChange = onStepsToggle)
+                                            } else {
+                                                Switch(
+                                                    checked = syncStepsEnabled,
+                                                    onCheckedChange = onStepsToggle,
+                                                    modifier = Modifier.scale(0.85f),
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                                    )
                                                 )
-                                            )
+                                            }
                                         }
                                     )
 
@@ -1207,23 +1327,28 @@ fun SettingsScreen(
                                         title = "Promemoria Notifiche",
                                         subtitle = "Avvisi per la registrazione dei pasti",
                                         trailing = {
-                                            Switch(
-                                                checked = notificationsEnabled,
-                                                onCheckedChange = { checked ->
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    soundManager.playSound("click")
-                                                    if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                        notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                                    } else {
-                                                        preferencesManager.setNotificationsEnabled(checked)
-                                                        NotificationScheduler.scheduleReminders(context, checked)
-                                                    }
-                                                },
-                                                modifier = Modifier.scale(0.85f),
-                                                colors = SwitchDefaults.colors(
-                                                    checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                            val onNotifToggle: (Boolean) -> Unit = { checked ->
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                soundManager.playSound("click")
+                                                if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                    notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                                } else {
+                                                    preferencesManager.setNotificationsEnabled(checked)
+                                                    NotificationScheduler.scheduleReminders(context, checked)
+                                                }
+                                            }
+                                            if (isNothing) {
+                                                NothingSwitch(checked = notificationsEnabled, onCheckedChange = onNotifToggle)
+                                            } else {
+                                                Switch(
+                                                    checked = notificationsEnabled,
+                                                    onCheckedChange = onNotifToggle,
+                                                    modifier = Modifier.scale(0.85f),
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                                    )
                                                 )
-                                            )
+                                            }
                                         }
                                     )
                                 }
