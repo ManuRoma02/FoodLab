@@ -56,6 +56,7 @@ import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.macroColors
 import com.example.ui.theme.neoHardShadow
 import com.example.ui.theme.nothingDotGridBackground
+import androidx.room.withTransaction
 import com.example.data.AppDatabase
 import com.example.data.DailyTarget
 import com.example.data.WeightLog
@@ -63,7 +64,9 @@ import com.example.ui.SessionManager
 import com.example.util.LocalPreferencesManager
 import com.example.util.LocalSoundManager
 import com.example.util.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Date
 import kotlin.math.roundToInt
 
@@ -72,6 +75,31 @@ private data class OnboardingGoalOption(
     val title: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val color: Color
+)
+
+private val SEX_OPTIONS = listOf(
+    Triple("MALE", "Uomo", Icons.Default.Male),
+    Triple("FEMALE", "Donna", Icons.Default.Female)
+)
+
+private val ACTIVITY_OPTIONS_NOTHING = listOf(
+    "SEDENTARY" to "SEDENTARIO // POCO MOVIMENTO",
+    "LIGHT" to "LEGGERO // 1-2 WORKOUT",
+    "MODERATE" to "MODERATO // 3-5 WORKOUT",
+    "VERY_ACTIVE" to "INTENSO // QUOTIDIANO"
+)
+
+private val ACTIVITY_OPTIONS_DEFAULT = listOf(
+    "SEDENTARY" to ("Sedentario" to "Lavoro da scrivania, poco movimento"),
+    "LIGHT" to ("Leggermente attivo" to "Camminate o 1-2 allenamenti a settimana"),
+    "MODERATE" to ("Moderatamente attivo" to "Sport o palestra 3-5 volte a settimana"),
+    "VERY_ACTIVE" to ("Molto attivo" to "Allenamenti intensi o lavoro fisico pesante")
+)
+
+private val GOAL_OPTIONS = listOf(
+    OnboardingGoalOption("LOSE_WEIGHT", "Perdita Peso (Deficit ~18%)", Icons.AutoMirrored.Filled.TrendingDown, Color(0xFF38BDF8)),
+    OnboardingGoalOption("MAINTAIN", "Mantenimento Peso (Pareggio)", Icons.Default.HorizontalRule, Color(0xFF22C55E)),
+    OnboardingGoalOption("GAIN_MUSCLE", "Massa Muscolare (Surplus +10%)", Icons.AutoMirrored.Filled.TrendingUp, Color(0xFFF59E0B))
 )
 
 @Composable
@@ -120,7 +148,6 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     val preferencesManager = LocalPreferencesManager.current
     val soundManager = LocalSoundManager.current
-    val db = remember { AppDatabase.getDatabase(context) }
 
     var gender by remember { mutableStateOf("MALE") }
     var ageText by remember { mutableStateOf("28") }
@@ -167,39 +194,50 @@ fun OnboardingScreen(
 
     fun saveAndFinish(useCustom: Boolean) {
         soundManager.playSound("coin")
+        val appContext = context.applicationContext
+        val targetWeight = weightKg
+        val customTargetCalories = targetCalories
+        val customTargetProtein = targetProtein
+        val customTargetCarbs = targetCarbs
+        val customTargetFat = targetFat
         scope.launch {
-            if (useCustom) {
-                db.dailyTargetDao().insertTarget(
-                    DailyTarget(
-                        dateString = "FIXED",
-                        targetCalories = targetCalories,
-                        targetProtein = targetProtein,
-                        targetCarbs = targetCarbs,
-                        targetFat = targetFat
-                    )
-                )
-                if (weightKg in 20f..400f) {
-                    db.weightLogDao().insertWeight(
-                        WeightLog(
-                            dateString = todayStr,
-                            weightKg = weightKg,
-                            timestamp = System.currentTimeMillis()
+            withContext(Dispatchers.IO) {
+                val db = AppDatabase.getDatabase(appContext)
+                db.withTransaction {
+                    if (useCustom) {
+                        db.dailyTargetDao().insertTarget(
+                            DailyTarget(
+                                dateString = "FIXED",
+                                targetCalories = customTargetCalories,
+                                targetProtein = customTargetProtein,
+                                targetCarbs = customTargetCarbs,
+                                targetFat = customTargetFat
+                            )
                         )
-                    )
+                        if (targetWeight in 20f..400f) {
+                            db.weightLogDao().insertWeight(
+                                WeightLog(
+                                    dateString = todayStr,
+                                    weightKg = targetWeight,
+                                    timestamp = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    } else {
+                        db.dailyTargetDao().insertTarget(
+                            DailyTarget(
+                                dateString = "FIXED",
+                                targetCalories = 2000,
+                                targetProtein = 150,
+                                targetCarbs = 220,
+                                targetFat = 65
+                            )
+                        )
+                    }
                 }
-            } else {
-                db.dailyTargetDao().insertTarget(
-                    DailyTarget(
-                        dateString = "FIXED",
-                        targetCalories = 2000,
-                        targetProtein = 150,
-                        targetCarbs = 220,
-                        targetFat = 65
-                    )
-                )
+                preferencesManager.completeOnboarding()
+                WidgetUpdater.updateAllWidgets(appContext)
             }
-            preferencesManager.completeOnboarding()
-            WidgetUpdater.updateAllWidgets(context)
             onFinishOnboarding()
         }
     }
@@ -315,12 +353,7 @@ fun OnboardingScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         NothingSectionHeader(title = "LIVELLO ATTIVITÀ")
-                        listOf(
-                            "SEDENTARY" to "SEDENTARIO // POCO MOVIMENTO",
-                            "LIGHT" to "LEGGERO // 1-2 WORKOUT",
-                            "MODERATE" to "MODERATO // 3-5 WORKOUT",
-                            "VERY_ACTIVE" to "INTENSO // QUOTIDIANO"
-                        ).forEach { (key, title) ->
+                        ACTIVITY_OPTIONS_NOTHING.forEach { (key, title) ->
                             val isSelected = activityLevel == key
                             Surface(
                                 onClick = { activityLevel = key },
@@ -475,10 +508,7 @@ fun OnboardingScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("SESSO BIOLOGICO", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(
-                            Triple("MALE", "Uomo", Icons.Default.Male),
-                            Triple("FEMALE", "Donna", Icons.Default.Female)
-                        ).forEach { (key, label, icon) ->
+                        SEX_OPTIONS.forEach { (key, label, icon) ->
                             val isSelected = gender == key
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -555,13 +585,7 @@ fun OnboardingScreen(
             OnboardingCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("LIVELLO DI ATTIVITÀ", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                    val activities = listOf(
-                        "SEDENTARY" to ("Sedentario" to "Lavoro da scrivania, poco movimento"),
-                        "LIGHT" to ("Leggermente attivo" to "Camminate o 1-2 allenamenti a settimana"),
-                        "MODERATE" to ("Moderatamente attivo" to "Sport o palestra 3-5 volte a settimana"),
-                        "VERY_ACTIVE" to ("Molto attivo" to "Allenamenti intensi o lavoro fisico pesante")
-                    )
-                    activities.forEach { (key, info) ->
+                    ACTIVITY_OPTIONS_DEFAULT.forEach { (key, info) ->
                         val isSelected = activityLevel == key
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -595,12 +619,7 @@ fun OnboardingScreen(
             OnboardingCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("OBIETTIVO", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                    val goals = listOf(
-                        OnboardingGoalOption("LOSE_WEIGHT", "Perdita Peso (Deficit ~18%)", Icons.AutoMirrored.Filled.TrendingDown, Color(0xFF38BDF8)),
-                        OnboardingGoalOption("MAINTAIN", "Mantenimento Peso (Pareggio)", Icons.Default.HorizontalRule, Color(0xFF22C55E)),
-                        OnboardingGoalOption("GAIN_MUSCLE", "Massa Muscolare (Surplus +10%)", Icons.AutoMirrored.Filled.TrendingUp, Color(0xFFF59E0B))
-                    )
-                    goals.forEach { item ->
+                    GOAL_OPTIONS.forEach { item ->
                         val isSelected = goal == item.key
                         Surface(
                             shape = RoundedCornerShape(12.dp),

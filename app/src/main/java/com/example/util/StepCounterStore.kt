@@ -3,16 +3,14 @@ package com.example.util
 import android.content.Context
 import androidx.core.content.edit
 import com.example.ui.SessionManager
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDate
 
 object StepCounterStore {
     private const val PREFS_NAME = "pedometer_prefs"
     private const val KEY_GLOBAL_LAST_RAW = "global_last_raw_steps"
     private const val KEY_GLOBAL_LAST_DATE = "global_last_raw_date"
 
-    fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    fun today(): String = LocalDate.now().toString()
 
     fun savedSteps(context: Context, dateString: String = today()): Int {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -1,9 +1,9 @@
 {
-  "versionCode": 55,
-  "versionName": "1.0.55",
+  "versionCode": 56,
+  "versionName": "1.0.56",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Nothing OS Totale**: design system completo con font **Doto**, **Space Grotesk**, **Space Mono**, canvas **OLED**, **LCD Pocket Operator**, **navigazione**, **dialog** e **widget**\n• **Fast-Anything & Zero Lag**: ricerca (**3.08x**) e streak (**7.70x**) più veloci, **MotionGate** e **ViewModel** off-main-thread, zero recomposition a **60fps**\n• **Animazioni Istantanee**: fisica **high-stiffness** su **RenderThread** (`graphicsLayer`), transizioni **120–150ms** e avvio **ultra-rapido**",
-  "releaseDate": "2026-11-29",
+  "changelog": "• **Widget Moderni (Apple & Nothing OS)**: riprogettati tutti e 4 i widget (**Calorie**, **Pet & Macro**, **Passi** Glyph/Ring, **Quick Add**) con barre a **16 segmenti**, sprite **Pocket Operator** e **resize dinamico**\n• **Zero Lag & Startup Ultra-Rapido**: avvio e **MainThread** alleggeriti (**SoundManager** lazy, **Room UNION** indicizzata, I/O asincrono) + **drawWithCache** su tutta l'app\n• **Ricerca, Ricette & Impostazioni Istantanee**: digita e scorri a **60–120fps** senza ricomposizioni su **Cerca**, **Database Alimenti**, **Analytics**, **Scanner AI** e **Settings**",
+  "releaseDate": "2026-11-30",
   "forceUpdate": false,
-  "sha256": "a495d924f850ef65659a128abdc7642dac78753908e73156152b86affc77ce67"
+  "sha256": "577612a99e1547cfc1543da38e88bfab745dafb5b8bcf48499431f736c4ac618"
 }

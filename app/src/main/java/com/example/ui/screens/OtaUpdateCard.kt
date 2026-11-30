@@ -185,6 +185,7 @@ fun OtaUpdateCard(
             // State Reactive Content
             AnimatedContent(
                 targetState = state,
+                contentKey = { it::class },
                 transitionSpec = {
                     if (isNothing) {
                         fadeIn(animationSpec = androidx.compose.animation.core.tween(NothingMotion.MicroDurationMs, easing = NothingMotion.EaseOut))
@@ -387,8 +388,9 @@ fun OtaUpdateCard(
                                         )
                                     }
                                     if (info.changelog.isNotBlank()) {
+                                        val parsedChangelog = remember(info.changelog) { parseMarkdownBold(info.changelog) }
                                         Text(
-                                            text = parseMarkdownBold(info.changelog),
+                                            text = parsedChangelog,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (isNothing) NothingTextPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -531,9 +533,10 @@ fun OtaUpdateCard(
                                             color = if (isNothing) NothingTextDisplay else MaterialTheme.colorScheme.onSurface
                                         )
                                         if (targetState.info.changelog.isNotBlank()) {
+                                            val parsedChangelog = remember(targetState.info.changelog) { parseMarkdownBold(targetState.info.changelog) }
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text = parseMarkdownBold(targetState.info.changelog),
+                                                text = parsedChangelog,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )

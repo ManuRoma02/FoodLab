@@ -6,6 +6,7 @@ import com.example.ui.SearchOptimizer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
@@ -23,12 +24,12 @@ class Repository(
     private val database: AppDatabase? = null
 ) {
     private val seedMutex = Mutex()
-    val allFoods: Flow<List<FoodItem>> = foodDao.getAllFoods()
-    val allWeights: Flow<List<WeightLog>> = weightDao.getAllWeights()
-    val allWeightsDesc: Flow<List<WeightLog>> = weightDao.getAllWeightsDesc()
-    val allTargets: Flow<List<DailyTarget>> = targetDao.getAllTargets()
-    val allTemplates: Flow<List<MealTemplateWithItems>> = templateDao.getAllTemplatesWithItems()
-    val allShoppingItems: Flow<List<ShoppingItem>> = shoppingDao?.getAllShoppingItems() ?: flowOf(emptyList())
+    val allFoods: Flow<List<FoodItem>> = foodDao.getAllFoods().distinctUntilChanged()
+    val allWeights: Flow<List<WeightLog>> = weightDao.getAllWeights().distinctUntilChanged()
+    val allWeightsDesc: Flow<List<WeightLog>> = weightDao.getAllWeightsDesc().distinctUntilChanged()
+    val allTargets: Flow<List<DailyTarget>> = targetDao.getAllTargets().distinctUntilChanged()
+    val allTemplates: Flow<List<MealTemplateWithItems>> = templateDao.getAllTemplatesWithItems().distinctUntilChanged()
+    val allShoppingItems: Flow<List<ShoppingItem>> = (shoppingDao?.getAllShoppingItems() ?: flowOf(emptyList())).distinctUntilChanged()
     
     suspend fun getPortionsForFood(foodId: Int) = portionDao.getPortionsForFood(foodId)
     suspend fun insertPortions(portions: List<FoodPortion>) = portionDao.insertPortions(portions)
@@ -56,7 +57,7 @@ class Repository(
             }
         }
 
-        return executeSearchTokens(clean)
+        return executeSearchTokens(clean).distinctUntilChanged()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -192,8 +193,8 @@ class Repository(
         }
     }
 
-    fun getMealsForDate(date: String) = mealDao.getMealsForDate(date)
-    fun getAllMeals() = mealDao.getAllMeals()
+    fun getMealsForDate(date: String) = mealDao.getMealsForDate(date).distinctUntilChanged()
+    fun getAllMeals() = mealDao.getAllMeals().distinctUntilChanged()
     suspend fun insertMeal(meal: MealEntry) = mealDao.insertMeal(meal)
     suspend fun insertMeals(meals: List<MealEntry>) {
         if (meals.isNotEmpty()) mealDao.insertMeals(meals)
@@ -252,26 +253,28 @@ class Repository(
     suspend fun wipeWeights() = weightDao.wipeWeights()
     suspend fun wipeTemplates() = templateDao.wipeTemplates()
 
-    fun getTargetForDate(date: String) = targetDao.getTargetForDate(date)
-    fun getFixedTarget() = targetDao.getFixedTarget()
+    fun getTargetForDate(date: String) = targetDao.getTargetForDate(date).distinctUntilChanged()
+    fun getFixedTarget() = targetDao.getFixedTarget().distinctUntilChanged()
     fun getTargetsForDates(dates: List<String>): Flow<List<DailyTarget>> {
         val distinctDates = dates.distinct()
         if (distinctDates.isEmpty()) return flowOf(emptyList())
         val chunks = distinctDates.chunked(SQLITE_IN_CHUNK_SIZE)
-        if (chunks.size == 1) return targetDao.getTargetsForDates(chunks.first())
+        if (chunks.size == 1) return targetDao.getTargetsForDates(chunks.first()).distinctUntilChanged()
         return combine(chunks.map { targetDao.getTargetsForDates(it) }) { results ->
             results.flatMap { it }
-        }
+        }.distinctUntilChanged()
     }
     suspend fun insertTarget(target: DailyTarget) = targetDao.insertTarget(target)
 
     fun resolveTargetForDate(date: String): Flow<DailyTarget> {
         val dayString = com.example.util.TargetResolver.getWeekdayName(date)
-        return targetDao.getTargetForDate(date).combine(targetDao.getTargetForDate(dayString)) { specificTarget, dayTarget ->
-            Pair(specificTarget, dayTarget)
-        }.combine(targetDao.getFixedTarget()) { (specific, day), fixed ->
+        return combine(
+            targetDao.getTargetForDate(date),
+            targetDao.getTargetForDate(dayString),
+            targetDao.getFixedTarget()
+        ) { specific, day, fixed ->
             specific ?: day ?: fixed ?: DailyTarget("FIXED")
-        }
+        }.distinctUntilChanged()
     }
 
     suspend fun resolveTargetForDateOnce(date: String): DailyTarget {

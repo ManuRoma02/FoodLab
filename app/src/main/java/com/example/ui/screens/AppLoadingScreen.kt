@@ -122,6 +122,7 @@ private val ProgressBarColors = listOf(
 )
 
 private val ProgressBarBrush = Brush.horizontalGradient(ProgressBarColors)
+private const val DEG_TO_RAD = (PI / 180.0).toFloat()
 
 /**
  * Startup loading animation displaying nutrient orbits and progress indicator.
@@ -160,7 +161,7 @@ fun AppLoadingScreen(
         }
     }
 
-    // Master Timeline Sequencing Pipeline (<650ms total; instant skip when reduced motion is active)
+    // Master Timeline Sequencing Pipeline (<520ms total; >400ms for callback-update invariant; instant skip when reduced motion is active)
     LaunchedEffect(isNothing, motionAllowed) {
         if (!motionAllowed) {
             progress.snapTo(1f)
@@ -169,36 +170,36 @@ fun AppLoadingScreen(
         }
 
         val safetyTimeoutJob = launch {
-            delay(900)
+            delay(750)
             completeOnce()
         }
 
         try {
             if (isNothing) {
-                // Mechanical percussive boot sequence (100ms fade in + 420ms segmented fill + 90ms fade out)
+                // Mechanical percussive boot sequence (80ms fade in + 350ms segmented fill + 75ms fade out)
                 launch {
-                    entranceAlpha.animateTo(1f, AppleSprings.nothingEnterTween(100))
+                    entranceAlpha.animateTo(1f, AppleSprings.nothingEnterTween(80))
                 }
                 progress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)
                 )
                 isExiting = true
-                exitAlpha.animateTo(0f, AppleSprings.nothingExitTween(90))
+                exitAlpha.animateTo(0f, AppleSprings.nothingExitTween(75))
             } else {
-                // Phase 1 & 2 (0 - 430ms): Crisp overlapped entrance + progress fill
+                // Phase 1 & 2 (0 - 360ms): Crisp overlapped entrance + progress fill
                 launch {
                     entranceScale.animateTo(1f, animationSpec = AppleSprings.SnappyFloat)
                 }
                 launch {
-                    entranceAlpha.animateTo(1f, animationSpec = tween(110, easing = FastOutSlowInEasing))
+                    entranceAlpha.animateTo(1f, animationSpec = tween(90, easing = FastOutSlowInEasing))
                 }
                 progress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 430, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
                 )
 
-                // Phase 3 (430 - 510ms): Quantum lock convergence
+                // Phase 3 (360 - 425ms): Quantum lock convergence
                 try {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 } catch (_: Exception) {}
@@ -206,32 +207,32 @@ fun AppLoadingScreen(
                 launch {
                     orbitRadiusMultiplier.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 65, easing = FastOutSlowInEasing)
                     )
                 }
                 launch {
                     bloomAlpha.animateTo(
                         targetValue = 0.6f,
-                        animationSpec = tween(durationMillis = 40, easing = FastOutLinearInEasing)
+                        animationSpec = tween(durationMillis = 35, easing = FastOutLinearInEasing)
                     )
                     bloomAlpha.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 50, easing = LinearOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 40, easing = LinearOutSlowInEasing)
                     )
                 }
-                delay(80)
+                delay(65)
 
-                // Phase 4 (510 - 600ms): Fast optical exit (disables infinite loops)
+                // Phase 4 (425 - 500ms): Fast optical exit (disables infinite loops)
                 isExiting = true
                 launch {
                     exitScale.animateTo(
                         targetValue = 1.04f,
-                        animationSpec = tween(durationMillis = 90, easing = FastOutLinearInEasing)
+                        animationSpec = tween(durationMillis = 75, easing = FastOutLinearInEasing)
                     )
                 }
                 exitAlpha.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 90, easing = FastOutLinearInEasing)
+                    animationSpec = tween(durationMillis = 75, easing = FastOutLinearInEasing)
                 )
             }
 
@@ -398,6 +399,15 @@ fun AppLoadingScreen(
     val bloomRadiusPx = remember(density) { density.run { 130.dp.toPx() } }
     val photonGlowRadiusPx = remember(density) { density.run { 8.5.dp.toPx() } }
     val photonCoreRadiusPx = remember(density) { density.run { 2.6.dp.toPx() } }
+    val bobAmpPx = remember(density) { density.run { 4.dp.toPx() } }
+    val sparkRadiiPx = remember(density) { FloatArray(4) { idx -> density.run { (2.2f - (idx + 1) * 0.35f).dp.toPx() } } }
+    val orbitRadiiPx = remember(density) {
+        floatArrayOf(
+            density.run { 100.dp.toPx() }, density.run { 38.dp.toPx() },
+            density.run { 90.dp.toPx() }, density.run { 34.dp.toPx() },
+            density.run { 110.dp.toPx() }, density.run { 30.dp.toPx() }
+        )
+    }
 
     val ambientGlowBrush = remember(density) {
         Brush.radialGradient(
@@ -465,7 +475,7 @@ fun AppLoadingScreen(
             ) {
                 // Background Glow, Orbits and Bloom Flash
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val coreBobPx = (sin(tState.value) * 4.dp.toPx())
+                    val coreBobPx = (sin(tState.value) * bobAmpPx)
                     val centerOffset = Offset(size.width / 2f, size.height / 2f + coreBobPx)
                     val mult = orbitRadiusMultiplier.value
 
@@ -486,13 +496,13 @@ fun AppLoadingScreen(
                         color: Color,
                         photonBrush: Brush,
                         inclinationDeg: Float,
-                        rxDp: Float,
-                        ryDp: Float,
+                        rxBasePx: Float,
+                        ryBasePx: Float,
                         particleAngleDeg: Float,
                         trailLengthDeg: Float = 50f
                     ) {
-                        val rx = rxDp.dp.toPx() * mult
-                        val ry = ryDp.dp.toPx() * mult
+                        val rx = rxBasePx * mult
+                        val ry = ryBasePx * mult
                         if (rx <= 0.5f || ry <= 0.5f) return
 
                         withTransform({
@@ -522,9 +532,9 @@ fun AppLoadingScreen(
                             )
 
                             // Orbiting Photon Head
-                            val rad = Math.toRadians(particleAngleDeg.toDouble())
-                            val headX = centerOffset.x + (rx * cos(rad)).toFloat()
-                            val headY = centerOffset.y + (ry * sin(rad)).toFloat()
+                            val rad = particleAngleDeg * DEG_TO_RAD
+                            val headX = centerOffset.x + rx * cos(rad)
+                            val headY = centerOffset.y + ry * sin(rad)
                             val headPos = Offset(headX, headY)
 
                             withTransform({
@@ -545,16 +555,15 @@ fun AppLoadingScreen(
                             )
 
                             // Trailing Comet Sparks
-                            for (i in 1..4) {
-                                val sparkAngle = particleAngleDeg - (i * 10f)
-                                val sparkRad = Math.toRadians(sparkAngle.toDouble())
-                                val sparkX = centerOffset.x + (rx * cos(sparkRad)).toFloat()
-                                val sparkY = centerOffset.y + (ry * sin(sparkRad)).toFloat()
-                                val sparkAlpha = (0.50f - i * 0.10f).coerceAtLeast(0f) * mult
+                            for (i in 0 until 4) {
+                                val sparkRad = (particleAngleDeg - ((i + 1) * 10f)) * DEG_TO_RAD
+                                val sparkX = centerOffset.x + rx * cos(sparkRad)
+                                val sparkY = centerOffset.y + ry * sin(sparkRad)
+                                val sparkAlpha = (0.40f - i * 0.10f).coerceAtLeast(0f) * mult
                                 drawCircle(
                                     color = color.copy(alpha = sparkAlpha),
                                     center = Offset(sparkX, sparkY),
-                                    radius = (2.2f - i * 0.35f).dp.toPx()
+                                    radius = sparkRadiiPx[i]
                                 )
                             }
                         }
@@ -566,8 +575,8 @@ fun AppLoadingScreen(
                         color = MacroProtein,
                         photonBrush = proteinPhotonBrush,
                         inclinationDeg = 35f,
-                        rxDp = 100f,
-                        ryDp = 38f,
+                        rxBasePx = orbitRadiiPx[0],
+                        ryBasePx = orbitRadiiPx[1],
                         particleAngleDeg = proteinOrbitAngleState.value + progress.value * 180f
                     )
 
@@ -576,8 +585,8 @@ fun AppLoadingScreen(
                         color = MacroCarb,
                         photonBrush = carbPhotonBrush,
                         inclinationDeg = -40f,
-                        rxDp = 90f,
-                        ryDp = 34f,
+                        rxBasePx = orbitRadiiPx[2],
+                        ryBasePx = orbitRadiiPx[3],
                         particleAngleDeg = carbOrbitAngleState.value - progress.value * 180f
                     )
 
@@ -586,8 +595,8 @@ fun AppLoadingScreen(
                         color = MacroFat,
                         photonBrush = fatPhotonBrush,
                         inclinationDeg = 0f,
-                        rxDp = 110f,
-                        ryDp = 30f,
+                        rxBasePx = orbitRadiiPx[4],
+                        ryBasePx = orbitRadiiPx[5],
                         particleAngleDeg = fatOrbitAngleState.value + progress.value * 240f
                     )
 
@@ -613,7 +622,7 @@ fun AppLoadingScreen(
                     modifier = Modifier
                         .size(72.dp)
                         .graphicsLayer {
-                            translationY = sin(tState.value) * 4.dp.toPx()
+                            translationY = sin(tState.value) * bobAmpPx
                         },
                     contentScale = ContentScale.Fit
                 )

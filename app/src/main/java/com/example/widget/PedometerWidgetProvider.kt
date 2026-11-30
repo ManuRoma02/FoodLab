@@ -44,6 +44,16 @@ class PedometerWidgetProvider : AppWidgetProvider() {
         startAsyncRefreshes(context)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updatePedometerWidget(context, appWidgetManager, appWidgetId, StepCounterStore.savedSteps(context))
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == "ACTION_REFRESH_STEPS" || intent.action == Intent.ACTION_DATE_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED || intent.action == "com.example.UPDATE_WIDGETS") {
@@ -196,11 +206,9 @@ internal class SharedPendingResult(
 
 internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, steps: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_pedometer)
-    val isNothing = try {
-        com.example.util.PreferencesManager.getInstance(context).themeSkin.value == com.example.util.ThemeSkin.NOTHING_OS
-    } catch (_: Exception) {
-        false
-    }
+    val isNothing = WidgetVisualRenderer.isNothingSkin(context)
+    val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
+
     views.setInt(
         R.id.widget_pedometer_container,
         "setBackgroundResource",
@@ -211,6 +219,21 @@ internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidget
         "setBackgroundResource",
         if (isNothing) R.drawable.widget_nothing_cta_bg else R.drawable.widget_cta_bg
     )
+    views.setInt(
+        R.id.pedometer_icon,
+        "setColorFilter",
+        if (isNothing) 0xFFD71921.toInt() else 0xFFFF9500.toInt()
+    )
+    views.setInt(
+        R.id.pedometer_refresh_icon,
+        "setColorFilter",
+        if (isNothing) 0xFFE8E8E8.toInt() else 0xFF98989F.toInt()
+    )
+    val mutedColor = if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt()
+    views.setTextViewText(R.id.pedometer_title, WidgetVisualRenderer.styledText("PASSI", isNothing))
+    views.setTextColor(R.id.pedometer_title, mutedColor)
+    views.setTextViewText(R.id.steps_unit_text, WidgetVisualRenderer.styledText(if (isNothing) "PASSI" else "passi", isNothing))
+    views.setTextColor(R.id.steps_unit_text, mutedColor)
 
     val launchIntent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -240,10 +263,24 @@ internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidget
         } catch (_: Exception) {
             10000
         }
-        views.setTextViewText(R.id.steps_text, steps.toString())
-        views.setTextViewText(R.id.steps_goal_text, "Obiettivo: %,d".format(Locale.ITALY, stepGoal))
+        views.setTextViewText(R.id.steps_text, WidgetVisualRenderer.styledText(steps.toString(), isNothing))
+        views.setTextViewText(
+            R.id.steps_goal_text,
+            WidgetVisualRenderer.styledText("Obiettivo: %,d".format(Locale.ITALY, stepGoal), isNothing)
+        )
+        views.setTextColor(R.id.steps_goal_text, mutedColor)
         views.setProgressBar(R.id.steps_progress, stepGoal, steps, false)
+
+        val ringBitmap = WidgetVisualRenderer.renderStepRing(
+            steps = steps,
+            goal = stepGoal,
+            isNothing = isNothing,
+            sizePx = canvasSizes.ringSizePx
+        )
+        views.setImageViewBitmap(R.id.steps_ring_image, ringBitmap)
+        views.setViewVisibility(R.id.steps_ring_image, android.view.View.VISIBLE)
+        views.setViewVisibility(R.id.steps_progress, android.view.View.INVISIBLE)
     }
 
-    appWidgetManager.updateAppWidget(appWidgetId, views)
+    WidgetVisualRenderer.applyWidgetViews(appWidgetManager, appWidgetId, views)
 }

@@ -11,7 +11,20 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FoodDao {
-    @Query("SELECT * FROM foods ORDER BY name ASC")
+    @Query("""
+        SELECT * FROM (
+            SELECT * FROM foods WHERE isFavorite = 1
+            UNION
+            SELECT * FROM foods WHERE isUserCreated = 1
+            UNION
+            SELECT * FROM foods WHERE brand = 'Recipe'
+            UNION
+            SELECT * FROM (SELECT * FROM foods WHERE useCount > 0 ORDER BY useCount DESC LIMIT 100)
+            UNION
+            SELECT * FROM (SELECT * FROM foods ORDER BY name ASC LIMIT 200)
+        )
+        ORDER BY isFavorite DESC, useCount DESC, isUserCreated DESC, name ASC
+    """)
     fun getAllFoods(): Flow<List<FoodItem>>
 
     @Query("""

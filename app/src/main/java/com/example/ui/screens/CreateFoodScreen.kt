@@ -95,33 +95,35 @@ fun CreateFoodScreen(
     var portionNameInput by remember { mutableStateOf("") }
     var portionWeightInput by remember { mutableStateOf("") }
 
-    val handleBarcodeLookup: (String) -> Unit = { code ->
-        val cleanCode = code.filter { it.isDigit() }
-        if (cleanCode.isNotBlank()) {
-            barcodeText = cleanCode
-            isBarcodeSearching = true
-            barcodeStatusMessage = "Ricerca in corso per barcode: $cleanCode..."
-            scope.launch {
-                when (val result = viewModel.fetchProductByBarcode(cleanCode)) {
-                    is BarcodeLookupResult.Success -> {
-                        val food = result.food
-                        name = food.name
-                        brand = food.brand
-                        caloriesText = food.caloriesPer100g.toString()
-                        proteinText = String.format(java.util.Locale.US, "%.1f", food.proteinPer100g)
-                        carbsText = String.format(java.util.Locale.US, "%.1f", food.carbsPer100g)
-                        fatText = String.format(java.util.Locale.US, "%.1f", food.fatPer100g)
-                        inputMode = FoodInputMode.PER_100G
-                        barcodeStatusMessage = "✅ Prodotto trovato: ${food.name} (${food.brand})"
+    val handleBarcodeLookup: (String) -> Unit = remember(viewModel, scope) {
+        { code: String ->
+            val cleanCode = code.filter { it.isDigit() }
+            if (cleanCode.isNotBlank()) {
+                barcodeText = cleanCode
+                isBarcodeSearching = true
+                barcodeStatusMessage = "Ricerca in corso per barcode: $cleanCode..."
+                scope.launch {
+                    when (val result = viewModel.fetchProductByBarcode(cleanCode)) {
+                        is BarcodeLookupResult.Success -> {
+                            val food = result.food
+                            name = food.name
+                            brand = food.brand
+                            caloriesText = food.caloriesPer100g.toString()
+                            proteinText = String.format(java.util.Locale.US, "%.1f", food.proteinPer100g)
+                            carbsText = String.format(java.util.Locale.US, "%.1f", food.carbsPer100g)
+                            fatText = String.format(java.util.Locale.US, "%.1f", food.fatPer100g)
+                            inputMode = FoodInputMode.PER_100G
+                            barcodeStatusMessage = "✅ Prodotto trovato: ${food.name} (${food.brand})"
+                        }
+                        BarcodeLookupResult.NotFound -> {
+                            barcodeStatusMessage = "⚠️ Nessun alimento trovato per $cleanCode. Inserisci i valori manualmente."
+                        }
+                        is BarcodeLookupResult.NetworkError -> {
+                            barcodeStatusMessage = "❌ Errore di rete. Compila manualmente i valori nutrizionali."
+                        }
                     }
-                    BarcodeLookupResult.NotFound -> {
-                        barcodeStatusMessage = "⚠️ Nessun alimento trovato per $cleanCode. Inserisci i valori manualmente."
-                    }
-                    is BarcodeLookupResult.NetworkError -> {
-                        barcodeStatusMessage = "❌ Errore di rete. Compila manualmente i valori nutrizionali."
-                    }
+                    isBarcodeSearching = false
                 }
-                isBarcodeSearching = false
             }
         }
     }
@@ -265,7 +267,10 @@ fun CreateFoodScreen(
     val isWeightValid = inputMode == FoodInputMode.PER_100G || (totalWeightText.isNotBlank() && totalWeightVal != null && totalWeightVal > 0f)
 
     val canSave = isNameValid && isCaloriesValid && isProteinValid && isCarbsValid && isFatValid && isWeightValid &&
-            finalCaloriesPer100g in 0..900 && listOf(finalProteinPer100g, finalCarbsPer100g, finalFatPer100g).all { it.isFinite() && it in 0f..100f }
+            finalCaloriesPer100g in 0..900 &&
+            finalProteinPer100g.isFinite() && finalProteinPer100g in 0f..100f &&
+            finalCarbsPer100g.isFinite() && finalCarbsPer100g in 0f..100f &&
+            finalFatPer100g.isFinite() && finalFatPer100g in 0f..100f
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         Column(

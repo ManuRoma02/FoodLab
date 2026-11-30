@@ -37,9 +37,7 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
     private val appContext = application.applicationContext
     private val preferencesManager = PreferencesManager.getInstance(application)
     
-    private val _steps = MutableStateFlow(
-        if (preferencesManager.syncSteps.value) StepCounterStore.savedSteps(appContext) else 0
-    )
+    private val _steps = MutableStateFlow(0)
     val steps: StateFlow<Int> = _steps.asStateFlow()
     private var isTracking = false
     private var lastAccelMagnitude = 0f
@@ -64,6 +62,10 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            _steps.value = if (preferencesManager.syncSteps.value) StepCounterStore.savedSteps(appContext) else 0
+        }
+
         viewModelScope.launch {
             preferencesManager.syncSteps.collect { enabled ->
                 if (enabled) {
@@ -99,13 +101,13 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onDateChanged(newDate: String = StepCounterStore.today()) {
         currentTrackingDate = newDate
-        StepCounterStore.resetForNewDay(appContext, newDate)
-        _steps.value = if (preferencesManager.syncSteps.value) {
-            StepCounterStore.savedSteps(appContext, newDate)
-        } else {
-            0
-        }
         viewModelScope.launch(Dispatchers.IO) {
+            StepCounterStore.resetForNewDay(appContext, newDate)
+            _steps.value = if (preferencesManager.syncSteps.value) {
+                StepCounterStore.savedSteps(appContext, newDate)
+            } else {
+                0
+            }
             com.example.util.WidgetUpdater.updateAllWidgets(appContext)
         }
     }
@@ -113,17 +115,19 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
     fun refresh() {
         val today = StepCounterStore.today()
         currentTrackingDate = today
-        _steps.value = if (preferencesManager.syncSteps.value) {
-            StepCounterStore.savedSteps(appContext, today)
-        } else {
-            0
+        viewModelScope.launch(Dispatchers.IO) {
+            _steps.value = if (preferencesManager.syncSteps.value) {
+                StepCounterStore.savedSteps(appContext, today)
+            } else {
+                0
+            }
         }
     }
 
     fun resetTodaySteps(dateString: String = StepCounterStore.today()) {
-        StepCounterStore.resetStepsForDate(appContext, dateString)
         _steps.value = 0
         viewModelScope.launch(Dispatchers.IO) {
+            StepCounterStore.resetStepsForDate(appContext, dateString)
             com.example.util.WidgetUpdater.updateAllWidgets(appContext)
         }
     }

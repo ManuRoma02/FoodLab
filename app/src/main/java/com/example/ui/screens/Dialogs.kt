@@ -326,6 +326,10 @@ fun RetroScannerDialog(
     }
 }
 
+private val WEIGHT_INPUT_REGEX = Regex("""^\d{0,3}(?:\.\d{0,2})?$""")
+private val QUICK_PILLS_NOTHING = listOf("-50G" to -50, "-25G" to -25, "+25G" to 25, "+50G" to 50, "+100G" to 100)
+private val QUICK_PILLS_APPLE = listOf("-50g" to -50, "-25g" to -25, "+25g" to 25, "+50g" to 50, "+100g" to 100)
+
 fun formatWeightInput(weightKg: Float?): String {
     if (weightKg == null || weightKg <= 0f) return ""
     return if (weightKg % 1f == 0f) {
@@ -371,7 +375,7 @@ fun LogWeightDialog(
                     value = newWeight,
                     onValueChange = { newValue ->
                         val normalized = newValue.replace(',', '.').take(6)
-                        if (normalized.isEmpty() || normalized.matches(Regex("""^\d{0,3}(?:\.\d{0,2})?$"""))) {
+                        if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
                             newWeight = normalized
                         }
                     },
@@ -448,7 +452,7 @@ fun LogWeightDialog(
                     value = newWeight,
                     onValueChange = { newValue ->
                         val normalized = newValue.replace(',', '.').take(6)
-                        if (normalized.isEmpty() || normalized.matches(Regex("""^\d{0,3}(?:\.\d{0,2})?$"""))) {
+                        if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
                             newWeight = normalized
                         }
                     },
@@ -530,23 +534,25 @@ fun EditMealEntryDialog(
     val currentQty = quantityText.toIntOrNull()
     val isNegativeOrInvalid = currentQty == null || currentQty <= 0
     val editedQuantity = currentQty?.coerceAtLeast(0) ?: 0
-    val nutrition = if (meal.caloriesPer100g > 0 || meal.proteinPer100g > 0f || meal.carbsPer100g > 0f || meal.fatPer100g > 0f) {
-        com.example.util.NutritionCalculator.fromPer100g(
-            quantityGrams = editedQuantity,
-            caloriesPer100g = meal.caloriesPer100g,
-            proteinPer100g = meal.proteinPer100g,
-            carbsPer100g = meal.carbsPer100g,
-            fatPer100g = meal.fatPer100g
-        )
-    } else {
-        com.example.util.NutritionCalculator.rescaleExisting(
-            oldQuantityGrams = meal.quantityGrams,
-            newQuantityGrams = editedQuantity,
-            calories = meal.calories,
-            protein = meal.protein,
-            carbs = meal.carbs,
-            fat = meal.fat
-        )
+    val nutrition = remember(editedQuantity, meal) {
+        if (meal.caloriesPer100g > 0 || meal.proteinPer100g > 0f || meal.carbsPer100g > 0f || meal.fatPer100g > 0f) {
+            com.example.util.NutritionCalculator.fromPer100g(
+                quantityGrams = editedQuantity,
+                caloriesPer100g = meal.caloriesPer100g,
+                proteinPer100g = meal.proteinPer100g,
+                carbsPer100g = meal.carbsPer100g,
+                fatPer100g = meal.fatPer100g
+            )
+        } else {
+            com.example.util.NutritionCalculator.rescaleExisting(
+                oldQuantityGrams = meal.quantityGrams,
+                newQuantityGrams = editedQuantity,
+                calories = meal.calories,
+                protein = meal.protein,
+                carbs = meal.carbs,
+                fat = meal.fat
+            )
+        }
     }
     val editedCalories = nutrition.calories
     val editedProtein = nutrition.protein
@@ -643,7 +649,7 @@ fun EditMealEntryDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("-50G" to -50, "-25G" to -25, "+25G" to 25, "+50G" to 50, "+100G" to 100).forEach { (lbl, delta) ->
+                        QUICK_PILLS_NOTHING.forEach { (lbl, delta) ->
                             Surface(
                                 onClick = { updateGrams(editedQuantity + delta) },
                                 shape = RoundedCornerShape(NothingCornerRadiusCompact),
@@ -902,14 +908,7 @@ fun EditMealEntryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val quickPills = listOf(
-                        "-50g" to -50,
-                        "-25g" to -25,
-                        "+25g" to 25,
-                        "+50g" to 50,
-                        "+100g" to 100
-                    )
-                    quickPills.forEach { (label, delta) ->
+                    QUICK_PILLS_APPLE.forEach { (label, delta) ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,

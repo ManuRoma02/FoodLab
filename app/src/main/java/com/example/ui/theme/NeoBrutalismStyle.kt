@@ -3,13 +3,13 @@ package com.example.ui.theme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -118,19 +119,21 @@ fun Modifier.foodLabPressEffect(
         return this.applePressEffect(pressedScale = pressedScale, onClick = onClick)
     }
     var isPressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
     return this
-        .offset(
-            x = if (isPressed) offsetAmount else 0.dp,
-            y = if (isPressed) offsetAmount else 0.dp
-        )
-        .pointerInput(onClick) {
+        .graphicsLayer {
+            val px = if (isPressed) offsetAmount.toPx() else 0f
+            translationX = px
+            translationY = px
+        }
+        .pointerInput(Unit) {
             detectTapGestures(
                 onPress = {
                     isPressed = true
                     tryAwaitRelease()
                     isPressed = false
                 },
-                onTap = { onClick?.invoke() }
+                onTap = { currentOnClick?.invoke() }
             )
         }
 }

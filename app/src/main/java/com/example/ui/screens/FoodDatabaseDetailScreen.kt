@@ -129,9 +129,15 @@ fun FoodDetailCardContent(
     food: com.example.data.FoodItem,
     modifier: Modifier = Modifier
 ) {
+    val carbsStr = remember(food.carbsPer100g) { String.format(Locale.US, "%.1f", food.carbsPer100g) }
+    val proStr = remember(food.proteinPer100g) { String.format(Locale.US, "%.1f", food.proteinPer100g) }
+    val fatStr = remember(food.fatPer100g) { String.format(Locale.US, "%.1f", food.fatPer100g) }
+    val totalMacroGrams = remember(food.carbsPer100g, food.proteinPer100g, food.fatPer100g) {
+        (food.carbsPer100g + food.proteinPer100g + food.fatPer100g).coerceAtLeast(1f)
+    }
+
     if (MaterialTheme.isNothingOs) {
         val macroPalette = MaterialTheme.macroColors
-        val totalMacroGrams = (food.carbsPer100g + food.proteinPer100g + food.fatPer100g).coerceAtLeast(1f)
         Column(
             modifier = modifier
                 .verticalScroll(rememberScrollState())
@@ -176,7 +182,7 @@ fun FoodDetailCardContent(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("CARBOIDRATI", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                            Text("${String.format(Locale.US, "%.1f", food.carbsPer100g)} G", style = NothingTypeScale.Label, color = macroPalette.carbs)
+                            Text("$carbsStr G", style = NothingTypeScale.Label, color = macroPalette.carbs)
                         }
                         NothingSegmentedProgressBar(
                             progress = (food.carbsPer100g / totalMacroGrams).coerceIn(0f, 1f),
@@ -189,7 +195,7 @@ fun FoodDetailCardContent(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("PROTEINE", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                            Text("${String.format(Locale.US, "%.1f", food.proteinPer100g)} G", style = NothingTypeScale.Label, color = NothingSuccess)
+                            Text("$proStr G", style = NothingTypeScale.Label, color = NothingSuccess)
                         }
                         NothingSegmentedProgressBar(
                             progress = (food.proteinPer100g / totalMacroGrams).coerceIn(0f, 1f),
@@ -202,7 +208,7 @@ fun FoodDetailCardContent(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("GRASSI", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                            Text("${String.format(Locale.US, "%.1f", food.fatPer100g)} G", style = NothingTypeScale.Label, color = macroPalette.fat)
+                            Text("$fatStr G", style = NothingTypeScale.Label, color = macroPalette.fat)
                         }
                         NothingSegmentedProgressBar(
                             progress = (food.fatPer100g / totalMacroGrams).coerceIn(0f, 1f),
@@ -219,9 +225,9 @@ fun FoodDetailCardContent(
                 NothingSectionHeader(title = "Valori nutrizionali", trailingText = "PER 100G")
                 Spacer(modifier = Modifier.height(6.dp))
                 NothingStatRow(label = "Energia", value = "${food.caloriesPer100g}", unit = "KCAL", valueColor = NothingTextDisplay)
-                NothingStatRow(label = "Carboidrati", value = String.format(Locale.US, "%.1f", food.carbsPer100g), unit = "G")
-                NothingStatRow(label = "Proteine", value = String.format(Locale.US, "%.1f", food.proteinPer100g), unit = "G", valueColor = NothingSuccess)
-                NothingStatRow(label = "Grassi", value = String.format(Locale.US, "%.1f", food.fatPer100g), unit = "G", showDivider = false)
+                NothingStatRow(label = "Carboidrati", value = carbsStr, unit = "G")
+                NothingStatRow(label = "Proteine", value = proStr, unit = "G", valueColor = NothingSuccess)
+                NothingStatRow(label = "Grassi", value = fatStr, unit = "G", showDivider = false)
             }
 
             NothingSurfaceCard {

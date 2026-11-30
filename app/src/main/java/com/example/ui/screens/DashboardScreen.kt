@@ -46,6 +46,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
@@ -120,6 +121,7 @@ fun DashboardScreen(
     val dailyTarget by viewModel.dailyTarget.collectAsStateWithLifecycle()
     val allTargets by viewModel.allTargets.collectAsStateWithLifecycle()
     val allMeals by viewModel.allMealsHistory.collectAsStateWithLifecycle()
+    val mealsByDate by viewModel.mealsByDate.collectAsStateWithLifecycle()
     val streakCount by viewModel.streakCount.collectAsStateWithLifecycle()
     val latestWeight by viewModel.latestWeight.collectAsStateWithLifecycle()
     val favoriteFoods by viewModel.favoriteFoods.collectAsStateWithLifecycle()
@@ -322,9 +324,12 @@ fun DashboardScreen(
                     }
                 }
 
-                val pageDate = dateForPageIndex(page, today)
-                val pageMeals = remember(allMeals, pageDate) {
-                    allMeals.filter { it.dateString == pageDate }
+                val pageDate = remember(page, today) { dateForPageIndex(page, today) }
+                val isCurrentPage by remember(page, pagerState) {
+                    derivedStateOf { pagerState.currentPage == page }
+                }
+                val pageMeals = remember(mealsByDate, pageDate) {
+                    mealsByDate[pageDate].orEmpty()
                 }
                 val pageSummary = remember(pageMeals) {
                     NutritionSummary(
@@ -335,7 +340,7 @@ fun DashboardScreen(
                         mealsByType = pageMeals.groupBy { MealTypes.canonicalize(it.mealType) }
                     )
                 }
-                val pageTarget = remember(allTargets, dailyTarget, pageDate) {
+                val pageTarget = remember(allTargets, pageDate) {
                     viewModel.resolveTargetForDateSync(pageDate, allTargets)
                 }
                 val savedStepsForPage by produceState(initialValue = 0, pageDate, syncStepsEnabled) {
@@ -355,6 +360,10 @@ fun DashboardScreen(
                 val pageRemainingCalories = remember(pageTarget.targetCalories, pageSummary.calories, pageBurnedCalories) {
                     pageTarget.targetCalories - pageSummary.calories + pageBurnedCalories
                 }
+                val weightLabel = remember(latestWeight, isNothing) {
+                    latestWeight?.let { String.format(Locale.getDefault(), "%.1f KG", it.weightKg) }
+                        ?: if (isNothing) "+ PESO" else "+ Peso"
+                }
 
                 LazyColumn(
                     state = pageListState,
@@ -372,7 +381,7 @@ fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Unified Hero Header
-                    item(key = "hero_$pageDate") {
+                    item(key = "hero_$pageDate", contentType = "hero") {
                         UnifiedHeroHeader(
                             remainingCalories = pageRemainingCalories,
                             targetCalories = pageTarget.targetCalories,
@@ -386,7 +395,8 @@ fun DashboardScreen(
                             fatTarget = pageTarget.targetFat.toFloat(),
                             steps = pageSteps,
                             stepsTarget = stepGoal,
-                            weightText = latestWeight?.let { String.format(Locale.getDefault(), "%.1f KG", it.weightKg) } ?: if (isNothing) "+ PESO" else "+ Peso",
+                            isMascotActive = isCurrentPage,
+                            weightText = weightLabel,
                             onWeightClick = { showWeightDialog = true },
                             onStepClick = {
                                 if (!hasActivityPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -400,11 +410,11 @@ fun DashboardScreen(
                     }
 
                     // Unified Meals & Diet Log
-                    item(key = "meals_$pageDate") {
+                    item(key = "meals_$pageDate", contentType = "meals") {
                         UnifiedMealsCard(
                             mealsByType = pageSummary.mealsByType,
                             favoriteFoods = favoriteFoods,
-                            dragDropState = if (page == pagerState.currentPage) dragDropState else null,
+                            dragDropState = if (isCurrentPage) dragDropState else null,
                             onAddMealClick = { mealType ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onNavigateToSearch(mealType)

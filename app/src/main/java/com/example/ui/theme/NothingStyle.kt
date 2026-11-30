@@ -52,10 +52,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -103,21 +107,31 @@ fun Modifier.nothingDotGridBackground(
     dotColor: Color = NothingBorderVisible.copy(alpha = 0.40f),
     dotRadius: Dp = 1.dp,
     gridSpacing: Dp = 16.dp
-): Modifier = this.drawBehind {
-    val stepPx = gridSpacing.toPx()
-    val rPx = dotRadius.toPx()
-    var x = stepPx / 2
+): Modifier = this.drawWithCache {
+    val stepPx = gridSpacing.toPx().coerceAtLeast(1f)
+    val diameterPx = (dotRadius.toPx() * 2f).coerceAtLeast(1f)
+    val cols = ((size.width - stepPx / 2f) / stepPx).toInt().coerceAtLeast(0) + 1
+    val rows = ((size.height - stepPx / 2f) / stepPx).toInt().coerceAtLeast(0) + 1
+    val points = ArrayList<Offset>(cols * rows)
+    var x = stepPx / 2f
     while (x < size.width) {
-        var y = stepPx / 2
+        var y = stepPx / 2f
         while (y < size.height) {
-            drawCircle(
-                color = dotColor,
-                radius = rPx,
-                center = Offset(x, y)
-            )
+            points.add(Offset(x, y))
             y += stepPx
         }
         x += stepPx
+    }
+    onDrawBehind {
+        if (points.isNotEmpty()) {
+            drawPoints(
+                points = points,
+                pointMode = PointMode.Points,
+                color = dotColor,
+                strokeWidth = diameterPx,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 
@@ -193,35 +207,61 @@ fun NothingDotMatrixText(
         charWidth * normalized.length + charSpacing * (normalized.length - 1)
     }
 
-    Canvas(
-        modifier = modifier.size(width = totalWidth, height = totalHeight)
-    ) {
-        if (normalized.isEmpty()) return@Canvas
-        val dotPx = dotSize.toPx()
-        val radiusPx = dotPx / 2f
-        val stepPx = dotPx + dotSpacing.toPx()
-        val charAdvancePx = (dotPx * 5f + dotSpacing.toPx() * 4f) + charSpacing.toPx()
+    Spacer(
+        modifier = modifier
+            .size(width = totalWidth, height = totalHeight)
+            .drawWithCache {
+                if (normalized.isEmpty()) {
+                    return@drawWithCache onDrawBehind {}
+                }
+                val dotPx = dotSize.toPx()
+                val radiusPx = dotPx / 2f
+                val stepPx = dotPx + dotSpacing.toPx()
+                val charAdvancePx = (dotPx * 5f + dotSpacing.toPx() * 4f) + charSpacing.toPx()
+                val litPoints = ArrayList<Offset>(normalized.length * 20)
+                val unlitPoints = if (unlitColor != Color.Transparent) ArrayList<Offset>(normalized.length * 16) else null
 
-        normalized.forEachIndexed { index, char ->
-            val pattern = NDOT_PATTERNS[char] ?: NDOT_PATTERNS[' ']!!
-            val originX = index * charAdvancePx
-            for (row in 0 until 7) {
-                val rowBits = pattern[row]
-                val cy = row * stepPx + radiusPx
-                for (col in 0 until 5) {
-                    val isLit = (rowBits and (1 shl (4 - col))) != 0
-                    val dotColor = if (isLit) litColor else unlitColor
-                    if (dotColor != Color.Transparent) {
-                        drawCircle(
-                            color = dotColor,
-                            radius = radiusPx,
-                            center = Offset(originX + col * stepPx + radiusPx, cy)
+                for (index in normalized.indices) {
+                    val char = normalized[index]
+                    val pattern = NDOT_PATTERNS[char] ?: NDOT_PATTERNS[' ']!!
+                    val originX = index * charAdvancePx
+                    for (row in 0 until 7) {
+                        val rowBits = pattern[row]
+                        val cy = row * stepPx + radiusPx
+                        for (col in 0 until 5) {
+                            val isLit = (rowBits and (1 shl (4 - col))) != 0
+                            val pt = Offset(originX + col * stepPx + radiusPx, cy)
+                            if (isLit) {
+                                litPoints.add(pt)
+                            } else {
+                                unlitPoints?.add(pt)
+                            }
+                        }
+                    }
+                }
+
+                onDrawBehind {
+                    if (unlitPoints != null && unlitPoints.isNotEmpty() && unlitColor != Color.Transparent) {
+                        drawPoints(
+                            points = unlitPoints,
+                            pointMode = PointMode.Points,
+                            color = unlitColor,
+                            strokeWidth = dotPx,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    if (litPoints.isNotEmpty() && litColor != Color.Transparent) {
+                        drawPoints(
+                            points = litPoints,
+                            pointMode = PointMode.Points,
+                            color = litColor,
+                            strokeWidth = dotPx,
+                            cap = StrokeCap.Round
                         )
                     }
                 }
             }
-        }
-    }
+    )
 }
 
 /**
@@ -244,30 +284,39 @@ fun NothingSegmentedProgressBar(
     val isOverTarget = clampedProgress > 1.0f
     val filledCount = (clampedProgress.coerceIn(0f, 1f) * safeSegments).roundToInt()
 
-    Canvas(
+    Spacer(
         modifier = modifier
             .fillMaxWidth()
             .height(segmentHeight)
-    ) {
-        val gapPx = segmentGap.toPx()
-        val totalGapPx = gapPx * (safeSegments - 1)
-        val segWidth = ((size.width - totalGapPx) / safeSegments).coerceAtLeast(1f)
-        val segHeight = size.height
+            .drawWithCache {
+                val gapPx = segmentGap.toPx()
+                val totalGapPx = gapPx * (safeSegments - 1)
+                val segWidth = ((size.width - totalGapPx) / safeSegments).coerceAtLeast(1f)
+                val segHeight = size.height
+                val activePath = Path()
+                val emptyPath = Path()
 
-        for (i in 0 until safeSegments) {
-            val isFilled = i < filledCount
-            val barColor = when {
-                isOverTarget -> overflowColor
-                isFilled -> activeColor
-                else -> emptyColor
+                for (i in 0 until safeSegments) {
+                    val left = i * (segWidth + gapPx)
+                    val rect = Rect(left, 0f, left + segWidth, segHeight)
+                    if (isOverTarget || i < filledCount) {
+                        activePath.addRect(rect)
+                    } else {
+                        emptyPath.addRect(rect)
+                    }
+                }
+
+                val resolvedActiveColor = if (isOverTarget) overflowColor else activeColor
+                onDrawBehind {
+                    if (!emptyPath.isEmpty) {
+                        drawPath(path = emptyPath, color = emptyColor)
+                    }
+                    if (!activePath.isEmpty) {
+                        drawPath(path = activePath, color = resolvedActiveColor)
+                    }
+                }
             }
-            drawRect(
-                color = barColor,
-                topLeft = Offset(i * (segWidth + gapPx), 0f),
-                size = Size(segWidth, segHeight)
-            )
-        }
-    }
+    )
 }
 
 /**
@@ -415,7 +464,8 @@ fun NothingGlyphDial(
     targetCalories: Int,
     loggedCalories: Int,
     isOverLimit: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isActive: Boolean = true
 ) {
     val progress = if (targetCalories > 0) loggedCalories.toFloat() / targetCalories.toFloat() else 0f
     val displayRemaining = if (remainingCalories >= 0) remainingCalories else -remainingCalories
@@ -426,7 +476,7 @@ fun NothingGlyphDial(
     } else 0
 
     val motionAllowed = animatorDurationScale() > 0f
-    val pulseAlphaState: State<Float>? = if (isOverLimit && motionAllowed) {
+    val pulseAlphaState: State<Float>? = if (isOverLimit && motionAllowed && isActive) {
         val infiniteTransition = rememberInfiniteTransition(label = "GlyphPulse")
         infiniteTransition.animateFloat(
             initialValue = 0.5f,
@@ -445,49 +495,59 @@ fun NothingGlyphDial(
         modifier = modifier.size(126.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val pulseAlpha = pulseAlphaState?.value ?: 1f
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val outerRadius = size.width / 2f - 6.dp.toPx()
-            val tickLength = 8.dp.toPx()
-            val innerRadius = outerRadius - tickLength
-
-            for (i in 0 until totalTicks) {
-                val angleDeg = -90f + (i * 360f / totalTicks)
-                val angleRad = Math.toRadians(angleDeg.toDouble())
-                val cosA = cos(angleRad).toFloat()
-                val sinA = sin(angleRad).toFloat()
-
-                val start = Offset(center.x + innerRadius * cosA, center.y + innerRadius * sinA)
-                val end = Offset(center.x + outerRadius * cosA, center.y + outerRadius * sinA)
-
-                val tickColor = when {
-                    isOverLimit -> {
-                        if (i < overflowTicks) NothingRed.copy(alpha = pulseAlpha)
-                        else if (i < litTicks) NothingTextDisplay
-                        else NothingBorderVisible
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val outerRadius = size.width / 2f - 6.dp.toPx()
+                    val tickLength = 8.dp.toPx()
+                    val innerRadius = outerRadius - tickLength
+                    val strokePx = 2.5.dp.toPx()
+                    val dotRadiusPx = 2.5.dp.toPx()
+                    val dotCenter = Offset(center.x, center.y - outerRadius - 3.dp.toPx())
+                    val starts = Array(totalTicks) { i ->
+                        val angleRad = Math.toRadians((-90f + (i * 360f / totalTicks)).toDouble())
+                        val cosA = cos(angleRad).toFloat()
+                        val sinA = sin(angleRad).toFloat()
+                        Offset(center.x + innerRadius * cosA, center.y + innerRadius * sinA)
                     }
-                    i < litTicks -> NothingTextDisplay
-                    else -> NothingBorderVisible
+                    val ends = Array(totalTicks) { i ->
+                        val angleRad = Math.toRadians((-90f + (i * 360f / totalTicks)).toDouble())
+                        val cosA = cos(angleRad).toFloat()
+                        val sinA = sin(angleRad).toFloat()
+                        Offset(center.x + outerRadius * cosA, center.y + outerRadius * sinA)
+                    }
+                    val beaconColor = if (isOverLimit) NothingRed else NothingRed.copy(alpha = 0.85f)
+
+                    onDrawBehind {
+                        val pulseAlpha = pulseAlphaState?.value ?: 1f
+                        for (i in 0 until totalTicks) {
+                            val tickColor = when {
+                                isOverLimit -> {
+                                    if (i < overflowTicks) NothingRed.copy(alpha = pulseAlpha)
+                                    else if (i < litTicks) NothingTextDisplay
+                                    else NothingBorderVisible
+                                }
+                                i < litTicks -> NothingTextDisplay
+                                else -> NothingBorderVisible
+                            }
+                            drawLine(
+                                color = tickColor,
+                                start = starts[i],
+                                end = ends[i],
+                                strokeWidth = strokePx,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        drawCircle(
+                            color = beaconColor,
+                            radius = dotRadiusPx,
+                            center = dotCenter
+                        )
+                    }
                 }
-
-                drawLine(
-                    color = tickColor,
-                    start = start,
-                    end = end,
-                    strokeWidth = 2.5.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-            }
-
-            // 12 o'clock Nothing Red reference beacon
-            val dotCenter = Offset(center.x, center.y - outerRadius - 3.dp.toPx())
-            drawCircle(
-                color = if (isOverLimit) NothingRed else NothingRed.copy(alpha = 0.85f),
-                radius = 2.5.dp.toPx(),
-                center = dotCenter
-            )
-        }
+        )
 
         // Center Hardware Readout
         Column(
@@ -576,6 +636,23 @@ private val PO_PET_ALERT = intArrayOf(
     0b001000000100
 )
 
+private fun buildPixelMatrixPath(pattern: IntArray, pixelSizePx: Float): Path {
+    val path = Path()
+    val size = pixelSizePx - 1f
+    if (size <= 0f) return path
+    for (r in 0 until 12) {
+        val rowBits = pattern[r]
+        val top = r * pixelSizePx + 0.5f
+        for (c in 0 until 12) {
+            if ((rowBits and (1 shl (11 - c))) != 0) {
+                val left = c * pixelSizePx + 0.5f
+                path.addRect(Rect(left, top, left + size, top + size))
+            }
+        }
+    }
+    return path
+}
+
 /**
  * Teenage Engineering Pocket Operator 1-bit LCD Hardware Status Screen.
  * All animated states are read exclusively inside Canvas draw blocks (zero recomposition overhead).
@@ -584,7 +661,8 @@ private val PO_PET_ALERT = intArrayOf(
 fun NothingPocketOperatorLcd(
     isOverLimit: Boolean,
     isTyping: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isActive: Boolean = true
 ) {
     val haptic = LocalHapticFeedback.current
     var tapCounter by remember { mutableIntStateOf(0) }
@@ -592,7 +670,7 @@ fun NothingPocketOperatorLcd(
     val motionAllowed = animatorDurationScale() > 0f
     val frameSwitchState: State<Float>?
     val vuMeterPulseState: State<Float>?
-    if (motionAllowed) {
+    if (motionAllowed && isActive) {
         val infiniteTransition = rememberInfiniteTransition(label = "PocketOperatorClock")
         frameSwitchState = infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -676,52 +754,74 @@ fun NothingPocketOperatorLcd(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Canvas(modifier = Modifier.size(54.dp)) {
-                    val frameVal = frameSwitchState?.value ?: 0f
-                    val pattern = when {
-                        isOverLimit -> PO_PET_ALERT
-                        (tapCounter % 2 != 0) -> PO_PET_IDLE_B
-                        frameVal > 1.0f -> PO_PET_IDLE_B
-                        else -> PO_PET_IDLE_A
-                    }
-                    val gridSize = 12
-                    val pixelSizePx = size.width / gridSize
-                    val pixelColor = if (isOverLimit) NothingRed else NothingTextDisplay
-                    val lcdBgGrid = Color(0xFF141414)
+                Spacer(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .drawWithCache {
+                            val gridSize = 12
+                            val pixelSizePx = size.width / gridSize
+                            val cellSize = (pixelSizePx - 1f).coerceAtLeast(0f)
+                            val bgGridPath = Path().apply {
+                                for (r in 0 until gridSize) {
+                                    val top = r * pixelSizePx + 0.5f
+                                    for (c in 0 until gridSize) {
+                                        val left = c * pixelSizePx + 0.5f
+                                        addRect(Rect(left, top, left + cellSize, top + cellSize))
+                                    }
+                                }
+                            }
+                            val idleAPath = buildPixelMatrixPath(PO_PET_IDLE_A, pixelSizePx)
+                            val idleBPath = buildPixelMatrixPath(PO_PET_IDLE_B, pixelSizePx)
+                            val alertPath = buildPixelMatrixPath(PO_PET_ALERT, pixelSizePx)
+                            val lcdBgGrid = Color(0xFF141414)
+                            val pixelColor = if (isOverLimit) NothingRed else NothingTextDisplay
 
-                    for (r in 0 until gridSize) {
-                        val rowBits = pattern[r]
-                        for (c in 0 until gridSize) {
-                            val isBitSet = (rowBits and (1 shl (gridSize - 1 - c))) != 0
-                            drawRect(
-                                color = if (isBitSet) pixelColor else lcdBgGrid,
-                                topLeft = Offset(c * pixelSizePx + 0.5f, r * pixelSizePx + 0.5f),
-                                size = Size(pixelSizePx - 1f, pixelSizePx - 1f)
-                            )
+                            onDrawBehind {
+                                val frameVal = frameSwitchState?.value ?: 0f
+                                val activePath = when {
+                                    isOverLimit -> alertPath
+                                    (tapCounter % 2 != 0) -> idleBPath
+                                    frameVal > 1.0f -> idleBPath
+                                    else -> idleAPath
+                                }
+                                drawPath(path = bgGridPath, color = lcdBgGrid)
+                                drawPath(path = activePath, color = pixelColor)
+                            }
                         }
-                    }
-                }
+                )
 
                 // Mini Audio VU-Meter bars drawn directly on Canvas
-                Canvas(modifier = Modifier.size(width = 20.dp, height = 22.dp)) {
-                    val activeBars = (vuMeterPulseState?.value ?: 2.5f).roundToInt()
-                    val barHeightPx = 3.dp.toPx()
-                    val barGapPx = 3.dp.toPx()
-                    for (idx in 0 until 4) {
-                        val barLevel = 4 - idx
-                        val barWidthPx = (barLevel * 5).dp.toPx()
-                        val color = if (barLevel <= activeBars) {
-                            if (barLevel == 4) NothingRed else NothingTextDisplay
-                        } else {
-                            NothingBorderVisible
+                Spacer(
+                    modifier = Modifier
+                        .size(width = 20.dp, height = 22.dp)
+                        .drawWithCache {
+                            val barHeightPx = 3.dp.toPx()
+                            val barGapPx = 3.dp.toPx()
+                            val barOffsets = Array(4) { idx ->
+                                Offset(0f, idx * (barHeightPx + barGapPx))
+                            }
+                            val barSizes = Array(4) { idx ->
+                                Size(((4 - idx) * 5).dp.toPx(), barHeightPx)
+                            }
+
+                            onDrawBehind {
+                                val activeBars = (vuMeterPulseState?.value ?: 2.5f).roundToInt()
+                                for (idx in 0 until 4) {
+                                    val barLevel = 4 - idx
+                                    val color = if (barLevel <= activeBars) {
+                                        if (barLevel == 4) NothingRed else NothingTextDisplay
+                                    } else {
+                                        NothingBorderVisible
+                                    }
+                                    drawRect(
+                                        color = color,
+                                        topLeft = barOffsets[idx],
+                                        size = barSizes[idx]
+                                    )
+                                }
+                            }
                         }
-                        drawRect(
-                            color = color,
-                            topLeft = Offset(0f, idx * (barHeightPx + barGapPx)),
-                            size = Size(barWidthPx, barHeightPx)
-                        )
-                    }
-                }
+                )
             }
 
             // LCD Bottom Status Code
@@ -1040,7 +1140,7 @@ fun NothingSegmentedControl(
     ) {
         options.forEachIndexed { index, option ->
             val selected = index == selectedIndex
-            val bg by animateColorAsState(
+            val bgState = animateColorAsState(
                 targetValue = if (selected) NothingTextDisplay else Color.Transparent,
                 animationSpec = tween(animDuration, easing = NothingMotion.EaseOut),
                 label = "NothingSegBg"
@@ -1057,7 +1157,7 @@ fun NothingSegmentedControl(
                     .weight(1f)
                     .fillMaxSize()
                     .clip(innerShape)
-                    .background(bg)
+                    .drawBehind { drawRect(bgState.value) }
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
@@ -1627,29 +1727,34 @@ fun NothingLoadingIndicator(
                 segmentHeight = 6.dp
             )
         } else {
-            Canvas(
+            Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-            ) {
-                val safeSegments = segments.coerceAtLeast(1)
-                val gapPx = 2.dp.toPx()
-                val segWidth = ((size.width - gapPx * (safeSegments - 1)) / safeSegments).coerceAtLeast(1f)
-                val head = (sweepState?.value ?: 0f).roundToInt()
+                    .drawWithCache {
+                        val safeSegments = segments.coerceAtLeast(1)
+                        val gapPx = 2.dp.toPx()
+                        val segWidth = ((size.width - gapPx * (safeSegments - 1)) / safeSegments).coerceAtLeast(1f)
+                        val segSize = Size(segWidth, size.height)
+                        val segOffsets = Array(safeSegments) { i -> Offset(i * (segWidth + gapPx), 0f) }
 
-                for (i in 0 until safeSegments) {
-                    val color = when {
-                        i == head -> NothingTextDisplay
-                        kotlin.math.abs(i - head) == 1 -> NothingTextSecondary
-                        else -> NothingBorder
+                        onDrawBehind {
+                            val head = (sweepState?.value ?: 0f).roundToInt()
+                            for (i in 0 until safeSegments) {
+                                val color = when {
+                                    i == head -> NothingTextDisplay
+                                    kotlin.math.abs(i - head) == 1 -> NothingTextSecondary
+                                    else -> NothingBorder
+                                }
+                                drawRect(
+                                    color = color,
+                                    topLeft = segOffsets[i],
+                                    size = segSize
+                                )
+                            }
+                        }
                     }
-                    drawRect(
-                        color = color,
-                        topLeft = Offset(i * (segWidth + gapPx), 0f),
-                        size = Size(segWidth, size.height)
-                    )
-                }
-            }
+            )
         }
     }
 }
@@ -1672,27 +1777,34 @@ fun NothingEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Canvas(modifier = Modifier.size(36.dp)) {
-            val cols = 5
-            val step = size.width / cols
-            val r = 2.dp.toPx()
-            for (row in 0 until cols) {
-                for (col in 0 until cols) {
-                    val isRing = row == 0 || row == cols - 1 || col == 0 || col == cols - 1
-                    val isCenter = row == 2 && col == 2
-                    val color = when {
-                        isCenter -> NothingRed
-                        isRing -> NothingBorderVisible
-                        else -> NothingBorder
+        Spacer(
+            modifier = Modifier
+                .size(36.dp)
+                .drawWithCache {
+                    val cols = 5
+                    val step = size.width / cols
+                    val diameter = 4.dp.toPx()
+                    val ringPoints = ArrayList<Offset>(16)
+                    val innerPoints = ArrayList<Offset>(8)
+                    var centerPoint = Offset.Zero
+                    for (row in 0 until cols) {
+                        for (col in 0 until cols) {
+                            val pt = Offset(col * step + step / 2f, row * step + step / 2f)
+                            when {
+                                row == 2 && col == 2 -> centerPoint = pt
+                                row == 0 || row == cols - 1 || col == 0 || col == cols - 1 -> ringPoints.add(pt)
+                                else -> innerPoints.add(pt)
+                            }
+                        }
                     }
-                    drawCircle(
-                        color = color,
-                        radius = r,
-                        center = Offset(col * step + step / 2f, row * step + step / 2f)
-                    )
+                    val centerList = listOf(centerPoint)
+                    onDrawBehind {
+                        drawPoints(innerPoints, PointMode.Points, NothingBorder, diameter, StrokeCap.Round)
+                        drawPoints(ringPoints, PointMode.Points, NothingBorderVisible, diameter, StrokeCap.Round)
+                        drawPoints(centerList, PointMode.Points, NothingRed, diameter, StrokeCap.Round)
+                    }
                 }
-            }
-        }
+        )
 
         Text(
             text = title.uppercase(),

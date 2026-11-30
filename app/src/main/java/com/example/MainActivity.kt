@@ -63,7 +63,9 @@ import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.theme.isNothingOs
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -167,19 +169,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        WidgetUpdater.updateAllWidgets(this)
+        val appContext = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            WidgetUpdater.updateAllWidgets(appContext)
+        }
     }
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         _intentFlow.value = intent
-        try {
-            val appPreferences = PreferencesManager.getInstance(this)
-            NotificationScheduler.scheduleReminders(this, appPreferences.notificationsEnabled.value)
-        } catch (e: Exception) {
-            android.util.Log.e("MainActivity", "Error syncing reminders", e)
-        }
         
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -277,7 +276,10 @@ class MainActivity : ComponentActivity() {
                         ActivityResultContracts.RequestPermission()
                     ) { granted ->
                         preferencesManager.setNotificationsEnabled(granted)
-                        NotificationScheduler.scheduleReminders(context, granted)
+                        val appContext = context.applicationContext
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            NotificationScheduler.scheduleReminders(appContext, granted)
+                        }
                     }
 
                     LaunchedEffect(hasCompletedOnboarding) {
@@ -327,18 +329,22 @@ class MainActivity : ComponentActivity() {
                             Routes.Settings
                         )
                     }
-                    val navigateToTopLevel: (String) -> Unit = { route ->
-                        navController.navigate(route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                    val navigateToTopLevel: (String) -> Unit = remember(navController) {
+                        { route ->
+                            navController.navigate(route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     }
                     val coroutineScope = rememberCoroutineScope()
                     val dragAnimatable = remember { Animatable(0f) }
 
                     LaunchedEffect(currentRoute) {
-                        dragAnimatable.snapTo(0f)
+                        if (dragAnimatable.value != 0f) {
+                            dragAnimatable.snapTo(0f)
+                        }
                     }
 
                     val canSwipeScreens = currentRoute != null && currentRoute != Routes.Dashboard && isTopLevelRoute(currentRoute)
@@ -449,7 +455,8 @@ class MainActivity : ComponentActivity() {
                                         pedometerViewModel = pedometerViewModel,
                                         currentDate = currentDate,
                                         onDateChange = { currentDateState.value = it },
-                                        hasCompletedOnboarding = hasCompletedOnboarding
+                                        hasCompletedOnboarding = hasCompletedOnboarding,
+                                        motionAllowed = motionAllowed
                                     )
                                 }
                             }
@@ -468,6 +475,7 @@ class MainActivity : ComponentActivity() {
                                     currentDate = currentDate,
                                     onDateChange = { currentDateState.value = it },
                                     hasCompletedOnboarding = hasCompletedOnboarding,
+                                    motionAllowed = motionAllowed,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
@@ -506,14 +514,17 @@ private fun FoodLabNavHost(
     currentDate: String,
     onDateChange: (String) -> Unit,
     hasCompletedOnboarding: Boolean,
+    motionAllowed: Boolean,
     modifier: Modifier = Modifier
 ) {
     val isNothingOs = MaterialTheme.isNothingOs
-    val motionAllowed = animatorDurationScale() > 0f
+    val initialStartDestination = remember {
+        if (hasCompletedOnboarding) Routes.Dashboard else Routes.Onboarding
+    }
 
     NavHost(
         navController = navController,
-        startDestination = if (hasCompletedOnboarding) Routes.Dashboard else Routes.Onboarding,
+        startDestination = initialStartDestination,
         modifier = modifier,
         enterTransition = {
             if (!motionAllowed) {
@@ -732,8 +743,7 @@ private fun FoodLabNavHost(
             arguments = listOf(navArgument("foodId") { type = NavType.IntType })
         ) { backStackEntry ->
             val foodId = backStackEntry.arguments?.getInt("foodId") ?: 0
-            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-            val mealType = MealTypes.inferMealTypeFromHour(hour)
+            val mealType = remember { MealTypes.inferMealTypeFromHour(java.time.LocalTime.now().hour) }
             FoodDatabaseDetailScreen(
                 viewModel = foodSearchViewModel,
                 foodId = foodId,

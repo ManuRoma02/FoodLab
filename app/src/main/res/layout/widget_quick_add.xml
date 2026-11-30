@@ -6,39 +6,58 @@
     android:background="@drawable/widget_surface_bg"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="6dp">
+    android:padding="5dp">
 
-    <!-- Apple Quick Action Green Circle -->
+    <!-- Quick Action Circle + Optional Nothing Signal Beacon -->
     <FrameLayout
-        android:layout_width="30dp"
-        android:layout_height="30dp"
-        android:background="@drawable/widget_quick_add_btn_bg"
-        android:padding="7dp">
+        android:layout_width="34dp"
+        android:layout_height="30dp">
+
+        <FrameLayout
+            android:id="@+id/quick_add_btn_frame"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_quick_add_btn_bg"
+            android:padding="6dp">
+
+            <ImageView
+                android:id="@+id/quick_add_icon"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/widget_add_food"
+                android:src="@drawable/ic_widget_add"
+                android:tint="#000000" />
+        </FrameLayout>
 
         <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/widget_add_food"
-            android:src="@drawable/ic_widget_add"
-            android:tint="#000000" />
+            android:id="@+id/quick_add_beacon"
+            android:layout_width="5dp"
+            android:layout_height="5dp"
+            android:layout_gravity="top|end"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_nothing_dot_red"
+            android:visibility="gone" />
     </FrameLayout>
 
     <!-- Label -->
     <TextView
+        android:id="@+id/quick_add_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:autoSizeMaxTextSize="10sp"
-        android:autoSizeMinTextSize="7sp"
+        android:autoSizeMinTextSize="6sp"
         android:autoSizeStepGranularity="1sp"
         android:autoSizeTextType="uniform"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:includeFontPadding="false"
+        android:letterSpacing="0.03"
         android:maxLines="1"
         android:text="Aggiungi"
         android:textColor="#FFFFFF"
-        android:textSize="10sp"
+        android:textSize="9sp"
         android:textStyle="bold" />
 </LinearLayout>

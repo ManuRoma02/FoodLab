@@ -10,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
-import java.io.InputStreamReader
 import java.util.Locale
 import java.util.zip.GZIPInputStream
 
@@ -50,9 +49,9 @@ object CreaDatabaseImporter {
             }
 
             if (hasMasterAsset) {
+                val tempDbFile = File(context.cacheDir, "foodlab_master_temp.db")
                 try {
                     Log.i(TAG, "Importing master Italian dataset from assets/data/foodlab_master.db.gz...")
-                    val tempDbFile = File(context.cacheDir, "foodlab_master_temp.db")
                     if (tempDbFile.exists()) tempDbFile.delete()
 
                     val buffer = ByteArray(64 * 1024)
@@ -110,7 +109,6 @@ object CreaDatabaseImporter {
                         } catch (e: Exception) {
                             Log.w(TAG, "Error detaching master_import", e)
                         }
-                        tempDbFile.delete()
                     }
 
                     if (committed) {
@@ -126,6 +124,8 @@ object CreaDatabaseImporter {
                     return@withContext
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed importing foodlab_master.db.gz, falling back to JSON...", e)
+                } finally {
+                    if (tempDbFile.exists()) tempDbFile.delete()
                 }
             }
 
@@ -137,14 +137,12 @@ object CreaDatabaseImporter {
 
             try {
                 Log.d(TAG, "Starting food dataset import from minified assets...")
-                val assetManager = context.assets
-                val stream = assetManager.open("data/crea_foods.json")
-                val jsonString = InputStreamReader(stream, Charsets.UTF_8).use { it.readText() }
+                val jsonString = context.assets.open("data/crea_foods.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val jsonArray = JSONArray(jsonString)
 
                 // Query existing foods to prevent duplicate entries across version upgrades
                 val existingNames = try {
-                    repository.getAllFoodNames().map { it.trim().lowercase(Locale.ROOT) }.toSet()
+                    repository.getAllFoodNames().mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
                 } catch (e: Exception) {
                     emptySet()
                 }

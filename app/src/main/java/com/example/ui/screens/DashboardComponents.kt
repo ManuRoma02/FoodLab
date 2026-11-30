@@ -72,8 +72,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
@@ -85,6 +87,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -402,27 +405,30 @@ fun BakeryAwningStripes(
     bgColor: Color = BentoSurfaceContainerHigh,
     stripeWidthDp: Float = 10f
 ) {
-    Canvas(modifier = modifier) {
-        val stripeWidthPx = stripeWidthDp.dp.toPx()
-        val totalWidth = size.width
-        val height = size.height
-
-        drawRect(color = bgColor)
-
-        var x = 0f
-        var drawStripe = true
-        while (x < totalWidth) {
-            if (drawStripe) {
-                drawRect(
-                    color = stripeColor,
-                    topLeft = Offset(x, 0f),
-                    size = androidx.compose.ui.geometry.Size(stripeWidthPx.coerceAtMost(totalWidth - x), height)
-                )
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val stripeWidthPx = stripeWidthDp.dp.toPx().coerceAtLeast(1f)
+            val totalWidth = size.width
+            val height = size.height
+            val stripePath = Path()
+            var x = 0f
+            var drawStripe = true
+            while (x < totalWidth) {
+                if (drawStripe) {
+                    val right = (x + stripeWidthPx).coerceAtMost(totalWidth)
+                    stripePath.addRect(Rect(x, 0f, right, height))
+                }
+                x += stripeWidthPx
+                drawStripe = !drawStripe
             }
-            x += stripeWidthPx
-            drawStripe = !drawStripe
+            onDrawBehind {
+                drawRect(color = bgColor)
+                if (!stripePath.isEmpty) {
+                    drawPath(path = stripePath, color = stripeColor)
+                }
+            }
         }
-    }
+    )
 }
 
 @Composable
@@ -733,9 +739,12 @@ fun MealItemRow(
     val effectiveRowBg = rowBackgroundColor ?: if (isBento) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
     var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val currentMeal by rememberUpdatedState(meal)
-    val isBeingDragged = dragDropState?.isDragging == true && dragDropState?.draggedMeal?.id == meal.id
-
-    val isAnyDragging = dragDropState?.isDragging == true
+    val isBeingDragged by remember(dragDropState, meal.id) {
+        derivedStateOf { dragDropState?.isDragging == true && dragDropState.draggedMeal?.id == meal.id }
+    }
+    val isAnyDragging by remember(dragDropState) {
+        derivedStateOf { dragDropState?.isDragging == true }
+    }
 
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
@@ -1270,13 +1279,20 @@ fun HorizontalDatePicker(
     onDateChange: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val dateList = remember(currentDate, today) {
+    val dateItems = remember(currentDate) {
         val pivot = SessionManager.parseDateString(currentDate)
         val cal = Calendar.getInstance()
+        val nameFmt = DayNameFormatter.get()!!
+        val numFmt = DayNumberFormatter.get()!!
         (-3..3).map { offset ->
             cal.time = pivot
             cal.add(Calendar.DAY_OF_YEAR, offset)
-            SessionManager.formatDate(cal.time)
+            val d = cal.time
+            Triple(
+                SessionManager.formatDate(d),
+                nameFmt.format(d).uppercase(),
+                numFmt.format(d)
+            )
         }
     }
 
@@ -1418,12 +1434,9 @@ fun HorizontalDatePicker(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-        dateList.forEach { date ->
+        dateItems.forEach { (date, dayName, dayNumber) ->
             val isSelected = date == currentDate
             val isToday = date == today
-            val parsedDate = remember(date) { SessionManager.parseDateString(date) }
-            val dayName = remember(parsedDate) { DayNameFormatter.get()!!.format(parsedDate).uppercase() }
-            val dayNumber = remember(parsedDate) { DayNumberFormatter.get()!!.format(parsedDate) }
 
             val targetBg = when {
                 isNothing -> if (isSelected) NothingTextDisplay else if (isToday) NothingSurfaceRaised else Color.Transparent
@@ -1526,50 +1539,67 @@ fun AppleCalorieMacroRings(
     )
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = strokeWidth.toPx()
-            val gapPx = ringGap.toPx()
-            val step = strokePx + gapPx
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val baseRadius = (minOf(size.width, size.height) / 2f) - strokePx / 2f
-
-            val rings = listOf(
-                Triple(calorieColor, animCalorieState.value, baseRadius),
-                Triple(proteinColor, animProteinState.value, baseRadius - step),
-                Triple(carbsColor, animCarbsState.value, baseRadius - 2f * step),
-                Triple(fatColor, animFatState.value, baseRadius - 3f * step)
-            )
-
-            rings.forEach { (color, progress, radius) ->
-                if (radius > strokePx / 2f) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val strokePx = strokeWidth.toPx()
+                    val gapPx = ringGap.toPx()
+                    val step = strokePx + gapPx
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val baseRadius = (minOf(size.width, size.height) / 2f) - strokePx / 2f
                     val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    val diameter = radius * 2f
-                    val topLeft = Offset(center.x - radius, center.y - radius)
-                    val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
-
-                    // Draw muted background track
-                    drawCircle(
-                        color = color.copy(alpha = 0.16f),
-                        radius = radius,
-                        center = center,
-                        style = stroke
+                    val ringRadii = floatArrayOf(
+                        baseRadius,
+                        baseRadius - step,
+                        baseRadius - 2f * step,
+                        baseRadius - 3f * step
                     )
+                    val ringColors = arrayOf(calorieColor, proteinColor, carbsColor, fatColor)
+                    val ringTrackColors = Array(4) { idx -> ringColors[idx].copy(alpha = 0.16f) }
+                    val ringTopLefts = Array(4) { idx ->
+                        val r = ringRadii[idx]
+                        Offset(center.x - r, center.y - r)
+                    }
+                    val ringSizes = Array(4) { idx ->
+                        val d = ringRadii[idx] * 2f
+                        Size(d, d)
+                    }
+                    val minRadius = strokePx / 2f
 
-                    // Draw animated progress arc
-                    if (progress > 0.005f) {
-                        drawArc(
-                            color = color,
-                            startAngle = -90f,
-                            sweepAngle = progress * 360f,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = stroke
+                    onDrawBehind {
+                        val progresses = floatArrayOf(
+                            animCalorieState.value,
+                            animProteinState.value,
+                            animCarbsState.value,
+                            animFatState.value
                         )
+                        for (idx in 0 until 4) {
+                            val radius = ringRadii[idx]
+                            if (radius > minRadius) {
+                                drawCircle(
+                                    color = ringTrackColors[idx],
+                                    radius = radius,
+                                    center = center,
+                                    style = stroke
+                                )
+                                val p = progresses[idx]
+                                if (p > 0.005f) {
+                                    drawArc(
+                                        color = ringColors[idx],
+                                        startAngle = -90f,
+                                        sweepAngle = p * 360f,
+                                        useCenter = false,
+                                        topLeft = ringTopLefts[idx],
+                                        size = ringSizes[idx],
+                                        style = stroke
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
+        )
         centerContent?.invoke()
     }
 }
@@ -1745,6 +1775,7 @@ private fun BentoHeroHeader(
     steps: Int,
     stepsTarget: Int,
     isMascotTyping: Boolean,
+    isMascotActive: Boolean = true,
     weightText: String,
     onWeightClick: () -> Unit,
     onStepClick: () -> Unit,
@@ -1873,6 +1904,7 @@ private fun BentoHeroHeader(
                             isMascotTyping -> MascotState.Typing
                             else -> MascotState.Idle
                         },
+                        isActive = isMascotActive,
                         modifier = Modifier
                             .size(80.dp)
                             .padding(start = 4.dp)
@@ -1998,6 +2030,7 @@ private fun NothingHeroHeader(
     steps: Int,
     stepsTarget: Int,
     isMascotTyping: Boolean,
+    isMascotActive: Boolean = true,
     weightText: String,
     onWeightClick: () -> Unit,
     onStepClick: () -> Unit,
@@ -2090,12 +2123,14 @@ private fun NothingHeroHeader(
                         remainingCalories = remainingCalories,
                         targetCalories = targetCalories,
                         loggedCalories = loggedCalories,
-                        isOverLimit = isOverLimit
+                        isOverLimit = isOverLimit,
+                        isActive = isMascotActive
                     )
 
                     NothingPocketOperatorLcd(
                         isOverLimit = isOverLimit,
                         isTyping = isMascotTyping,
+                        isActive = isMascotActive,
                         modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp)
                     )
                 }
@@ -2300,6 +2335,7 @@ private fun NeoBrutalHeroHeader(
     steps: Int,
     stepsTarget: Int,
     isMascotTyping: Boolean,
+    isMascotActive: Boolean = true,
     weightText: String,
     onWeightClick: () -> Unit,
     onStepClick: () -> Unit,
@@ -2437,6 +2473,7 @@ private fun NeoBrutalHeroHeader(
                                 isMascotTyping -> MascotState.Typing
                                 else -> MascotState.Idle
                             },
+                            isActive = isMascotActive,
                             modifier = Modifier.size(68.dp)
                         )
                     }
@@ -2529,6 +2566,7 @@ fun UnifiedHeroHeader(
     steps: Int,
     stepsTarget: Int = 10000,
     isMascotTyping: Boolean = false,
+    isMascotActive: Boolean = true,
     weightText: String,
     onWeightClick: () -> Unit,
     onStepClick: () -> Unit,
@@ -2550,6 +2588,7 @@ fun UnifiedHeroHeader(
             steps = steps,
             stepsTarget = stepsTarget,
             isMascotTyping = isMascotTyping,
+            isMascotActive = isMascotActive,
             weightText = weightText,
             onWeightClick = onWeightClick,
             onStepClick = onStepClick,
@@ -2574,6 +2613,7 @@ fun UnifiedHeroHeader(
             steps = steps,
             stepsTarget = stepsTarget,
             isMascotTyping = isMascotTyping,
+            isMascotActive = isMascotActive,
             weightText = weightText,
             onWeightClick = onWeightClick,
             onStepClick = onStepClick,
@@ -2598,6 +2638,7 @@ fun UnifiedHeroHeader(
             steps = steps,
             stepsTarget = stepsTarget,
             isMascotTyping = isMascotTyping,
+            isMascotActive = isMascotActive,
             weightText = weightText,
             onWeightClick = onWeightClick,
             onStepClick = onStepClick,
@@ -2726,6 +2767,7 @@ fun UnifiedHeroHeader(
                             isMascotTyping -> MascotState.Typing
                             else -> MascotState.Idle
                         },
+                        isActive = isMascotActive,
                         modifier = Modifier.size(76.dp)
                     )
                 }
@@ -2963,9 +3005,11 @@ private fun NothingMealsCard(
                 else -> "04 // "
             }
 
-            DisposableEffect(typeKey) {
-                onDispose {
-                    dragDropState?.unregisterMealBounds(typeKey)
+            if (dragDropState != null) {
+                DisposableEffect(typeKey) {
+                    onDispose {
+                        dragDropState.unregisterMealBounds(typeKey)
+                    }
                 }
             }
 
@@ -3090,7 +3134,8 @@ private fun NothingMealsCard(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             meals.forEach { meal ->
-                                Row(
+                                key(meal.id) {
+                                    Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
@@ -3169,6 +3214,7 @@ private fun NothingMealsCard(
                                             }
                                         }
                                     }
+                                }
                                 }
                             }
                         }
@@ -3270,79 +3316,85 @@ fun UnifiedMealsCard(
             )
         }
 
+        val motionAllowed = animatorDurationScale() > 0f
         DEFAULT_MEAL_CATEGORIES.forEach { (typeKey, title, icon, accentColor) ->
             val meals = mealsByType[typeKey] ?: emptyList()
             val totalCals = meals.sumOf { it.calories }
-            val isHoveredTarget = dragDropState?.hoveredMealType == typeKey && dragDropState?.sourceMealType != typeKey
-
-            val bentoStyle = when (typeKey) {
-                MealTypes.BREAKFAST -> BentoMealTheme(
-                    mealBg = BentoSurface,
-                    itemTextColor = BentoCocoa,
-                    itemSecondaryColor = BentoCocoa.copy(alpha = 0.70f),
-                    dividerColor = BentoBorder.copy(alpha = 0.12f),
-                    macroContentColor = BentoCocoa,
-                    macroContainerColor = null,
-                    macroBorderColor = null,
-                    emptyTextColor = BentoCocoa.copy(alpha = 0.75f),
-                    emptyIconColor = BentoBerryPink,
-                    addBtnBg = BentoBerryPink,
-                    addBtnTint = Color.White,
-                    headerIconBg = BentoSurfaceContainerHigh,
-                    headerIconTint = BentoCocoa,
-                    badge = { BentoStickerBadge("Small Batch", icon = Icons.Default.Cookie, backgroundColor = BentoSurfaceContainerHigh, textColor = BentoCocoa) }
-                )
-                MealTypes.LUNCH -> BentoMealTheme(
-                    mealBg = BentoCocoa,
-                    itemTextColor = Color.White,
-                    itemSecondaryColor = Color(0xFFF6EDE2).copy(alpha = 0.85f),
-                    dividerColor = Color.White.copy(alpha = 0.15f),
-                    macroContentColor = Color.White,
-                    macroContainerColor = Color.White.copy(alpha = 0.16f),
-                    macroBorderColor = Color.White.copy(alpha = 0.25f),
-                    emptyTextColor = Color.White.copy(alpha = 0.85f),
-                    emptyIconColor = BentoBerryPink,
-                    addBtnBg = BentoBerryPink,
-                    addBtnTint = Color.White,
-                    headerIconBg = BentoCocoa,
-                    headerIconTint = Color.White,
-                    badge = { BentoStickerBadge("100% Real", icon = Icons.Default.EggAlt, backgroundColor = BentoBerryPink, textColor = Color.White) }
-                )
-                MealTypes.DINNER -> BentoMealTheme(
-                    mealBg = BentoBerryPink,
-                    itemTextColor = Color.White,
-                    itemSecondaryColor = Color(0xFFFFE4EC).copy(alpha = 0.88f),
-                    dividerColor = Color.White.copy(alpha = 0.20f),
-                    macroContentColor = Color.White,
-                    macroContainerColor = Color.White.copy(alpha = 0.18f),
-                    macroBorderColor = Color.White.copy(alpha = 0.30f),
-                    emptyTextColor = Color.White.copy(alpha = 0.90f),
-                    emptyIconColor = Color.White,
-                    addBtnBg = BentoCocoa,
-                    addBtnTint = Color.White,
-                    headerIconBg = BentoBerryPink,
-                    headerIconTint = Color.White,
-                    badge = { BentoStickerBadge("Heart-Made", icon = Icons.Default.Favorite, backgroundColor = BentoCocoa, textColor = Color.White) }
-                )
-                else -> BentoMealTheme(
-                    mealBg = BentoCocoa,
-                    itemTextColor = Color.White,
-                    itemSecondaryColor = Color(0xFFF6EDE2).copy(alpha = 0.85f),
-                    dividerColor = Color.White.copy(alpha = 0.15f),
-                    macroContentColor = Color.White,
-                    macroContainerColor = Color.White.copy(alpha = 0.16f),
-                    macroBorderColor = Color.White.copy(alpha = 0.25f),
-                    emptyTextColor = Color.White.copy(alpha = 0.85f),
-                    emptyIconColor = BentoBerryPink,
-                    addBtnBg = BentoBerryPink,
-                    addBtnTint = Color.White,
-                    headerIconBg = BentoCocoa,
-                    headerIconTint = Color.White,
-                    badge = { BentoStickerBadge("Handcrafted", icon = Icons.Default.Icecream, backgroundColor = BentoBerryPink, textColor = Color.White) }
-                )
+            val isHoveredTarget by remember(dragDropState, typeKey) {
+                derivedStateOf {
+                    dragDropState?.hoveredMealType == typeKey && dragDropState.sourceMealType != typeKey
+                }
             }
 
-            val motionAllowed = animatorDurationScale() > 0f
+            val bentoStyle = if (isBento) {
+                when (typeKey) {
+                    MealTypes.BREAKFAST -> BentoMealTheme(
+                        mealBg = BentoSurface,
+                        itemTextColor = BentoCocoa,
+                        itemSecondaryColor = BentoCocoa.copy(alpha = 0.70f),
+                        dividerColor = BentoBorder.copy(alpha = 0.12f),
+                        macroContentColor = BentoCocoa,
+                        macroContainerColor = null,
+                        macroBorderColor = null,
+                        emptyTextColor = BentoCocoa.copy(alpha = 0.75f),
+                        emptyIconColor = BentoBerryPink,
+                        addBtnBg = BentoBerryPink,
+                        addBtnTint = Color.White,
+                        headerIconBg = BentoSurfaceContainerHigh,
+                        headerIconTint = BentoCocoa,
+                        badge = { BentoStickerBadge("Small Batch", icon = Icons.Default.Cookie, backgroundColor = BentoSurfaceContainerHigh, textColor = BentoCocoa) }
+                    )
+                    MealTypes.LUNCH -> BentoMealTheme(
+                        mealBg = BentoCocoa,
+                        itemTextColor = Color.White,
+                        itemSecondaryColor = Color(0xFFF6EDE2).copy(alpha = 0.85f),
+                        dividerColor = Color.White.copy(alpha = 0.15f),
+                        macroContentColor = Color.White,
+                        macroContainerColor = Color.White.copy(alpha = 0.16f),
+                        macroBorderColor = Color.White.copy(alpha = 0.25f),
+                        emptyTextColor = Color.White.copy(alpha = 0.85f),
+                        emptyIconColor = BentoBerryPink,
+                        addBtnBg = BentoBerryPink,
+                        addBtnTint = Color.White,
+                        headerIconBg = BentoCocoa,
+                        headerIconTint = Color.White,
+                        badge = { BentoStickerBadge("100% Real", icon = Icons.Default.EggAlt, backgroundColor = BentoBerryPink, textColor = Color.White) }
+                    )
+                    MealTypes.DINNER -> BentoMealTheme(
+                        mealBg = BentoBerryPink,
+                        itemTextColor = Color.White,
+                        itemSecondaryColor = Color(0xFFFFE4EC).copy(alpha = 0.88f),
+                        dividerColor = Color.White.copy(alpha = 0.20f),
+                        macroContentColor = Color.White,
+                        macroContainerColor = Color.White.copy(alpha = 0.18f),
+                        macroBorderColor = Color.White.copy(alpha = 0.30f),
+                        emptyTextColor = Color.White.copy(alpha = 0.90f),
+                        emptyIconColor = Color.White,
+                        addBtnBg = BentoCocoa,
+                        addBtnTint = Color.White,
+                        headerIconBg = BentoBerryPink,
+                        headerIconTint = Color.White,
+                        badge = { BentoStickerBadge("Heart-Made", icon = Icons.Default.Favorite, backgroundColor = BentoCocoa, textColor = Color.White) }
+                    )
+                    else -> BentoMealTheme(
+                        mealBg = BentoCocoa,
+                        itemTextColor = Color.White,
+                        itemSecondaryColor = Color(0xFFF6EDE2).copy(alpha = 0.85f),
+                        dividerColor = Color.White.copy(alpha = 0.15f),
+                        macroContentColor = Color.White,
+                        macroContainerColor = Color.White.copy(alpha = 0.16f),
+                        macroBorderColor = Color.White.copy(alpha = 0.25f),
+                        emptyTextColor = Color.White.copy(alpha = 0.85f),
+                        emptyIconColor = BentoBerryPink,
+                        addBtnBg = BentoBerryPink,
+                        addBtnTint = Color.White,
+                        headerIconBg = BentoCocoa,
+                        headerIconTint = Color.White,
+                        badge = { BentoStickerBadge("Handcrafted", icon = Icons.Default.Icecream, backgroundColor = BentoBerryPink, textColor = Color.White) }
+                    )
+                }
+            } else null
+
             val cardBorderColor by animateColorAsState(
                 targetValue = if (isHoveredTarget) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 animationSpec = if (motionAllowed) tween(100) else snap(),
@@ -3354,9 +3406,11 @@ fun UnifiedMealsCard(
                 label = "targetMealHoverScale"
             )
 
-            DisposableEffect(typeKey) {
-                onDispose {
-                    dragDropState?.unregisterMealBounds(typeKey)
+            if (dragDropState != null) {
+                DisposableEffect(typeKey) {
+                    onDispose {
+                        dragDropState.unregisterMealBounds(typeKey)
+                    }
                 }
             }
 
@@ -3396,11 +3450,11 @@ fun UnifiedMealsCard(
                             modifier = Modifier
                                 .size(28.dp)
                                 .clip(if (isBento || isNothing) RoundedCornerShape(99.dp) else RoundedCornerShape(8.dp))
-                                .background(if (isNothing) NothingSurfaceRaised else if (isBento) bentoStyle.headerIconBg else accentColor.copy(alpha = 0.16f))
+                                .background(if (isNothing) NothingSurfaceRaised else if (isBento && bentoStyle != null) bentoStyle.headerIconBg else accentColor.copy(alpha = 0.16f))
                                 .then(if (isNothing) Modifier.border(1.dp, NothingBorderVisible, RoundedCornerShape(99.dp)) else if (isBento) Modifier.border(1.2.dp, BentoBorder, RoundedCornerShape(99.dp)) else Modifier),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(icon, contentDescription = title, tint = if (isNothing) (if (meals.isNotEmpty()) NothingRed else NothingTextDisplay) else if (isBento) bentoStyle.headerIconTint else accentColor, modifier = Modifier.size(16.dp))
+                            Icon(icon, contentDescription = title, tint = if (isNothing) (if (meals.isNotEmpty()) NothingRed else NothingTextDisplay) else if (isBento && bentoStyle != null) bentoStyle.headerIconTint else accentColor, modifier = Modifier.size(16.dp))
                         }
                         Text(
                             title,
@@ -3425,7 +3479,7 @@ fun UnifiedMealsCard(
                                 color = if (isNothing) NothingTextSecondary else if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (isBento) {
+                        if (isBento && bentoStyle != null) {
                             bentoStyle.badge()
                         }
                     }
@@ -3451,7 +3505,7 @@ fun UnifiedMealsCard(
                         val addBtnBg = when {
                             isNothing -> NothingTextDisplay
                             isNeo -> NeoBrutalAmber
-                            isBento -> bentoStyle.addBtnBg
+                            isBento -> bentoStyle!!.addBtnBg
                             else -> accentColor.copy(alpha = 0.15f)
                         }
                         val addBtnBorder = when {
@@ -3463,7 +3517,7 @@ fun UnifiedMealsCard(
                         val addBtnTint = when {
                             isNothing -> NothingBlack
                             isNeo -> Color.Black
-                            isBento -> bentoStyle.addBtnTint
+                            isBento -> bentoStyle!!.addBtnTint
                             else -> accentColor
                         }
 
@@ -3513,13 +3567,13 @@ fun UnifiedMealsCard(
                 val mealBorderColor = when {
                     isNothing -> if (isHoveredTarget) NothingRed else NothingBorderVisible
                     isNeo -> Color.Black
-                    isBento -> if (isHoveredTarget) accentColor else if (bentoStyle.mealBg == BentoCocoa) Color(0xFF5A3D31) else BentoBorder
+                    isBento -> if (isHoveredTarget) accentColor else if (bentoStyle!!.mealBg == BentoCocoa) Color(0xFF5A3D31) else BentoBorder
                     else -> cardBorderColor
                 }
                 val mealContainer = when {
                     isNothing -> NothingSurface
                     isNeo -> Color.White
-                    isBento -> bentoStyle.mealBg
+                    isBento -> bentoStyle!!.mealBg
                     else -> MaterialTheme.colorScheme.surfaceContainer
                 }
 
@@ -3563,7 +3617,6 @@ fun UnifiedMealsCard(
                             meals.forEachIndexed { index, meal ->
                                 key(meal.id) {
                                     var isDeleted by remember(meal.id) { mutableStateOf(false) }
-                                    val motionAllowed = animatorDurationScale() > 0f
                                     AnimatedVisibility(
                                         visible = !isDeleted,
                                         enter = if (motionAllowed) {
@@ -3595,16 +3648,16 @@ fun UnifiedMealsCard(
                                                     onDeleteMeal?.invoke(meal)
                                                 },
                                                 dragDropState = dragDropState,
-                                                textColor = if (isNothing) NothingTextPrimary else if (isBento) bentoStyle.itemTextColor else null,
-                                                secondaryTextColor = if (isNothing) NothingTextSecondary else if (isBento) bentoStyle.itemSecondaryColor else null,
+                                                textColor = if (isNothing) NothingTextPrimary else if (isBento) bentoStyle!!.itemTextColor else null,
+                                                secondaryTextColor = if (isNothing) NothingTextSecondary else if (isBento) bentoStyle!!.itemSecondaryColor else null,
                                                 rowBackgroundColor = if (isNothing || isBento) Color.Transparent else null,
-                                                macroContentColor = if (isNothing) NothingTextDisplay else if (isBento) bentoStyle.macroContentColor else null,
-                                                macroContainerColor = if (isNothing) NothingSurfaceRaised else if (isBento) bentoStyle.macroContainerColor else null,
-                                                macroBorderColor = if (isNothing) NothingBorderVisible else if (isBento) bentoStyle.macroBorderColor else null
+                                                macroContentColor = if (isNothing) NothingTextDisplay else if (isBento) bentoStyle!!.macroContentColor else null,
+                                                macroContainerColor = if (isNothing) NothingSurfaceRaised else if (isBento) bentoStyle!!.macroContainerColor else null,
+                                                macroBorderColor = if (isNothing) NothingBorderVisible else if (isBento) bentoStyle!!.macroBorderColor else null
                                             )
                                             if (index < meals.lastIndex) {
                                                 HorizontalDivider(
-                                                    color = if (isNothing) NothingBorder else if (isBento) bentoStyle.dividerColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                                                    color = if (isNothing) NothingBorder else if (isBento) bentoStyle!!.dividerColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
                                                     thickness = 0.5.dp,
                                                     modifier = Modifier.padding(start = 28.dp, end = 14.dp)
                                                 )
@@ -3630,13 +3683,13 @@ fun UnifiedMealsCard(
                             Icon(
                                 Icons.Default.AddCircle,
                                 contentDescription = null,
-                                tint = if (isNothing) NothingRed else if (isBento) bentoStyle.emptyIconColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                tint = if (isNothing) NothingRed else if (isBento) bentoStyle!!.emptyIconColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 "Nessun alimento registrato • Tocca per aggiungere",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isNothing || isBento) FontWeight.Medium else FontWeight.Normal, fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null),
-                                color = if (isNothing) NothingTextDisabled else if (isBento) bentoStyle.emptyTextColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                color = if (isNothing) NothingTextDisabled else if (isBento) bentoStyle!!.emptyTextColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
                         }
                     }
@@ -3702,6 +3755,13 @@ fun MonthlyStreakDialog(
     }
     val mealsByDate = remember(allMeals) {
         allMeals.groupBy { it.dateString }
+    }
+    val cellStatsByDate = remember(mealsByDate, allTargets, defaultTarget, calendarCells) {
+        calendarCells.filterNotNull().associateWith { date ->
+            val totalCals = mealsByDate[date]?.sumOf { it.calories } ?: 0
+            val dayTarget = resolveCalendarDayTarget(date, allTargets, defaultTarget)
+            totalCals to dayTarget
+        }
     }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -3820,13 +3880,10 @@ fun MonthlyStreakDialog(
                                             .aspectRatio(1f)
                                     )
                                 } else {
-                                    val meals = mealsByDate[date] ?: emptyList()
-                                    val totalCals = meals.sumOf { it.calories }
+                                    val (totalCals, dayTarget) = cellStatsByDate[date] ?: (0 to defaultTarget)
                                     val isLogged = totalCals > 0
                                     val isSelected = date == selectedDate
                                     val dayNumber = date.takeLast(2).toIntOrNull()?.toString() ?: date.takeLast(2)
-
-                                    val dayTarget = resolveCalendarDayTarget(date, allTargets, defaultTarget)
 
                                     val (cellTextColor, cellBgColor, cellBorderColor) = when {
                                         !isLogged -> Triple(

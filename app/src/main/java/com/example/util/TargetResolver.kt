@@ -2,26 +2,31 @@ package com.example.util
 
 import com.example.data.DailyTarget
 import com.example.ui.SessionManager
+import java.time.LocalDate
 import java.util.Calendar
 
 object TargetResolver {
     fun getWeekdayName(date: String): String {
         return try {
-            val calendar = Calendar.getInstance().apply {
-                time = SessionManager.parseDateString(date)
-            }
-            when (calendar.get(Calendar.DAY_OF_WEEK)) {
-                Calendar.MONDAY -> "MONDAY"
-                Calendar.TUESDAY -> "TUESDAY"
-                Calendar.WEDNESDAY -> "WEDNESDAY"
-                Calendar.THURSDAY -> "THURSDAY"
-                Calendar.FRIDAY -> "FRIDAY"
-                Calendar.SATURDAY -> "SATURDAY"
-                Calendar.SUNDAY -> "SUNDAY"
-                else -> "FIXED"
-            }
+            LocalDate.parse(date).dayOfWeek.name
         } catch (_: Exception) {
-            "FIXED"
+            try {
+                val calendar = Calendar.getInstance().apply {
+                    time = SessionManager.parseDateString(date)
+                }
+                when (calendar.get(Calendar.DAY_OF_WEEK)) {
+                    Calendar.MONDAY -> "MONDAY"
+                    Calendar.TUESDAY -> "TUESDAY"
+                    Calendar.WEDNESDAY -> "WEDNESDAY"
+                    Calendar.THURSDAY -> "THURSDAY"
+                    Calendar.FRIDAY -> "FRIDAY"
+                    Calendar.SATURDAY -> "SATURDAY"
+                    Calendar.SUNDAY -> "SUNDAY"
+                    else -> "FIXED"
+                }
+            } catch (_: Exception) {
+                "FIXED"
+            }
         }
     }
 

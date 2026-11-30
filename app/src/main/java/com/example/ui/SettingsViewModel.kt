@@ -56,9 +56,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun exportData(context: android.content.Context) {
         viewModelScope.launch {
             try {
-                val meals = repository.getAllMeals().first()
-                val weights = repository.allWeights.first()
                 val file = withContext(Dispatchers.IO) {
+                    val meals = repository.getAllMeals().first()
+                    val weights = repository.allWeights.first()
                     val csvBuilder = StringBuilder("Type,Date,ItemName,Value1,Value2,Value3,Value4\n")
                     weights.forEach { weight ->
                         csvBuilder.append("Weight,${weight.dateString},,${weight.weightKg},,,\n")
@@ -90,13 +90,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun exportUserCreatedFoods(context: android.content.Context) {
         viewModelScope.launch {
             try {
-                val userFoods = repository.getUserCreatedFoodsWithPortions()
-                if (userFoods.isEmpty()) {
-                    _messages.tryEmit("Nessun alimento personalizzato o scansionato da esportare.")
-                    return@launch
-                }
-
-                val (jsonString, file) = withContext(Dispatchers.IO) {
+                val (count, jsonString, file) = withContext(Dispatchers.IO) {
+                    val userFoods = repository.getUserCreatedFoodsWithPortions()
+                    if (userFoods.isEmpty()) {
+                        return@withContext Triple(0, "", null as java.io.File?)
+                    }
                     val jsonArray = org.json.JSONArray()
                     for (item in userFoods) {
                         val obj = org.json.JSONObject().apply {
@@ -126,7 +124,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     val outFile = java.io.File(context.cacheDir, "foodlab_user_foods.json").also {
                         it.writeText(serialized, Charsets.UTF_8)
                     }
-                    serialized to outFile
+                    Triple(userFoods.size, serialized, outFile)
+                }
+                if (count == 0 || file == null) {
+                    _messages.tryEmit("Nessun alimento personalizzato o scansionato da esportare.")
+                    return@launch
                 }
 
                 // Copy to Clipboard
@@ -148,7 +150,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(chooser)
-                _messages.tryEmit("${userFoods.size} alimenti esportati e copiati negli appunti!")
+                _messages.tryEmit("$count alimenti esportati e copiati negli appunti!")
             } catch (e: Exception) {
                 _messages.tryEmit("Errore durante l'esportazione degli alimenti.")
             }

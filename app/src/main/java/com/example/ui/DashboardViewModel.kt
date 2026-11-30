@@ -77,6 +77,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val mealsByDate: StateFlow<Map<String, List<MealEntry>>> = allMealsHistory
+        .map { meals -> meals.groupBy { it.dateString } }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     val favoriteFoods: StateFlow<List<FoodItem>> = repository.allFoods
         .map { foods -> foods.filter { it.isFavorite } }
         .flowOn(Dispatchers.Default)
@@ -102,10 +108,10 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SessionManager.formatDate(java.util.Date()))
 
     val streakCount: StateFlow<Int> = combine(
-        repository.getAllMeals(),
-        repository.allTargets,
+        allMealsHistory,
+        allTargets,
         repository.allWeights,
-        todayKey
+        todayDate
     ) { meals, targets, weights, today ->
         val context = getApplication<Application>().applicationContext
         val steps = com.example.util.StepCounterStore.savedSteps(context, today)

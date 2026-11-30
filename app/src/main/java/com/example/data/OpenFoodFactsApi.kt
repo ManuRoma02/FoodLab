@@ -6,7 +6,6 @@ import retrofit2.http.Path
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import java.io.File
 import java.util.concurrent.TimeUnit
 import okhttp3.Cache
@@ -61,12 +60,15 @@ interface OpenFoodFactsApi {
     companion object {
         const val BASE_URL = "https://world.openfoodfacts.org/"
 
-        fun create(cacheDir: File? = null): OpenFoodFactsApi {
-            val moshi = Moshi.Builder()
-                .add(KotlinJsonAdapterFactory())
-                .build()
+        @JvmOverloads
+        fun create(
+            cacheDir: File? = null,
+            sharedClient: OkHttpClient? = null,
+            sharedMoshi: Moshi? = null
+        ): OpenFoodFactsApi {
+            val moshi = sharedMoshi ?: Moshi.Builder().build()
 
-            val clientBuilder = OkHttpClient.Builder()
+            val clientBuilder = (sharedClient?.newBuilder() ?: OkHttpClient.Builder())
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
                 .writeTimeout(10, TimeUnit.SECONDS)

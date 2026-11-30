@@ -11,6 +11,9 @@ object OpenFoodFactsMapper {
     private const val MAX_CALORIES_PER_100G = 900.0
     private const val MAX_MACRO_PER_100G = 100.0
     private const val DEFAULT_SERVING_GRAMS = 100
+    private val SERVING_WEIGHT_REGEX = Regex("""(\d+(?:[\.,]\d+)?)\s*(kg|mg|g|ml|cl|l|oz)\b""", RegexOption.IGNORE_CASE)
+    private val LEADING_QTY_REGEX = Regex("""^[\d\s\./xX]+""")
+    private val WHITESPACE_REGEX = Regex("\\s+")
 
     fun map(
         product: OFFProduct,
@@ -70,7 +73,7 @@ object OpenFoodFactsMapper {
 
     internal fun parseServingSize(servingSize: String?, fallbackGrams: Float): Pair<String, Float>? {
         val raw = servingSize?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val match = Regex("""(\d+(?:[\.,]\d+)?)\s*(kg|mg|g|ml|cl|l|oz)\b""", RegexOption.IGNORE_CASE)
+        val match = SERVING_WEIGHT_REGEX
             .findAll(raw)
             .lastOrNull()
             ?: return null
@@ -86,12 +89,12 @@ object OpenFoodFactsMapper {
 
         val labelPrefix = raw.substring(0, match.range.first)
             .trim(' ', '(', '-', ':')
-            .replace(Regex("""^[\d\s\./xX]+"""), "")
+            .replace(LEADING_QTY_REGEX, "")
             .trim()
         val label = if (labelPrefix.isEmpty()) {
             "Serving"
         } else {
-            labelPrefix.split(Regex("\\s+")).joinToString(" ") { word ->
+            labelPrefix.split(WHITESPACE_REGEX).joinToString(" ") { word ->
                 word.replaceFirstChar { character ->
                     if (character.isLowerCase()) character.titlecase(Locale.getDefault()) else character.toString()
                 }

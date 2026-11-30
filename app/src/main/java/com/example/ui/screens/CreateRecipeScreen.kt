@@ -66,6 +66,19 @@ private val CarbYellow = Color(0xFFFACC15)
 private val FatGrey = Color(0xFFCBD5E1)
 private val ProteinGreen = Color(0xFF22C55E)
 
+private data class RecipeDraftTotals(
+    val totalGrams: Int,
+    val totalCalories: Int,
+    val totalProtein: Float,
+    val totalCarbs: Float,
+    val totalFat: Float,
+    val perServingGrams: Int,
+    val perServingCalories: Int,
+    val perServingProtein: Float,
+    val perServingCarbs: Float,
+    val perServingFat: Float
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateRecipeScreen(
@@ -78,20 +91,22 @@ fun CreateRecipeScreen(
 
     var recipeName by remember { mutableStateOf("") }
     var servingsText by remember { mutableStateOf("1") }
-    var searchQuery by remember { mutableStateOf("") }
-    val allFoods by viewModel.allFoods.collectAsStateWithLifecycle()
     var selectedIngredients by remember { mutableStateOf<List<Pair<FoodItem, Int>>>(emptyList()) }
 
     val servings = remember(servingsText) {
         servingsText.toIntOrNull()?.coerceAtLeast(1) ?: 1
     }
 
-    // Live Totals & Per Portion Calculations
-    val totalGrams = remember(selectedIngredients) {
-        selectedIngredients.sumOf { it.second }
-    }
-    val totalNutrition = remember(selectedIngredients) {
-        selectedIngredients.fold(com.example.util.NutritionCalculator.NutritionResult(0, 0f, 0f, 0f)) { acc, (food, weight) ->
+    // Live Totals & Per Portion Calculations (single memoized pass)
+    val totals = remember(selectedIngredients, servings) {
+        var tGrams = 0
+        var tCals = 0
+        var tPro = 0f
+        var tCarbs = 0f
+        var tFat = 0f
+        for (i in selectedIngredients.indices) {
+            val (food, weight) = selectedIngredients[i]
+            tGrams += weight
             val item = com.example.util.NutritionCalculator.fromPer100g(
                 quantityGrams = weight,
                 caloriesPer100g = food.caloriesPer100g,
@@ -99,53 +114,41 @@ fun CreateRecipeScreen(
                 carbsPer100g = food.carbsPer100g,
                 fatPer100g = food.fatPer100g
             )
-            com.example.util.NutritionCalculator.NutritionResult(
-                calories = acc.calories + item.calories,
-                protein = acc.protein + item.protein,
-                carbs = acc.carbs + item.carbs,
-                fat = acc.fat + item.fat
-            )
+            tCals += item.calories
+            tPro += item.protein
+            tCarbs += item.carbs
+            tFat += item.fat
         }
+        val safeServings = servings.coerceAtLeast(1)
+        RecipeDraftTotals(
+            totalGrams = tGrams,
+            totalCalories = tCals,
+            totalProtein = tPro,
+            totalCarbs = tCarbs,
+            totalFat = tFat,
+            perServingGrams = tGrams / safeServings,
+            perServingCalories = (tCals.toFloat() / safeServings).toInt(),
+            perServingProtein = tPro / safeServings,
+            perServingCarbs = tCarbs / safeServings,
+            perServingFat = tFat / safeServings
+        )
     }
-    val totalCalories = totalNutrition.calories
-    val totalProtein = totalNutrition.protein
-    val totalCarbs = totalNutrition.carbs
-    val totalFat = totalNutrition.fat
+    val totalGrams = totals.totalGrams
+    val totalCalories = totals.totalCalories
+    val totalProtein = totals.totalProtein
+    val totalCarbs = totals.totalCarbs
+    val totalFat = totals.totalFat
+    val perServingGrams = totals.perServingGrams
+    val perServingCalories = totals.perServingCalories
+    val perServingProtein = totals.perServingProtein
+    val perServingCarbs = totals.perServingCarbs
+    val perServingFat = totals.perServingFat
 
-    val perServingGrams = remember(totalGrams, servings) {
-        if (servings > 0) totalGrams / servings else 0
-    }
-    val perServingCalories = remember(totalCalories, servings) {
-        if (servings > 0) (totalCalories.toFloat() / servings).toInt() else 0
-    }
-    val perServingProtein = remember(totalProtein, servings) {
-        if (servings > 0) totalProtein / servings else 0f
-    }
-    val perServingCarbs = remember(totalCarbs, servings) {
-        if (servings > 0) totalCarbs / servings else 0f
-    }
-    val perServingFat = remember(totalFat, servings) {
-        if (servings > 0) totalFat / servings else 0f
-    }
-
-    val searchResults by produceState<List<FoodItem>>(initialValue = emptyList(), searchQuery, allFoods) {
-        val query = searchQuery.trim()
-        if (query.isEmpty()) {
-            value = allFoods.take(25)
-        } else {
-            delay(120)
-            value = withContext(Dispatchers.Default) {
-                val matches = ArrayList<FoodItem>(25)
-                for (i in allFoods.indices) {
-                    val food = allFoods[i]
-                    if (food.name.contains(query, ignoreCase = true) ||
-                        food.brand.contains(query, ignoreCase = true)
-                    ) {
-                        matches.add(food)
-                        if (matches.size >= 25) break
-                    }
-                }
-                matches
+    val selectedFoodIds = remember(selectedIngredients) {
+        HashSet<Int>(selectedIngredients.size * 2).apply {
+            for (i in selectedIngredients.indices) {
+                val id = selectedIngredients[i].first.id
+                if (id != 0) add(id)
             }
         }
     }
@@ -470,26 +473,25 @@ fun CreateRecipeScreen(
                     )
                 }
             } else {
+                val itemShape = when {
+                    isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
+                    isNeo -> RoundedCornerShape(10.dp)
+                    else -> RoundedCornerShape(20.dp)
+                }
+                val itemBorder = when {
+                    isNothing -> androidx.compose.foundation.BorderStroke(1.dp, NothingBorderVisible)
+                    isNeo -> androidx.compose.foundation.BorderStroke(2.dp, Color.Black)
+                    else -> androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                }
+                val itemBg = when {
+                    isNothing -> NothingSurface
+                    isNeo -> Color.White
+                    else -> MaterialTheme.colorScheme.surfaceContainer
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     selectedIngredients.forEachIndexed { index, (food, weight) ->
                         val factor = weight / 100f
                         val itemCals = (food.caloriesPer100g * factor).toInt()
-
-                        val itemShape = when {
-                            isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
-                            isNeo -> RoundedCornerShape(10.dp)
-                            else -> RoundedCornerShape(20.dp)
-                        }
-                        val itemBorder = when {
-                            isNothing -> androidx.compose.foundation.BorderStroke(1.dp, NothingBorderVisible)
-                            isNeo -> androidx.compose.foundation.BorderStroke(2.dp, Color.Black)
-                            else -> androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                        }
-                        val itemBg = when {
-                            isNothing -> NothingSurface
-                            isNeo -> Color.White
-                            else -> MaterialTheme.colorScheme.surfaceContainer
-                        }
 
                         Card(
                             modifier = Modifier
@@ -599,115 +601,144 @@ fun CreateRecipeScreen(
                 }
             }
 
-            // Food Search Section Header
+            // Food Search Section (isolated so ingredient typing doesn't recompose header/hero/selected list)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "AGGIUNGI INGREDIENTI DA DATABASE",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            RecipeIngredientSearchSection(
+                allFoodsFlow = viewModel.allFoods,
+                searchIngredients = viewModel::searchIngredients,
+                selectedFoodIds = selectedFoodIds,
+                isNothing = isNothing,
+                onAddIngredient = { food ->
+                    safeHaptics()
+                    safePlaySound("coin")
+                    selectedIngredients = selectedIngredients + (food to 100)
+                }
             )
+        }
+    }
+}
 
-            // Search Bar
-            if (isNothing) {
-                NothingTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    label = "CERCA INGREDIENTE",
-                    placeholder = "Nome alimento...",
-                    isUnderlineStyle = false,
-                    leadingContent = { Icon(Icons.Default.Search, contentDescription = null, tint = NothingTextSecondary, modifier = Modifier.size(18.dp)) }
-                )
-            } else {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Cerca alimento...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                )
+@Composable
+private fun RecipeIngredientSearchSection(
+    allFoodsFlow: kotlinx.coroutines.flow.StateFlow<List<FoodItem>>,
+    searchIngredients: (String) -> kotlinx.coroutines.flow.Flow<List<FoodItem>>,
+    selectedFoodIds: Set<Int>,
+    isNothing: Boolean,
+    onAddIngredient: (FoodItem) -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val allFoods by allFoodsFlow.collectAsStateWithLifecycle()
+
+    val searchResults by produceState<List<FoodItem>>(initialValue = emptyList(), searchQuery, allFoods) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) {
+            value = allFoods.take(25)
+        } else {
+            delay(120)
+            searchIngredients(query).collect { matches ->
+                value = matches.take(25)
             }
+        }
+    }
 
-            // Search Results List
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                searchResults.forEach { food ->
-                    val isAlreadyAdded = selectedIngredients.any { it.first.id == food.id && food.id != 0 }
+    Text(
+        text = "AGGIUNGI INGREDIENTI DA DATABASE",
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 
-                    Surface(
-                        onClick = {
-                            safeHaptics()
-                            safePlaySound("coin")
-                            selectedIngredients = selectedIngredients + (food to 100)
-                        },
-                        shape = RoundedCornerShape(if (isNothing) NothingCornerRadiusCard else 16.dp),
-                        color = when {
-                            isNothing -> if (isAlreadyAdded) NothingSurfaceRaised else NothingSurface
-                            isAlreadyAdded -> MaterialTheme.colorScheme.surfaceContainerHigh
-                            else -> MaterialTheme.colorScheme.surfaceContainer
-                        },
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            when {
-                                isNothing -> if (isAlreadyAdded) NothingTextDisplay else NothingBorderVisible
-                                isAlreadyAdded -> ProteinGreen.copy(alpha = 0.5f)
-                                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+    // Search Bar
+    if (isNothing) {
+        NothingTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = "CERCA INGREDIENTE",
+            placeholder = "Nome alimento...",
+            isUnderlineStyle = false,
+            leadingContent = { Icon(Icons.Default.Search, contentDescription = null, tint = NothingTextSecondary, modifier = Modifier.size(18.dp)) }
+        )
+    } else {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Cerca alimento...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
+            )
+        )
+    }
+
+    // Search Results List
+    val defaultCardShape = RoundedCornerShape(if (isNothing) NothingCornerRadiusCard else 16.dp)
+    val defaultBg = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainer
+    val addedBg = if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.surfaceContainerHigh
+    val defaultBorder = androidx.compose.foundation.BorderStroke(
+        1.dp,
+        if (isNothing) NothingBorderVisible else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    )
+    val addedBorder = androidx.compose.foundation.BorderStroke(
+        1.dp,
+        if (isNothing) NothingTextDisplay else ProteinGreen.copy(alpha = 0.5f)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        searchResults.forEach { food ->
+            val isAlreadyAdded = food.id != 0 && selectedFoodIds.contains(food.id)
+
+            Surface(
+                onClick = { onAddIngredient(food) },
+                shape = defaultCardShape,
+                color = if (isAlreadyAdded) addedBg else defaultBg,
+                border = if (isAlreadyAdded) addedBorder else defaultBorder,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = food.name,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (food.brand.isNotEmpty()) {
+                            Text(
+                                text = food.brand,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Text(
+                            text = "${food.caloriesPer100g} kcal/100g",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = CalorieBlue
+                        )
+
+                        Button(
+                            onClick = { onAddIngredient(food) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = food.name,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (food.brand.isNotEmpty()) {
-                                    Text(
-                                        text = food.brand,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "${food.caloriesPer100g} kcal/100g",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = CalorieBlue
-                                )
-
-                                Button(
-                                    onClick = {
-                                        safeHaptics()
-                                        safePlaySound("coin")
-                                        selectedIngredients = selectedIngredients + (food to 100)
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Aggiungi", modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Aggiungi", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                                }
-                            }
+                            Icon(Icons.Default.Add, contentDescription = "Aggiungi", modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Aggiungi", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                         }
                     }
                 }

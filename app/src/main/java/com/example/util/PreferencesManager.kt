@@ -23,7 +23,7 @@ enum class ThemeSkin(val displayName: String) {
                 "NOTHING_OS", "NOTHING", "NOTHING_DESIGN", "NOTHING_UI", "NDOT" -> NOTHING_OS
                 // Fallbacks for deprecated skins to ensure backward compatibility
                 "TITANIUM", "MATRIX", "NORD", "GAMEBOY", "CATPPUCCIN", "CYBERPUNK", "WARM_EMBER", "AMBER_CRT" -> ORIGINAL
-                else -> values().firstOrNull { it.name == name } ?: ORIGINAL
+                else -> entries.firstOrNull { it.name == name } ?: ORIGINAL
             }
         }
     }

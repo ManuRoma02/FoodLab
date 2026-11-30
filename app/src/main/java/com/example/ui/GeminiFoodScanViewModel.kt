@@ -3,6 +3,8 @@ package com.example.ui
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.FoodLabApplication
@@ -125,6 +127,38 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
     }
 
     /**
+     * Loads a photo from [uri] off the main thread using bounded subsampling (`inSampleSize`),
+     * compresses it to a JPEG under [maxDimension], and forwards it to Gemini Vision.
+     */
+    fun analyzeImageUri(
+        uri: Uri,
+        maxDimension: Int = 1024,
+        quality: Int = 85
+    ): Job {
+        activeScanJob?.cancel()
+        lateinit var job: Job
+        job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            _uiState.value = GeminiScanUiState.Analyzing("Preparazione e compressione immagine...")
+            val bytes = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                decodeAndCompressUri(getApplication(), uri, maxDimension, quality)
+            }
+            if (!isActive || activeScanJob !== job) return@launch
+            if (bytes == null || bytes.isEmpty()) {
+                _uiState.value = GeminiScanUiState.Error(
+                    message = "Impossibile leggere l'immagine selezionata",
+                    canRetry = false
+                )
+                activeScanJob = null
+                return@launch
+            }
+            analyzeImageBytesInternal(bytes, job)
+        }
+        activeScanJob = job
+        job.start()
+        return job
+    }
+
+    /**
      * Compresses the provided bitmap to JPEG bytes (downscaling if necessary)
      * and forwards it to [analyzeImageBytes].
      */
@@ -230,47 +264,49 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
                     result
                 }.normalized()
 
-                // 1. Create or persist FoodItem in catalog for historical tracking and reuse
-                val foodItem = FoodItem(
-                    name = scaledResult.foodName,
-                    brand = "Gemini AI",
-                    caloriesPer100g = scaledResult.caloriesPer100g,
-                    proteinPer100g = scaledResult.proteinPer100g,
-                    carbsPer100g = scaledResult.carbsPer100g,
-                    fatPer100g = scaledResult.fatPer100g,
-                    defaultServingSize = safeGrams,
-                    useCount = 1,
-                    isUserCreated = true
-                )
-                val insertedFoodId = repository.insertFood(foodItem).toInt()
+                withContext(defaultDispatcher) {
+                    // 1. Create or persist FoodItem in catalog for historical tracking and reuse
+                    val foodItem = FoodItem(
+                        name = scaledResult.foodName,
+                        brand = "Gemini AI",
+                        caloriesPer100g = scaledResult.caloriesPer100g,
+                        proteinPer100g = scaledResult.proteinPer100g,
+                        carbsPer100g = scaledResult.carbsPer100g,
+                        fatPer100g = scaledResult.fatPer100g,
+                        defaultServingSize = safeGrams,
+                        useCount = 1,
+                        isUserCreated = true
+                    )
+                    val insertedFoodId = repository.insertFood(foodItem).toInt()
 
-                // 2. Canonicalize meal type and ensure valid date
-                val canonicalMealType = MealTypes.canonicalize(mealType)
-                val finalDateString = dateString.trim().ifEmpty {
-                    SessionManager.formatDate(Date())
+                    // 2. Canonicalize meal type and ensure valid date
+                    val canonicalMealType = MealTypes.canonicalize(mealType)
+                    val finalDateString = dateString.trim().ifEmpty {
+                        SessionManager.formatDate(Date())
+                    }
+
+                    // 3. Insert MealEntry with exact scaled macros
+                    val entry = MealEntry(
+                        dateString = finalDateString,
+                        mealType = canonicalMealType,
+                        foodId = insertedFoodId,
+                        foodName = scaledResult.foodName,
+                        quantityGrams = safeGrams,
+                        calories = scaledResult.calories,
+                        protein = scaledResult.protein,
+                        carbs = scaledResult.carbs,
+                        fat = scaledResult.fat,
+                        caloriesPer100g = scaledResult.caloriesPer100g,
+                        proteinPer100g = scaledResult.proteinPer100g,
+                        carbsPer100g = scaledResult.carbsPer100g,
+                        fatPer100g = scaledResult.fatPer100g,
+                        timestamp = System.currentTimeMillis()
+                    )
+                    repository.insertMeal(entry)
+
+                    // 4. Update home widgets
+                    widgetUpdater(getApplication())
                 }
-
-                // 3. Insert MealEntry with exact scaled macros
-                val entry = MealEntry(
-                    dateString = finalDateString,
-                    mealType = canonicalMealType,
-                    foodId = insertedFoodId,
-                    foodName = scaledResult.foodName,
-                    quantityGrams = safeGrams,
-                    calories = scaledResult.calories,
-                    protein = scaledResult.protein,
-                    carbs = scaledResult.carbs,
-                    fat = scaledResult.fat,
-                    caloriesPer100g = scaledResult.caloriesPer100g,
-                    proteinPer100g = scaledResult.proteinPer100g,
-                    carbsPer100g = scaledResult.carbsPer100g,
-                    fatPer100g = scaledResult.fatPer100g,
-                    timestamp = System.currentTimeMillis()
-                )
-                repository.insertMeal(entry)
-
-                // 4. Update home widgets
-                widgetUpdater(getApplication())
 
                 // 5. Reset state
                 _uiState.value = GeminiScanUiState.Idle
@@ -332,12 +368,49 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
                 bitmap
             }
 
-            val outputStream = ByteArrayOutputStream()
+            val outputStream = ByteArrayOutputStream(64 * 1024)
             scaledBitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), outputStream)
             if (scaledBitmap != bitmap) {
                 scaledBitmap.recycle()
             }
             return outputStream.toByteArray()
+        }
+
+        private fun decodeAndCompressUri(
+            context: Context,
+            uri: Uri,
+            maxDimension: Int,
+            quality: Int
+        ): ByteArray? {
+            val resolver = context.contentResolver
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, bounds)
+            } ?: return null
+
+            var sampleSize = 1
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            if (maxDim > maxDimension) {
+                while ((maxDim / (sampleSize * 2)) >= maxDimension) {
+                    sampleSize *= 2
+                }
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val bitmap = resolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, decodeOpts)
+            } ?: return null
+
+            return try {
+                compressBitmapToJpeg(bitmap, maxDimension, quality)
+            } finally {
+                if (!bitmap.isRecycled) {
+                    bitmap.recycle()
+                }
+            }
         }
     }
 }

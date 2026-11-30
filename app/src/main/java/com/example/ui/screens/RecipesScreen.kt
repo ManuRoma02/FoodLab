@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -69,6 +70,20 @@ private val CalorieBlue = Color(0xFF38BDF8)
 private val CarbYellow = Color(0xFFFACC15)
 private val FatGrey = Color(0xFFCBD5E1)
 private val ProteinGreen = Color(0xFF22C55E)
+private val QUICK_LOG_MEALS = listOf(MealTypes.BREAKFAST, MealTypes.LUNCH, MealTypes.DINNER, MealTypes.SNACK)
+
+private data class RecipeCardSummary(
+    val servings: Int,
+    val totalCals: Int,
+    val perServingCals: Int,
+    val perServingCarbsStr: String,
+    val perServingProStr: String,
+    val perServingFatStr: String,
+    val totalCarbsStr: String,
+    val totalProStr: String,
+    val totalFatStr: String,
+    val ingredientCalories: List<Int>
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,7 +141,9 @@ fun RecipesScreen(
                     )
                 }
             } else {
+                val listState = rememberLazyListState()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
@@ -138,19 +155,25 @@ fun RecipesScreen(
                         key = { it.template.id },
                         contentType = { "recipe_template" }
                     ) { recipeWithItems ->
-                        RecipeCard(
-                            recipeWithItems = recipeWithItems,
-                            onDelete = {
+                        val onDelete = remember(recipeWithItems.template.id) {
+                            {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 soundManager.playSound("click")
                                 viewModel.deleteRecipe(recipeWithItems.template.id)
-                            },
-                            onLogToMeal = { mealType ->
+                            }
+                        }
+                        val onLogToMeal = remember(recipeWithItems, today) {
+                            { mealType: String ->
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 soundManager.playSound("coin")
                                 viewModel.logRecipeMeal(recipeWithItems, mealType, today)
                                 onNavigateBack()
                             }
+                        }
+                        RecipeCard(
+                            recipeWithItems = recipeWithItems,
+                            onDelete = onDelete,
+                            onLogToMeal = onLogToMeal
                         )
                     }
                 }
@@ -303,7 +326,9 @@ fun RecipesScreen(
                 }
             }
         } else {
+            val listState = rememberLazyListState()
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
@@ -315,19 +340,25 @@ fun RecipesScreen(
                     key = { it.template.id },
                     contentType = { "recipe_template" }
                 ) { recipeWithItems ->
-                    RecipeCard(
-                        recipeWithItems = recipeWithItems,
-                        onDelete = {
+                    val onDelete = remember(recipeWithItems.template.id) {
+                        {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             soundManager.playSound("click")
                             viewModel.deleteRecipe(recipeWithItems.template.id)
-                        },
-                        onLogToMeal = { mealType ->
+                        }
+                    }
+                    val onLogToMeal = remember(recipeWithItems, today) {
+                        { mealType: String ->
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             soundManager.playSound("coin")
                             viewModel.logRecipeMeal(recipeWithItems, mealType, today)
                             onNavigateBack()
                         }
+                    }
+                    RecipeCard(
+                        recipeWithItems = recipeWithItems,
+                        onDelete = onDelete,
+                        onLogToMeal = onLogToMeal
                     )
                 }
             }
@@ -343,35 +374,42 @@ private fun RecipeCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    val servings = remember(recipeWithItems) {
-        recipeWithItems.template.servings.coerceAtLeast(1)
+    val summary = remember(recipeWithItems) {
+        val servings = recipeWithItems.template.servings.coerceAtLeast(1)
+        var totalCals = 0
+        var totalPro = 0f
+        var totalCarbs = 0f
+        var totalFat = 0f
+        val itemCals = ArrayList<Int>(recipeWithItems.items.size)
+        for (item in recipeWithItems.items) {
+            val cals = (item.caloriesPer100g * item.quantityGrams / 100f).toInt()
+            itemCals.add(cals)
+            totalCals += cals
+            totalPro += item.proteinPer100g * item.quantityGrams / 100f
+            totalCarbs += item.carbsPer100g * item.quantityGrams / 100f
+            totalFat += item.fatPer100g * item.quantityGrams / 100f
+        }
+        val perServingCals = (totalCals.toFloat() / servings).toInt()
+        val perServingPro = totalPro / servings
+        val perServingCarbs = totalCarbs / servings
+        val perServingFat = totalFat / servings
+        val loc = Locale.getDefault()
+        RecipeCardSummary(
+            servings = servings,
+            totalCals = totalCals,
+            perServingCals = perServingCals,
+            perServingCarbsStr = String.format(loc, "%.1f", perServingCarbs),
+            perServingProStr = String.format(loc, "%.1f", perServingPro),
+            perServingFatStr = String.format(loc, "%.1f", perServingFat),
+            totalCarbsStr = String.format(loc, "%.1f", totalCarbs),
+            totalProStr = String.format(loc, "%.1f", totalPro),
+            totalFatStr = String.format(loc, "%.1f", totalFat),
+            ingredientCalories = itemCals
+        )
     }
-
-    val totalCals = remember(recipeWithItems) {
-        recipeWithItems.items.sumOf { (it.caloriesPer100g * it.quantityGrams / 100f).toInt() }
-    }
-    val totalPro = remember(recipeWithItems) {
-        recipeWithItems.items.fold(0f) { acc, item -> acc + (item.proteinPer100g * item.quantityGrams / 100f) }
-    }
-    val totalCarbs = remember(recipeWithItems) {
-        recipeWithItems.items.fold(0f) { acc, item -> acc + (item.carbsPer100g * item.quantityGrams / 100f) }
-    }
-    val totalFat = remember(recipeWithItems) {
-        recipeWithItems.items.fold(0f) { acc, item -> acc + (item.fatPer100g * item.quantityGrams / 100f) }
-    }
-
-    val perServingCals = remember(totalCals, servings) {
-        (totalCals.toFloat() / servings).toInt()
-    }
-    val perServingPro = remember(totalPro, servings) {
-        totalPro / servings
-    }
-    val perServingCarbs = remember(totalCarbs, servings) {
-        totalCarbs / servings
-    }
-    val perServingFat = remember(totalFat, servings) {
-        totalFat / servings
-    }
+    val servings = summary.servings
+    val totalCals = summary.totalCals
+    val perServingCals = summary.perServingCals
 
     val isNeo = MaterialTheme.isNeoBrutalist
     val isNothing = MaterialTheme.isNothingOs
@@ -427,16 +465,12 @@ private fun RecipeCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                NothingTechnicalChip(label = "C", value = "${String.format(Locale.getDefault(), "%.1f", perServingCarbs)}G")
-                NothingTechnicalChip(label = "P", value = "${String.format(Locale.getDefault(), "%.1f", perServingPro)}G")
-                NothingTechnicalChip(label = "F", value = "${String.format(Locale.getDefault(), "%.1f", perServingFat)}G")
+                NothingTechnicalChip(label = "C", value = "${summary.perServingCarbsStr}G")
+                NothingTechnicalChip(label = "P", value = "${summary.perServingProStr}G")
+                NothingTechnicalChip(label = "F", value = "${summary.perServingFatStr}G")
             }
 
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
+            if (expanded) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -461,7 +495,7 @@ private fun RecipeCard(
                     Spacer(modifier = Modifier.height(6.dp))
                     NothingSectionHeader(title = "Ingredienti")
                     recipeWithItems.items.forEachIndexed { idx, item ->
-                        val itemCals = (item.caloriesPer100g * item.quantityGrams / 100f).toInt()
+                        val itemCals = summary.ingredientCalories[idx]
                         NothingStatRow(
                             label = "${item.foodName} (${item.quantityGrams}g)",
                             value = "$itemCals",
@@ -477,7 +511,7 @@ private fun RecipeCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(MealTypes.BREAKFAST, MealTypes.LUNCH, MealTypes.DINNER, MealTypes.SNACK).forEach { meal ->
+                        QUICK_LOG_MEALS.forEach { meal ->
                             NothingTechnicalChip(
                                 label = "+ ${meal.take(4)}",
                                 isActive = false,
@@ -557,17 +591,13 @@ private fun RecipeCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                MacroPill(label = "C: ${String.format(Locale.getDefault(), "%.1fg", perServingCarbs)}/porz", color = MaterialTheme.macroColors.carbs)
-                MacroPill(label = "P: ${String.format(Locale.getDefault(), "%.1fg", perServingPro)}/porz", color = MaterialTheme.macroColors.protein)
-                MacroPill(label = "F: ${String.format(Locale.getDefault(), "%.1fg", perServingFat)}/porz", color = MaterialTheme.macroColors.fat)
+                MacroPill(label = "C: ${summary.perServingCarbsStr}g/porz", color = MaterialTheme.macroColors.carbs)
+                MacroPill(label = "P: ${summary.perServingProStr}g/porz", color = MaterialTheme.macroColors.protein)
+                MacroPill(label = "F: ${summary.perServingFatStr}g/porz", color = MaterialTheme.macroColors.fat)
             }
 
             // Expanded ingredients details & total comparison
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
+            if (expanded) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -580,12 +610,12 @@ private fun RecipeCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "• Per porzione (1 di $servings): $perServingCals kcal | C: ${String.format(Locale.getDefault(), "%.1f", perServingCarbs)}g | P: ${String.format(Locale.getDefault(), "%.1f", perServingPro)}g | F: ${String.format(Locale.getDefault(), "%.1f", perServingFat)}g",
+                        text = "• Per porzione (1 di $servings): $perServingCals kcal | C: ${summary.perServingCarbsStr}g | P: ${summary.perServingProStr}g | F: ${summary.perServingFatStr}g",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "• Totale ricetta: $totalCals kcal | C: ${String.format(Locale.getDefault(), "%.1f", totalCarbs)}g | P: ${String.format(Locale.getDefault(), "%.1f", totalPro)}g | F: ${String.format(Locale.getDefault(), "%.1f", totalFat)}g",
+                        text = "• Totale ricetta: $totalCals kcal | C: ${summary.totalCarbsStr}g | P: ${summary.totalProStr}g | F: ${summary.totalFatStr}g",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -596,8 +626,8 @@ private fun RecipeCard(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    recipeWithItems.items.forEach { item ->
-                        val itemCals = (item.caloriesPer100g * item.quantityGrams / 100f).toInt()
+                    recipeWithItems.items.forEachIndexed { idx, item ->
+                        val itemCals = summary.ingredientCalories[idx]
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -627,7 +657,7 @@ private fun RecipeCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(MealTypes.BREAKFAST, MealTypes.LUNCH, MealTypes.DINNER, MealTypes.SNACK).forEach { meal ->
+                        QUICK_LOG_MEALS.forEach { meal ->
                             AssistChip(
                                 onClick = { onLogToMeal(meal) },
                                 label = { Text(meal, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) },

@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -74,13 +75,15 @@ sealed interface MascotState {
 @Composable
 fun AnimatedFoodLabMascot(
     state: MascotState = MascotState.Idle,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isActive: Boolean = true
 ) {
     if (androidx.compose.material3.MaterialTheme.isNothingOs) {
         NothingPocketOperatorLcd(
             isOverLimit = state is MascotState.OverTarget,
             isTyping = state is MascotState.Typing,
-            modifier = modifier
+            modifier = modifier,
+            isActive = isActive
         )
         return
     }
@@ -89,6 +92,7 @@ fun AnimatedFoodLabMascot(
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
     val motionAllowed = animatorDurationScale() > 0f
+    val animateIdle = motionAllowed && isActive
 
     // Interactive 3D Drag Rotation & Physics
     val rotX = remember { Animatable(0f) }
@@ -122,10 +126,10 @@ fun AnimatedFoodLabMascot(
         }
     }
 
-    // Breathing and floating animation (only active when reduced motion is off)
+    // Breathing and floating animation (only active when reduced motion is off and page is active)
     val idlePhaseState: State<Float>
     val glowPulseState: State<Float>
-    if (motionAllowed) {
+    if (animateIdle) {
         val motion = rememberInfiniteTransition(label = "MascotAliveMotion")
         idlePhaseState = motion.animateFloat(
             initialValue = 0f,
@@ -270,27 +274,48 @@ fun AnimatedFoodLabMascot(
                 }
         )
 
-        // 2. Volumetric Ambient Backlight Aura
+        // 2. Volumetric Ambient Backlight Aura (unit radial gradient cached per color)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawBehind {
-                    val lightSourceX = size.width * 0.5f + (rotY.value * 1.5f)
-                    val lightSourceY = size.height * 0.5f - (rotX.value * 1.5f)
-                    val auraColor = primaryAuraColorState.value
-                    val pulse = glowPulseState.value
+                .drawWithCache {
+                    val auraRadius = size.minDimension * 0.55f
+                    var cachedColor = Color.Unspecified
+                    var cachedBrush: Brush? = null
 
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                auraColor.copy(alpha = pulse * 0.38f),
-                                auraColor.copy(alpha = pulse * 0.12f),
-                                Color.Transparent
-                            ),
-                            center = Offset(lightSourceX, lightSourceY),
-                            radius = size.minDimension * 0.55f
-                        )
-                    )
+                    onDrawBehind {
+                        val lightSourceX = size.width * 0.5f + (rotY.value * 1.5f)
+                        val lightSourceY = size.height * 0.5f - (rotX.value * 1.5f)
+                        val auraColor = primaryAuraColorState.value
+                        val pulse = glowPulseState.value
+
+                        val brush = if (auraColor == cachedColor && cachedBrush != null) {
+                            cachedBrush!!
+                        } else {
+                            cachedColor = auraColor
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    auraColor.copy(alpha = 0.38f),
+                                    auraColor.copy(alpha = 0.12f),
+                                    Color.Transparent
+                                ),
+                                center = Offset.Zero,
+                                radius = 1f
+                            ).also { cachedBrush = it }
+                        }
+
+                        withTransform({
+                            translate(left = lightSourceX, top = lightSourceY)
+                            scale(scaleX = auraRadius, scaleY = auraRadius, pivot = Offset.Zero)
+                        }) {
+                            drawCircle(
+                                brush = brush,
+                                radius = 1f,
+                                center = Offset.Zero,
+                                alpha = pulse
+                            )
+                        }
+                    }
                 }
         )
 
@@ -303,10 +328,10 @@ fun AnimatedFoodLabMascot(
                 .fillMaxSize()
                 .graphicsLayer {
                     val currentPhase = idlePhaseState.value
-                    val idleBob = if (motionAllowed) sin(currentPhase) * bobMultiplier else 0f
-                    val idleBreath = if (motionAllowed) 1f + sin(currentPhase * 1.5f) * 0.035f else 1f
-                    val idleSway = if (motionAllowed) sin(currentPhase * 0.8f) * swayMultiplier else 0f
-                    val idleTiltX = if (motionAllowed) cos(currentPhase) * 4f else 0f
+                    val idleBob = if (animateIdle) sin(currentPhase) * bobMultiplier else 0f
+                    val idleBreath = if (animateIdle) 1f + sin(currentPhase * 1.5f) * 0.035f else 1f
+                    val idleSway = if (animateIdle) sin(currentPhase * 0.8f) * swayMultiplier else 0f
+                    val idleTiltX = if (animateIdle) cos(currentPhase) * 4f else 0f
 
                     // Camera perspective depth
                     cameraDistance = 12f * density.density
@@ -314,7 +339,7 @@ fun AnimatedFoodLabMascot(
                     // 3D Rotations
                     rotationX = rotX.value + idleTiltX
                     rotationY = rotY.value + idleSway
-                    rotationZ = (rotY.value * 0.15f) + if (motionAllowed) sin(currentPhase) * 2.5f else 0f
+                    rotationZ = (rotY.value * 0.15f) + if (animateIdle) sin(currentPhase) * 2.5f else 0f
 
                     // 3D Translations & Scaling
                     translationX = (rotY.value * 0.4f).dp.toPx()

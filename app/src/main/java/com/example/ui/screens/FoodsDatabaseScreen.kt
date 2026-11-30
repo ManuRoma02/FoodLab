@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -130,6 +131,20 @@ import com.example.ui.theme.BentoSurfaceContainerHigh
 import com.example.ui.theme.BentoBorder
 import com.example.ui.theme.NeoBrutalAmber
 import androidx.compose.foundation.BorderStroke
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+private val DB_FILTER_KEYS = listOf("TUTTI", "I MIEI CIBI", "RICETTE", "PREFERITI")
+private val DB_FILTER_LABELS = listOf("Tutti", "Miei", "Ricette", "Preferiti")
+private val DB_FILTER_OPTIONS = listOf(
+    "TUTTI" to "Tutti",
+    "I MIEI CIBI" to "Miei Cibi",
+    "RICETTE" to "Ricette",
+    "PREFERITI" to "Preferiti"
+)
 
 
 @Composable
@@ -140,7 +155,9 @@ fun FoodsDatabaseScreen(
     onFoodSelected: (Int) -> Unit,
     onNavigateToRecipes: () -> Unit = {}
 ) {
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val isQueryBlank by remember(viewModel) {
+        viewModel.searchQuery.map { it.isBlank() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.searchQuery.value.isBlank())
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val isSearchLoading by viewModel.isSearchLoading.collectAsStateWithLifecycle()
     val promotedFoodIds by viewModel.promotedFoodIds.collectAsStateWithLifecycle()
@@ -157,19 +174,18 @@ fun FoodsDatabaseScreen(
         }
     }
 
-    val displayedResults = remember(searchResults, selectedFilter, searchQuery) {
-        val filtered = searchResults.filter { food ->
-            when (selectedFilter) {
-                "I MIEI CIBI" -> food.id > 0 && food.brand != "Recipe"
-                "RICETTE" -> food.brand == "Recipe"
-                "PREFERITI" -> food.isFavorite
-                else -> true
-            }
-        }
-        if (searchQuery.isBlank()) {
-            filtered.sortedByDescending { it.useCount }
+    val displayedResults by produceState<List<com.example.data.FoodItem>>(
+        initialValue = if (selectedFilter == "TUTTI" && !isQueryBlank) searchResults else emptyList(),
+        searchResults,
+        selectedFilter,
+        isQueryBlank
+    ) {
+        value = if (searchResults.size <= 80) {
+            filterAndSortDatabaseFoods(searchResults, selectedFilter, isQueryBlank)
         } else {
-            filtered
+            withContext(Dispatchers.Default) {
+                filterAndSortDatabaseFoods(searchResults, selectedFilter, isQueryBlank)
+            }
         }
     }
 
@@ -211,7 +227,7 @@ fun FoodsDatabaseScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Box(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
                         FoodsListContent(
-                            searchQuery = searchQuery,
+                            searchQueryFlow = viewModel.searchQuery,
                             onSearchQueryChange = viewModel::updateSearchQuery,
                             selectedFilter = selectedFilter,
                             onFilterChange = { selectedFilter = it },
@@ -234,7 +250,7 @@ fun FoodsDatabaseScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     FoodsListContent(
-                        searchQuery = searchQuery,
+                        searchQueryFlow = viewModel.searchQuery,
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         selectedFilter = selectedFilter,
                         onFilterChange = { selectedFilter = it },
@@ -366,7 +382,7 @@ fun FoodsDatabaseScreen(
                         .weight(1f)
                 ) {
                     FoodsListContent(
-                        searchQuery = searchQuery,
+                        searchQueryFlow = viewModel.searchQuery,
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         selectedFilter = selectedFilter,
                         onFilterChange = { selectedFilter = it },
@@ -394,7 +410,7 @@ fun FoodsDatabaseScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     FoodsListContent(
-                        searchQuery = searchQuery,
+                        searchQueryFlow = viewModel.searchQuery,
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         selectedFilter = selectedFilter,
                         onFilterChange = { selectedFilter = it },
@@ -416,7 +432,7 @@ fun FoodsDatabaseScreen(
 
 @Composable
 private fun FoodsListContent(
-    searchQuery: String,
+    searchQueryFlow: StateFlow<String>,
     onSearchQueryChange: (String) -> Unit,
     selectedFilter: String,
     onFilterChange: (String) -> Unit,
@@ -433,54 +449,33 @@ private fun FoodsListContent(
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
+    val listState = rememberLazyListState()
+
     Column(modifier = modifier) {
         if (isNothing) {
-            NothingTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                placeholder = "Cerca alimento, marca, barcode...",
-                isUnderlineStyle = false,
-                leadingContent = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Cerca",
-                        tint = NothingTextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                trailingContent = if (searchQuery.isNotBlank()) {
-                    {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clickable { onSearchQueryChange("") },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Cancella ricerca",
-                                tint = NothingTextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                } else null
+            FoodsSearchInputBar(
+                searchQueryFlow = searchQueryFlow,
+                onSearchQueryChange = onSearchQueryChange,
+                isNothing = true,
+                isNeo = false,
+                isBento = false
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val filterKeys = listOf("TUTTI", "I MIEI CIBI", "RICETTE", "PREFERITI")
-            val filterLabels = listOf("Tutti", "Miei", "Ricette", "Preferiti")
-            val selectedIndex = filterKeys.indexOf(selectedFilter).coerceAtLeast(0)
+            val selectedIndex = remember(selectedFilter) {
+                DB_FILTER_KEYS.indexOf(selectedFilter).coerceAtLeast(0)
+            }
             NothingSegmentedControl(
-                options = filterLabels,
+                options = DB_FILTER_LABELS,
                 selectedIndex = selectedIndex,
-                onSelect = { idx -> onFilterChange(filterKeys[idx]) }
+                onSelect = { idx -> onFilterChange(DB_FILTER_KEYS[idx]) }
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 140.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -529,92 +524,30 @@ private fun FoodsListContent(
                     }
                 } else {
                     items(items = displayedResults, key = { it.id }, contentType = { "database_food" }) { food ->
-                        val isSelected = selectedFoodId != null && selectedFoodId == food.id
-                        val itemModifier = if (isSelected) {
-                            Modifier
-                                .fillMaxWidth()
-                                .border(1.5.dp, NothingTextDisplay, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier.fillMaxWidth()
-                        }
-                        Box(modifier = itemModifier) {
-                            SearchResultCard(
-                                food = food,
-                                showAddIcon = false,
-                                onClick = { onFoodClick(food) },
-                                onToggleFavorite = { onToggleFavorite(food) }
-                            )
-                        }
+                        DatabaseFoodRow(
+                            food = food,
+                            isSelected = selectedFoodId != null && selectedFoodId == food.id,
+                            selectedBorderColor = NothingTextDisplay,
+                            borderWidth = 1.5.dp,
+                            onFoodClick = onFoodClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
                     }
                 }
             }
             return@Column
         }
 
-        val searchShape = when {
-            isNothing -> RoundedCornerShape(12.dp)
-            isNeo -> RoundedCornerShape(10.dp)
-            isBento -> RoundedCornerShape(99.dp)
-            else -> RoundedCornerShape(18.dp)
-        }
-        val searchBorderColor = when {
-            isNothing -> NothingBorderVisible
-            isBento -> BentoBorder
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        }
-        val searchFocusedBorder = when {
-            isNothing -> NothingTextDisplay
-            isBento -> BentoBerryPink
-            else -> MaterialTheme.colorScheme.primary
-        }
-        val searchBg = when {
-            isNothing -> NothingSurface
-            isBento -> BentoSurfaceContainerHigh
-            else -> MaterialTheme.colorScheme.surfaceContainer
-        }
-
-        // Search Input - Apple Spotlight Style
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = { Text("Cerca alimento, marca, codice a barre...", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null), color = if (isNothing) NothingTextDisabled else if (isBento) BentoCocoa.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cerca", tint = if (isNothing) NothingRed else if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary) },
-            trailingIcon = if (searchQuery.isNotBlank()) {
-                {
-                    IconButton(
-                        onClick = { onSearchQueryChange("") },
-                        modifier = Modifier.applePressEffect(pressedScale = 0.96f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Cancella ricerca",
-                            tint = if (isNothing) NothingTextSecondary else if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else null,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = searchFocusedBorder,
-                unfocusedBorderColor = searchBorderColor,
-                focusedContainerColor = searchBg,
-                unfocusedContainerColor = searchBg,
-                focusedTextColor = if (isNothing) NothingTextDisplay else if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = if (isNothing) NothingTextPrimary else if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
-            ),
-            shape = searchShape
+        FoodsSearchInputBar(
+            searchQueryFlow = searchQueryFlow,
+            onSearchQueryChange = onSearchQueryChange,
+            isNothing = false,
+            isNeo = isNeo,
+            isBento = isBento
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Categories Segmented Selector (All 4 categories on screen at once, no cutoffs)
-        val filterOptions = listOf(
-            "TUTTI" to "Tutti",
-            "I MIEI CIBI" to "Miei Cibi",
-            "RICETTE" to "Ricette",
-            "PREFERITI" to "Preferiti"
-        )
         val containerShape = when {
             isNothing -> RoundedCornerShape(12.dp)
             isNeo -> RoundedCornerShape(10.dp)
@@ -646,7 +579,7 @@ private fun FoodsListContent(
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            filterOptions.forEach { (key, label) ->
+            DB_FILTER_OPTIONS.forEach { (key, label) ->
                 val isSelected = selectedFilter == key
                 val pillShape = when {
                     isNothing -> RoundedCornerShape(8.dp)
@@ -703,8 +636,10 @@ private fun FoodsListContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        val primaryColor = MaterialTheme.colorScheme.primary
         // Main List
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -754,26 +689,179 @@ private fun FoodsListContent(
                 }
             } else {
                 items(items = displayedResults, key = { it.id }, contentType = { "database_food" }) { food ->
-                    val isSelected = selectedFoodId != null && selectedFoodId == food.id
-                    val itemModifier = if (isSelected) {
-                        Modifier
-                            .fillMaxWidth()
-                            .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-                    } else {
-                        Modifier.fillMaxWidth()
-                    }
-                    Box(modifier = itemModifier) {
-                        SearchResultCard(
-                            food = food,
-                            showAddIcon = false,
-                            onClick = { onFoodClick(food) },
-                            onToggleFavorite = { onToggleFavorite(food) }
-                        )
-                    }
+                    DatabaseFoodRow(
+                        food = food,
+                        isSelected = selectedFoodId != null && selectedFoodId == food.id,
+                        selectedBorderColor = primaryColor,
+                        borderWidth = 2.dp,
+                        onFoodClick = onFoodClick,
+                        onToggleFavorite = onToggleFavorite
+                    )
                 }
             }
         }
     }
+}
+
+private fun filterAndSortDatabaseFoods(
+    foods: List<com.example.data.FoodItem>,
+    selectedFilter: String,
+    isQueryBlank: Boolean
+): List<com.example.data.FoodItem> {
+    val filtered = if (selectedFilter == "TUTTI") {
+        foods
+    } else {
+        foods.filter { food ->
+            when (selectedFilter) {
+                "I MIEI CIBI" -> food.id > 0 && food.brand != "Recipe"
+                "RICETTE" -> food.brand == "Recipe"
+                "PREFERITI" -> food.isFavorite
+                else -> true
+            }
+        }
+    }
+    return if (isQueryBlank) {
+        filtered.sortedByDescending { it.useCount }
+    } else {
+        filtered
+    }
+}
+
+@Composable
+private fun FoodsSearchInputBar(
+    searchQueryFlow: StateFlow<String>,
+    onSearchQueryChange: (String) -> Unit,
+    isNothing: Boolean,
+    isNeo: Boolean,
+    isBento: Boolean
+) {
+    val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
+
+    if (isNothing) {
+        NothingTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            placeholder = "Cerca alimento, marca, barcode...",
+            isUnderlineStyle = false,
+            leadingContent = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Cerca",
+                    tint = NothingTextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            trailingContent = if (searchQuery.isNotBlank()) {
+                {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clickable { onSearchQueryChange("") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Cancella ricerca",
+                            tint = NothingTextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            } else null
+        )
+        return
+    }
+
+    val searchShape = when {
+        isNeo -> RoundedCornerShape(10.dp)
+        isBento -> RoundedCornerShape(99.dp)
+        else -> RoundedCornerShape(18.dp)
+    }
+    val searchBorderColor = when {
+        isBento -> BentoBorder
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    }
+    val searchFocusedBorder = when {
+        isBento -> BentoBerryPink
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val searchBg = when {
+        isBento -> BentoSurfaceContainerHigh
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
+
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = onSearchQueryChange,
+        placeholder = {
+            Text(
+                "Cerca alimento, marca, codice a barre...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isBento) BentoCocoa.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        leadingIcon = {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = "Cerca",
+                tint = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+            )
+        },
+        trailingIcon = if (searchQuery.isNotBlank()) {
+            {
+                IconButton(
+                    onClick = { onSearchQueryChange("") },
+                    modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Cancella ricerca",
+                        tint = if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else null,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = searchFocusedBorder,
+            unfocusedBorderColor = searchBorderColor,
+            focusedContainerColor = searchBg,
+            unfocusedContainerColor = searchBg,
+            focusedTextColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+        ),
+        shape = searchShape
+    )
+}
+
+private val SelectedFoodItemShape = RoundedCornerShape(16.dp)
+
+@Composable
+private fun DatabaseFoodRow(
+    food: com.example.data.FoodItem,
+    isSelected: Boolean,
+    selectedBorderColor: Color,
+    borderWidth: androidx.compose.ui.unit.Dp,
+    onFoodClick: (com.example.data.FoodItem) -> Unit,
+    onToggleFavorite: (com.example.data.FoodItem) -> Unit
+) {
+    val onClick = remember(food) { { onFoodClick(food) } }
+    val onFav = remember(food) { { onToggleFavorite(food) } }
+    val rowModifier = if (isSelected) {
+        Modifier
+            .fillMaxWidth()
+            .border(borderWidth, selectedBorderColor, SelectedFoodItemShape)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    SearchResultCard(
+        food = food,
+        showAddIcon = false,
+        onClick = onClick,
+        onToggleFavorite = onFav,
+        modifier = rowModifier
+    )
 }
 
 

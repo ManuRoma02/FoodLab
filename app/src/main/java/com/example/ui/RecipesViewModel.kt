@@ -23,7 +23,11 @@ class RecipesViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allFoods: StateFlow<List<FoodItem>> = repository.allFoods
+        .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun searchIngredients(query: String): kotlinx.coroutines.flow.Flow<List<FoodItem>> =
+        repository.searchFoods(query)
 
     fun saveRecipe(
         name: String,

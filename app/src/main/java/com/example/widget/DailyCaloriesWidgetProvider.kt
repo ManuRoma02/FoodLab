@@ -46,9 +46,19 @@ class DailyCaloriesWidgetProvider : AppWidgetProvider() {
         scheduleMidnightRefresh(context)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateWidgetsAsync(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
     private fun updateWidgetsAsync(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pendingResult = try { goAsync() } catch (_: Exception) { null }
-        CoroutineScope(Dispatchers.IO).launch {
+        val job = CoroutineScope(Dispatchers.IO).launch {
             try {
                 kotlinx.coroutines.withTimeoutOrNull(8000L) {
                     ids.forEach { updateWidget(context, manager, it) }
@@ -61,10 +71,17 @@ class DailyCaloriesWidgetProvider : AppWidgetProvider() {
                 } catch (_: Exception) {}
             }
         }
+        activeJobs.add(job)
+        job.invokeOnCompletion { activeJobs.remove(job) }
     }
 
     companion object {
         internal const val ACTION_MIDNIGHT_REFRESH = "com.example.MIDNIGHT_WIDGET_REFRESH"
+        private val activeJobs = java.util.concurrent.CopyOnWriteArrayList<kotlinx.coroutines.Job>()
+
+        internal suspend fun awaitIdleForTests() {
+            activeJobs.toList().forEach { it.join() }
+        }
     }
 }
 
@@ -98,21 +115,35 @@ private fun dailyPercentageOf(consumed: Int, target: Int): Int {
 
 internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_daily_calories)
-    val isNothing = try {
-        com.example.util.PreferencesManager.getInstance(context).themeSkin.value == com.example.util.ThemeSkin.NOTHING_OS
-    } catch (_: Exception) {
-        false
-    }
+    val isNothing = WidgetVisualRenderer.isNothingSkin(context)
+    val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
+
     views.setInt(
         R.id.widget_container,
         "setBackgroundResource",
         if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
     )
     views.setInt(
+        R.id.daily_hero_panel,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_panel_bg else R.drawable.widget_mascot_halo_bg
+    )
+    views.setViewVisibility(
+        R.id.daily_status_dot,
+        if (isNothing) android.view.View.VISIBLE else android.view.View.GONE
+    )
+    views.setTextViewText(R.id.daily_label_text, WidgetVisualRenderer.styledText("CALORIE", isNothing))
+    views.setTextColor(R.id.daily_label_text, if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt())
+
+    views.setInt(
         R.id.btn_add_food,
         "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_cta_bg else R.drawable.widget_cta_bg
+        if (isNothing) R.drawable.widget_nothing_pill_white_bg else R.drawable.widget_cta_bg
     )
+    val ctaColor = if (isNothing) 0xFF000000.toInt() else 0xFF30D158.toInt()
+    views.setInt(R.id.btn_add_food_icon, "setColorFilter", ctaColor)
+    views.setTextViewText(R.id.btn_add_food_text, WidgetVisualRenderer.styledText("AGGIUNGI", isNothing))
+    views.setTextColor(R.id.btn_add_food_text, ctaColor)
     
     // Clicking the widget container opens Home (Dashboard)
     val appIntent = Intent(context, MainActivity::class.java).apply {
@@ -156,18 +187,68 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
         } catch (_: Exception) { null }
         val burned = com.example.util.NutritionCalculator.calculateCaloriesBurned(steps, latestWeight)
         val effectiveTarget = targetCalories + burned
+        val isOverTarget = caloriesConsumed > effectiveTarget
 
-        views.setTextViewText(R.id.calories_text, caloriesConsumed.toString())
-        views.setTextViewText(R.id.daily_target_text, if (burned > 0) "su $targetCalories (+$burned) kcal" else "su $targetCalories kcal")
+        views.setTextViewText(R.id.calories_text, WidgetVisualRenderer.styledText(caloriesConsumed.toString(), isNothing))
+        views.setTextColor(
+            R.id.calories_text,
+            when {
+                isOverTarget && isNothing -> 0xFFD71921.toInt()
+                isOverTarget -> 0xFFFF453A.toInt()
+                else -> 0xFFFFFFFF.toInt()
+            }
+        )
+        val targetLabel = if (burned > 0) "su $targetCalories (+$burned) kcal" else "su $targetCalories kcal"
+        views.setTextViewText(R.id.daily_target_text, WidgetVisualRenderer.styledText(targetLabel, isNothing))
+        views.setTextColor(R.id.daily_target_text, if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt())
+
         val remaining = effectiveTarget - caloriesConsumed
         views.setContentDescription(
             R.id.calories_text,
             "Calorie consumate: $caloriesConsumed kcal. Calorie rimanenti: ${if (remaining > 0) remaining else 0} kcal."
         )
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+
+        val progressBitmap = WidgetVisualRenderer.renderCalorieProgressBar(
+            consumed = caloriesConsumed,
+            target = effectiveTarget,
+            isNothing = isNothing,
+            widthPx = canvasSizes.barWidthPx,
+            heightPx = canvasSizes.barHeightPx
+        )
+        views.setImageViewBitmap(R.id.daily_progress_bar, progressBitmap)
+
+        if (isNothing) {
+            val spriteBitmap = WidgetVisualRenderer.renderPocketOperatorSprite(
+                isOverLimit = isOverTarget,
+                hasData = caloriesConsumed > 0,
+                sizePx = canvasSizes.spriteSizePx
+            )
+            views.setImageViewBitmap(R.id.daily_mascot_image, spriteBitmap)
+        } else {
+            views.setImageViewResource(R.id.daily_mascot_image, R.drawable.foodlab_mascot_duo_widget)
+        }
+
+        WidgetVisualRenderer.applyWidgetViews(appWidgetManager, appWidgetId, views)
     } catch (e: Exception) {
-        views.setTextViewText(R.id.calories_text, "—")
-        views.setTextViewText(R.id.daily_target_text, "Apri FoodLab")
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        views.setTextViewText(R.id.calories_text, WidgetVisualRenderer.styledText("—", isNothing))
+        views.setTextColor(R.id.calories_text, 0xFFFFFFFF.toInt())
+        views.setTextViewText(R.id.daily_target_text, WidgetVisualRenderer.styledText("Apri FoodLab", isNothing))
+        val progressBitmap = WidgetVisualRenderer.renderCalorieProgressBar(
+            consumed = 0,
+            target = 2000,
+            isNothing = isNothing,
+            widthPx = canvasSizes.barWidthPx,
+            heightPx = canvasSizes.barHeightPx
+        )
+        views.setImageViewBitmap(R.id.daily_progress_bar, progressBitmap)
+        if (isNothing) {
+            views.setImageViewBitmap(
+                R.id.daily_mascot_image,
+                WidgetVisualRenderer.renderPocketOperatorSprite(false, false, canvasSizes.spriteSizePx)
+            )
+        } else {
+            views.setImageViewResource(R.id.daily_mascot_image, R.drawable.foodlab_mascot_duo_widget)
+        }
+        WidgetVisualRenderer.applyWidgetViews(appWidgetManager, appWidgetId, views)
     }
 }

@@ -10,22 +10,20 @@ import java.util.Locale
 
 object SessionManager {
     // CRITICAL: Use Locale.US for database keys so they don't break if the user changes device language
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val dateFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+    private val dayOfWeekFormat = ThreadLocal.withInitial { SimpleDateFormat("EEEE", Locale.US) }
+    private val monthDayFormat = ThreadLocal.withInitial { SimpleDateFormat("EEEE, MMM d", Locale.US) }
 
     fun parseDateString(dateStr: String): Date {
-        return synchronized(dateFormat) {
-            try {
-                dateFormat.parse(dateStr) ?: Date()
-            } catch (_: Exception) {
-                Date()
-            }
+        return try {
+            dateFormat.get()?.parse(dateStr) ?: Date()
+        } catch (_: Exception) {
+            Date()
         }
     }
 
     fun formatDate(date: Date): String {
-        return synchronized(dateFormat) {
-            dateFormat.format(date)
-        }
+        return dateFormat.get()?.format(date).orEmpty()
     }
 
     fun isToday(dateStr: String): Boolean {
@@ -75,10 +73,10 @@ object SessionManager {
                 diffDays == -1L -> "YESTERDAY"
                 diffDays == 1L -> "TOMORROW"
                 diffDays in -7..-2 -> {
-                    SimpleDateFormat("EEEE", Locale.US).format(targetDate).uppercase()
+                    (dayOfWeekFormat.get()?.format(targetDate) ?: "").uppercase()
                 }
                 else -> {
-                    SimpleDateFormat("EEEE, MMM d", Locale.US).format(targetDate).uppercase()
+                    (monthDayFormat.get()?.format(targetDate) ?: "").uppercase()
                 }
             }
         } catch (e: Exception) {

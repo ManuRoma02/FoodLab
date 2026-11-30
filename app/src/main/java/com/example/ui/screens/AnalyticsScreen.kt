@@ -58,28 +58,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.data.MealEntry
 import com.example.data.WeightLog
+import com.example.ui.AnalyticsConsistencyDay
+import com.example.ui.AnalyticsDayData
 import com.example.ui.AnalyticsViewModel
 import com.example.ui.SessionManager
 import com.example.ui.theme.*
 import com.example.util.LocalPreferencesManager
 import com.example.util.LocalSoundManager
-import com.example.util.TargetResolver
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
+import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.math.roundToInt
-
-private data class DayCalorieData(
-    val date: String,
-    val intake: Int,
-    val target: Int,
-    val protein: Float = 0f,
-    val carbs: Float = 0f,
-    val fat: Float = 0f,
-    val dayLabel: String = ""
-)
 
 private enum class ChartMetricMode(val label: String) {
     CALORIES("Calorie"),
@@ -87,6 +78,8 @@ private enum class ChartMetricMode(val label: String) {
     CARBS("Carbo"),
     FAT("Grassi")
 }
+
+private val HORIZON_OPTIONS = listOf(7 to "7 Giorni", 14 to "14 Giorni", 30 to "30 Giorni")
 
 @Composable
 private fun AnalyticsCard(
@@ -243,9 +236,6 @@ private fun AppleHighlightTile(
 }
 
 private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
-private val DayOfWeekFormatter = ThreadLocal.withInitial {
-    SimpleDateFormat("EEE", Locale.ITALIAN)
-}
 
 @Composable
 private fun chartVisibility(visible: Boolean, content: @Composable () -> Unit) {
@@ -289,10 +279,7 @@ fun AnalyticsScreen(
     val isNeo = MaterialTheme.isNeoBrutalist
     val isNothing = MaterialTheme.isNothingOs
 
-    val weights by viewModel.weights.collectAsStateWithLifecycle()
-    val allMeals by viewModel.allMeals.collectAsStateWithLifecycle()
-    val allTargets by viewModel.allTargets.collectAsStateWithLifecycle()
-    val fixedTarget by viewModel.fixedTarget.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // Visibility toggles
     val showCalorieDeficit by prefsManager.showCalorieDeficit.collectAsStateWithLifecycle()
@@ -306,20 +293,26 @@ fun AnalyticsScreen(
     var showCustomizationSheet by remember { mutableStateOf(false) }
     var showLogWeightDialog by remember { mutableStateOf(false) }
 
-    // Selected Time Horizon: 7, 14, 30 days
-    var selectedHorizonDays by remember { mutableIntStateOf(7) }
-
-    var todayStr by remember { mutableStateOf(SessionManager.formatDate(Date())) }
-    var todaySteps by remember(todayStr) {
-        mutableIntStateOf(com.example.util.StepCounterStore.savedSteps(context, todayStr))
+    val selectedHorizonDays = uiState.horizonDays
+    val todayStr = uiState.todayStr
+    var todaySteps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(todayStr) {
+        if (todayStr.isNotEmpty()) {
+            todaySteps = withContext(Dispatchers.IO) {
+                com.example.util.StepCounterStore.savedSteps(context, todayStr)
+            }
+        }
     }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
     DisposableEffect(lifecycleOwner, context) {
         val prefs = context.getSharedPreferences("pedometer_prefs", android.content.Context.MODE_PRIVATE)
         val refreshSteps = {
-            val currentToday = SessionManager.formatDate(Date())
-            todayStr = currentToday
-            todaySteps = com.example.util.StepCounterStore.savedSteps(context, currentToday)
+            viewModel.refreshToday()
+            coroutineScope.launch(Dispatchers.IO) {
+                val currentToday = SessionManager.formatDate(java.util.Date())
+                todaySteps = com.example.util.StepCounterStore.savedSteps(context, currentToday)
+            }
         }
         val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             refreshSteps()
@@ -337,74 +330,24 @@ fun AnalyticsScreen(
         }
     }
 
-    val horizonDaysList = remember(todayStr, selectedHorizonDays) {
-        ((selectedHorizonDays - 1) downTo 0).map { daysAgo ->
-            SessionManager.getPreviousDay(todayStr, daysAgo)
-        }
-    }
-
-    val defaultTargetCalories = fixedTarget?.targetCalories ?: 2000
-    val defaultTargetProtein = fixedTarget?.targetProtein ?: 150
-    val defaultTargetCarbs = fixedTarget?.targetCarbs ?: 220
-    val defaultTargetFat = fixedTarget?.targetFat ?: 65
-
-    val mealsByDate = remember(allMeals) { allMeals.groupBy { it.dateString } }
-
-    // Compute horizon intake data
-    val dailyIntakes = remember(mealsByDate, allTargets, horizonDaysList, defaultTargetCalories) {
-        val sdf = DayOfWeekFormatter.get()!!
-        horizonDaysList.map { date ->
-            val mealsForDate = mealsByDate[date].orEmpty()
-            val cals = mealsForDate.sumOf { it.calories }
-            val prot = mealsForDate.fold(0f) { acc, m -> acc + m.protein }
-            val carbs = mealsForDate.fold(0f) { acc, m -> acc + m.carbs }
-            val fat = mealsForDate.fold(0f) { acc, m -> acc + m.fat }
-            val target = TargetResolver.resolveTargetCalories(date, allTargets, defaultTargetCalories)
-            val dayLabel = try {
-                val dateObj = SessionManager.parseDateString(date)
-                sdf.format(dateObj).uppercase()
-            } catch (e: Exception) {
-                date.takeLast(2)
-            }
-            DayCalorieData(
-                date = date,
-                intake = cals,
-                target = target,
-                protein = prot,
-                carbs = carbs,
-                fat = fat,
-                dayLabel = dayLabel
-            )
-        }
-    }
-
-    // Filter to only days where the user actually logged meals in this horizon
-    val loggedDaysIntakes = remember(dailyIntakes, mealsByDate) {
-        dailyIntakes.filter { day -> mealsByDate.containsKey(day.date) }
-    }
-
-    // Aggregated Metrics (computed ONLY on days with logged meals so unlogged days don't distort averages or balance)
-    val totalIntake = loggedDaysIntakes.sumOf { it.intake }
-    val totalTarget = loggedDaysIntakes.sumOf { it.target }
-    val avgIntake = if (loggedDaysIntakes.isNotEmpty()) totalIntake / loggedDaysIntakes.size else 0
-    val avgTarget = if (loggedDaysIntakes.isNotEmpty()) totalTarget / loggedDaysIntakes.size else defaultTargetCalories
-    val netDifference = totalTarget - totalIntake // Positive = Deficit, Negative = Surplus
-    val avgDifference = if (loggedDaysIntakes.isNotEmpty()) netDifference / loggedDaysIntakes.size else 0
-
-    val avgProtein = if (loggedDaysIntakes.isNotEmpty()) loggedDaysIntakes.map { it.protein }.average().toFloat() else 0f
-    val avgCarbs = if (loggedDaysIntakes.isNotEmpty()) loggedDaysIntakes.map { it.carbs }.average().toFloat() else 0f
-    val avgFat = if (loggedDaysIntakes.isNotEmpty()) loggedDaysIntakes.map { it.fat }.average().toFloat() else 0f
-
-    // Today's macros
-    val todayMeals = remember(mealsByDate, todayStr) { mealsByDate[todayStr].orEmpty() }
-    val todayProtein = remember(todayMeals) { todayMeals.fold(0f) { acc, m -> acc + m.protein } }
-    val todayCarbs = remember(todayMeals) { todayMeals.fold(0f) { acc, m -> acc + m.carbs } }
-    val todayFat = remember(todayMeals) { todayMeals.fold(0f) { acc, m -> acc + m.fat } }
-
-    val sortedWeights = remember(weights) {
-        weights.sortedWith(compareBy({ it.dateString }, { it.timestamp }))
-    }
-    val latestWeight = sortedWeights.lastOrNull()?.weightKg ?: 0f
+    val dailyIntakes = uiState.dailyIntakes
+    val hasLoggedDays = uiState.hasLoggedDays
+    val defaultTargetCalories = uiState.defaultTargetCalories
+    val defaultTargetProtein = uiState.defaultTargetProtein
+    val defaultTargetCarbs = uiState.defaultTargetCarbs
+    val defaultTargetFat = uiState.defaultTargetFat
+    val avgIntake = uiState.avgIntake
+    val avgTarget = uiState.avgTarget
+    val netDifference = uiState.netDifference
+    val avgDifference = uiState.avgDifference
+    val avgProtein = uiState.avgProtein
+    val avgCarbs = uiState.avgCarbs
+    val avgFat = uiState.avgFat
+    val todayProtein = uiState.todayProtein
+    val todayCarbs = uiState.todayCarbs
+    val todayFat = uiState.todayFat
+    val sortedWeights = uiState.sortedWeights
+    val latestWeight = uiState.latestWeight
 
     // Dialog & Sheets
     if (showLogWeightDialog) {
@@ -572,11 +515,13 @@ fun AnalyticsScreen(
                     onSelect = { idx ->
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         soundManager.playSound("click")
-                        selectedHorizonDays = when (idx) {
-                            0 -> 7
-                            1 -> 14
-                            else -> 30
-                        }
+                        viewModel.setHorizonDays(
+                            when (idx) {
+                                0 -> 7
+                                1 -> 14
+                                else -> 30
+                            }
+                        )
                     }
                 )
             } else {
@@ -589,7 +534,7 @@ fun AnalyticsScreen(
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf(7 to "7 Giorni", 14 to "14 Giorni", 30 to "30 Giorni").forEach { (days, label) ->
+                    HORIZON_OPTIONS.forEach { (days, label) ->
                         val isSelected = selectedHorizonDays == days
                         val pillShape = if (isBento) RoundedCornerShape(99.dp) else RoundedCornerShape(8.dp)
                         val pillBg = if (isSelected) {
@@ -619,7 +564,7 @@ fun AnalyticsScreen(
                                 .clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     soundManager.playSound("click")
-                                    selectedHorizonDays = days
+                                    viewModel.setHorizonDays(days)
                                 }
                                 .padding(vertical = 7.dp),
                             contentAlignment = Alignment.Center
@@ -642,15 +587,15 @@ fun AnalyticsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val calorieDiffLabel = if (loggedDaysIntakes.isEmpty()) {
+                    val calorieDiffLabel = if (!hasLoggedDays) {
                         "Nessun dato"
                     } else if (avgDifference != 0) {
                         if (avgDifference > 0) "-$avgDifference vs target" else "+${-avgDifference} vs target"
                     } else "A target"
                     AppleHighlightTile(
                         title = "Media Calorie",
-                        primaryValue = if (loggedDaysIntakes.isNotEmpty()) "$avgIntake kcal" else "-- kcal",
-                        subtitle = if (loggedDaysIntakes.isNotEmpty()) "Target: $avgTarget ($calorieDiffLabel)" else "Nessun giorno registrato",
+                        primaryValue = if (hasLoggedDays) "$avgIntake kcal" else "-- kcal",
+                        subtitle = if (hasLoggedDays) "Target: $avgTarget ($calorieDiffLabel)" else "Nessun giorno registrato",
                         icon = Icons.Default.LocalFireDepartment,
                         iconBg = AppleOrange,
                         modifier = Modifier.weight(1f),
@@ -661,7 +606,7 @@ fun AnalyticsScreen(
                         bentoIconBoxBg = BentoSurfaceContainerHigh
                     )
 
-                    val netLabel = if (loggedDaysIntakes.isEmpty()) {
+                    val netLabel = if (!hasLoggedDays) {
                         "-- kcal"
                     } else if (netDifference >= 0) {
                         "-$netDifference kcal"
@@ -671,7 +616,7 @@ fun AnalyticsScreen(
                     val estKg = kotlin.math.abs(netDifference) / 7700f
                     val estKgStr = String.format(Locale.US, "%.1f", estKg)
                     val netSubtitle = when {
-                        loggedDaysIntakes.isEmpty() -> "Nessun giorno registrato"
+                        !hasLoggedDays -> "Nessun giorno registrato"
                         netDifference > 0 -> "Deficit (~$estKgStr kg)"
                         netDifference < 0 -> "Surplus (~$estKgStr kg)"
                         else -> "In pareggio"
@@ -681,7 +626,7 @@ fun AnalyticsScreen(
                         primaryValue = netLabel,
                         subtitle = netSubtitle,
                         icon = if (netDifference >= 0) Icons.AutoMirrored.Filled.TrendingDown else Icons.AutoMirrored.Filled.TrendingUp,
-                        iconBg = if (loggedDaysIntakes.isEmpty()) AppleOrange else (if (netDifference >= 0) Color(0xFF22C55E) else AppleRed),
+                        iconBg = if (!hasLoggedDays) AppleOrange else (if (netDifference >= 0) Color(0xFF22C55E) else AppleRed),
                         modifier = Modifier.weight(1f),
                         bentoBg = BentoCocoa,
                         bentoTextColor = Color.White,
@@ -747,7 +692,9 @@ fun AnalyticsScreen(
             // ==========================================
             chartVisibility(visible = showMacroBreakdown) {
                 MacroDistributionCard(
-                    dailyIntakes = dailyIntakes,
+                    avgProtein = avgProtein,
+                    avgCarbs = avgCarbs,
+                    avgFat = avgFat,
                     todayProtein = todayProtein,
                     todayCarbs = todayCarbs,
                     todayFat = todayFat,
@@ -762,8 +709,8 @@ fun AnalyticsScreen(
             // ==========================================
             chartVisibility(visible = showStreakCard) {
                 ConsistencyStreakCard(
-                    allMeals = allMeals,
-                    targetCalories = defaultTargetCalories
+                    last7Days = uiState.last7DaysConsistency,
+                    loggedCount = uiState.loggedConsistencyCount
                 )
             }
 
@@ -772,7 +719,7 @@ fun AnalyticsScreen(
             // ==========================================
             chartVisibility(visible = showWeightChart) {
                 AppleWeightProgressionCard(
-                    weights = weights,
+                    sortedWeights = sortedWeights,
                     targetWeightKg = 70.0f,
                     onLogWeightClick = { showLogWeightDialog = true }
                 )
@@ -785,7 +732,7 @@ fun AnalyticsScreen(
 
 @Composable
 private fun UnifiedIntakeExplorerCard(
-    dailyIntakes: List<DayCalorieData>,
+    dailyIntakes: List<AnalyticsDayData>,
     targetCalories: Int,
     targetProtein: Int,
     targetCarbs: Int,
@@ -1096,7 +1043,9 @@ private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, v
 
 @Composable
 private fun MacroDistributionCard(
-    dailyIntakes: List<DayCalorieData>,
+    avgProtein: Float,
+    avgCarbs: Float,
+    avgFat: Float,
     todayProtein: Float,
     todayCarbs: Float,
     todayFat: Float,
@@ -1113,11 +1062,6 @@ private fun MacroDistributionCard(
     val proteinPct = (proteinCals / totalCals * 100).toInt()
     val carbsPct = (carbsCals / totalCals * 100).toInt()
     val fatPct = (fatCals / totalCals * 100).toInt()
-
-    val loggedDays = remember(dailyIntakes) { dailyIntakes.filter { it.intake > 0 } }
-    val avgProtein = if (loggedDays.isNotEmpty()) loggedDays.map { it.protein }.average().toFloat() else 0f
-    val avgCarbs = if (loggedDays.isNotEmpty()) loggedDays.map { it.carbs }.average().toFloat() else 0f
-    val avgFat = if (loggedDays.isNotEmpty()) loggedDays.map { it.fat }.average().toFloat() else 0f
 
     AnalyticsCard {
         Column(
@@ -1264,24 +1208,10 @@ private fun MacroStatColumn(
 
 @Composable
 private fun ConsistencyStreakCard(
-    allMeals: List<MealEntry>,
-    targetCalories: Int
+    last7Days: List<AnalyticsConsistencyDay>,
+    loggedCount: Int
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
-    val today = remember { SessionManager.formatDate(Date()) }
-    val last7Days = remember(today) {
-        (6 downTo 0).map { SessionManager.getPreviousDay(today, it) }
-    }
-
-    val mealCountByDate = remember(allMeals) {
-        allMeals.groupingBy { it.dateString }.eachCount()
-    }
-    val daysWithMeals = remember(mealCountByDate, last7Days) {
-        last7Days.map { date ->
-            date to (mealCountByDate[date] ?: 0)
-        }
-    }
-    val loggedCount = daysWithMeals.count { it.second > 0 }
 
     AnalyticsCard {
         Column(
@@ -1333,15 +1263,9 @@ private fun ConsistencyStreakCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val sdf = DayOfWeekFormatter.get()!!
-                daysWithMeals.forEach { (date, mealCount) ->
-                    val isLogged = mealCount > 0
-                    val dayLabel = try {
-                        val d = SessionManager.parseDateString(date)
-                        sdf.format(d).uppercase().take(2)
-                    } catch (e: Exception) {
-                        date.takeLast(2)
-                    }
+                last7Days.forEach { day ->
+                    val isLogged = day.mealCount > 0
+                    val dayLabel = day.dayLabel
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1375,14 +1299,11 @@ private fun ConsistencyStreakCard(
 
 @Composable
 private fun AppleWeightProgressionCard(
-    weights: List<WeightLog>,
+    sortedWeights: List<WeightLog>,
     targetWeightKg: Float = 70.0f,
     onLogWeightClick: () -> Unit
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
-    val sortedWeights = remember(weights) {
-        weights.sortedWith(compareBy({ it.dateString }, { it.timestamp }))
-    }
 
     AnalyticsCard {
         Column(

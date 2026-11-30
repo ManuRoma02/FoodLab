@@ -85,6 +85,10 @@ class OtaUpdateManager(
         private const val TAG = "OtaUpdateManager"
         const val DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/ManuRoma02/FoodLab/main/app-update.json"
         const val GITHUB_RELEASES_URL = "https://api.github.com/repos/ManuRoma02/FoodLab/releases/latest"
+        private val VERSION_CODE_REGEX = Regex("""(?:versionCode[:=]|Build)\s*(\d+)""", RegexOption.IGNORE_CASE)
+        private val SHA256_EXTRACT_REGEX = Regex("""(?:sha256[:=]|SHA-256:\s*)([a-fA-F0-9]{64})""", RegexOption.IGNORE_CASE)
+        private val SHA256_VALID_REGEX = Regex("^[a-fA-F0-9]{64}$")
+        private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
         @Volatile
         private var instance: OtaUpdateManager? = null
@@ -184,11 +188,11 @@ class OtaUpdateManager(
                         }
                     }
                 }
-                val codeMatch = Regex("""(?:versionCode[:=]|Build)\s*(\d+)""", RegexOption.IGNORE_CASE).find(changelog)
+                val codeMatch = VERSION_CODE_REGEX.find(changelog)
                 val code = codeMatch?.groupValues?.get(1)?.toIntOrNull()
                     ?: tagName.substringAfterLast(".").toIntOrNull()
                     ?: 1
-                val sha256Match = Regex("""(?:sha256[:=]|SHA-256:\s*)([a-fA-F0-9]{64})""", RegexOption.IGNORE_CASE).find(changelog)
+                val sha256Match = SHA256_EXTRACT_REGEX.find(changelog)
                 val sha256 = sha256Match?.groupValues?.get(1) ?: ""
                 if (apkDownloadUrl.isNotBlank()) {
                     OtaUpdateInfo(
@@ -252,7 +256,7 @@ class OtaUpdateManager(
 
                 body.byteStream().use { input ->
                     FileOutputStream(tempDestination).use { output ->
-                        val buffer = ByteArray(8 * 1024)
+                        val buffer = ByteArray(32 * 1024)
                         var read: Int
                         while (input.read(buffer).also { read = it } != -1) {
                             coroutineContext.ensureActive()
@@ -272,7 +276,7 @@ class OtaUpdateManager(
             }
 
             // 3. Mandatory SHA-256 integrity verification (CWE-494)
-            if (info.sha256.isBlank() || !info.sha256.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+            if (info.sha256.isBlank() || !SHA256_VALID_REGEX.matches(info.sha256)) {
                 try { if (tempDestination.exists()) tempDestination.delete() } catch (_: Exception) {}
                 val err = "Verifica integrità fallita: checksum SHA-256 mancante o non valido"
                 _state.value = OtaUpdateState.Error(err)
@@ -357,12 +361,19 @@ class OtaUpdateManager(
     private fun calculateSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
-            val buffer = ByteArray(8 * 1024)
+            val buffer = ByteArray(32 * 1024)
             var bytesRead: Int
             while (input.read(buffer).also { bytesRead = it } != -1) {
                 digest.update(buffer, 0, bytesRead)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        val bytes = digest.digest()
+        val chars = CharArray(bytes.size * 2)
+        for (i in bytes.indices) {
+            val v = bytes[i].toInt() and 0xFF
+            chars[i * 2] = HEX_CHARS[v ushr 4]
+            chars[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+        }
+        return String(chars)
     }
 }

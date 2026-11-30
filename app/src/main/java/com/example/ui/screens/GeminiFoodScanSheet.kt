@@ -64,6 +64,29 @@ import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.macroColors
 import com.example.util.MealTypes
 
+private val PORTION_DELTAS = listOf(-50, -10, 10, 50)
+private val SCAN_MEAL_DESTINATIONS_NOTHING = listOf(
+    MealTypes.BREAKFAST to "COLAZ.",
+    MealTypes.LUNCH to "PRANZO",
+    MealTypes.DINNER to "CENA",
+    MealTypes.SNACK to "SNACK"
+)
+private val SCAN_MEAL_DESTINATIONS = listOf(
+    MealTypes.BREAKFAST to "Colazione",
+    MealTypes.LUNCH to "Pranzo",
+    MealTypes.DINNER to "Cena",
+    MealTypes.SNACK to "Snack"
+)
+private val GEMINI_HEADER_BRUSH = Brush.linearGradient(
+    listOf(AppleBlue, Color(0xFF8B5CF6), AppleGreen)
+)
+private val GEMINI_CORE_ORB_BRUSH = Brush.linearGradient(
+    listOf(Color(0xFF818CF8), Color(0xFF6366F1), Color(0xFF06B6D4))
+)
+private val GEMINI_GLOW_BRUSH = Brush.radialGradient(
+    listOf(Color(0xFF6366F1), AppleBlue.copy(alpha = 0.5f), Color.Transparent)
+)
+
 /**
  * Modal bottom sheet for photo food scanning.
  * Displays analyzing, success, and error states with portion adjustment and meal logging.
@@ -169,11 +192,7 @@ fun GeminiFoodScanSheetContent(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(AppleBlue, Color(0xFF8B5CF6), AppleGreen)
-                                )
-                            ),
+                            .background(GEMINI_HEADER_BRUSH),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -317,20 +336,13 @@ private fun AnalyzingView(progressHint: String) {
                 },
             contentAlignment = Alignment.Center
         ) {
-            // Glow backdrop
+            // Glow backdrop (GPU-accelerated alpha, zero per-frame Brush allocation)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = glowAlpha }
                     .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                Color(0xFF6366F1).copy(alpha = glowAlpha),
-                                AppleBlue.copy(alpha = glowAlpha * 0.5f),
-                                Color.Transparent
-                            )
-                        )
-                    )
+                    .background(GEMINI_GLOW_BRUSH)
             )
 
             // Core Orb
@@ -338,15 +350,7 @@ private fun AnalyzingView(progressHint: String) {
                 modifier = Modifier
                     .size(68.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF818CF8),
-                                Color(0xFF6366F1),
-                                Color(0xFF06B6D4)
-                            )
-                        )
-                    ),
+                    .background(GEMINI_CORE_ORB_BRUSH),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -386,7 +390,10 @@ private fun SuccessView(
     onAdjustGrams: (Int) -> Unit,
     onConfirm: () -> Unit
 ) {
-    val result = state.effectiveResult
+    val result = remember(state.result, state.adjustedGrams) { state.effectiveResult }
+    val proteinStr = remember(result.protein) { "%.1f".format(result.protein) }
+    val carbsStr = remember(result.carbs) { "%.1f".format(result.carbs) }
+    val fatStr = remember(result.fat) { "%.1f".format(result.fat) }
     val isNothing = MaterialTheme.isNothingOs
 
     if (isNothing) {
@@ -500,9 +507,9 @@ private fun SuccessView(
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    NothingStatRow(label = "PROTEINE", value = "%.1f".format(result.protein), unit = "G", valueColor = NothingSuccess)
-                    NothingStatRow(label = "CARBOIDRATI", value = "%.1f".format(result.carbs), unit = "G", valueColor = NothingTextPrimary)
-                    NothingStatRow(label = "GRASSI", value = "%.1f".format(result.fat), unit = "G", valueColor = NothingTextSecondary, showDivider = false)
+                    NothingStatRow(label = "PROTEINE", value = proteinStr, unit = "G", valueColor = NothingSuccess)
+                    NothingStatRow(label = "CARBOIDRATI", value = carbsStr, unit = "G", valueColor = NothingTextPrimary)
+                    NothingStatRow(label = "GRASSI", value = fatStr, unit = "G", valueColor = NothingTextSecondary, showDivider = false)
                 }
             }
 
@@ -510,7 +517,7 @@ private fun SuccessView(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(-50, -10, 10, 50).forEach { delta ->
+                PORTION_DELTAS.forEach { delta ->
                     val label = if (delta > 0) "+${delta}G" else "${delta}G"
                     Surface(
                         onClick = { onAdjustGrams(delta) },
@@ -530,17 +537,11 @@ private fun SuccessView(
                 }
             }
 
-            val meals = listOf(
-                MealTypes.BREAKFAST to "COLAZ.",
-                MealTypes.LUNCH to "PRANZO",
-                MealTypes.DINNER to "CENA",
-                MealTypes.SNACK to "SNACK"
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                meals.forEach { (type, label) ->
+                SCAN_MEAL_DESTINATIONS_NOTHING.forEach { (type, label) ->
                     val isSelected = selectedMealType == type
                     Surface(
                         onClick = { onSelectMealType(type) },
@@ -777,14 +778,7 @@ private fun SuccessView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val meals = listOf(
-                        MealTypes.BREAKFAST to "Colazione",
-                        MealTypes.LUNCH to "Pranzo",
-                        MealTypes.DINNER to "Cena",
-                        MealTypes.SNACK to "Snack"
-                    )
-
-                    meals.forEach { (type, label) ->
+                    SCAN_MEAL_DESTINATIONS.forEach { (type, label) ->
                         val isSelected = selectedMealType == type
                         Surface(
                             onClick = { onSelectMealType(type) },
@@ -856,6 +850,7 @@ private fun MacroPill(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    val formattedGrams = remember(grams) { "%.1fg".format(grams) }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
@@ -872,7 +867,7 @@ private fun MacroPill(
                 color = color
             )
             Text(
-                text = "%.1fg".format(grams),
+                text = formattedGrams,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = color

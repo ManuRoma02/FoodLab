@@ -130,6 +130,9 @@ import com.example.ui.theme.NothingTypeScale
 import com.example.ui.theme.NothingTextField
 import com.example.ui.theme.isNothingOs
 
+private val GRAM_QUICK_PRESETS = listOf(50f, 80f, 100f, 150f, 200f)
+private val PORTION_QUICK_PRESETS = listOf(0.5f, 1f, 1.5f, 2f)
+
 private data class FoodDetailLoadState(
     val food: FoodItem? = null,
     val portions: List<com.example.data.FoodPortion> = emptyList(),
@@ -309,17 +312,25 @@ fun FoodDetailScreen(
 
     val totalGrams = quantity * selectedPortion.weightGrams
     val finalGrams = totalGrams.roundToInt().coerceIn(1, 5_000)
-    val nutrition = com.example.util.NutritionCalculator.fromPer100g(
-        quantityGrams = finalGrams,
-        caloriesPer100g = currentFood.caloriesPer100g,
-        proteinPer100g = currentFood.proteinPer100g,
-        carbsPer100g = currentFood.carbsPer100g,
-        fatPer100g = currentFood.fatPer100g
-    )
+    val nutrition = remember(finalGrams, currentFood) {
+        com.example.util.NutritionCalculator.fromPer100g(
+            quantityGrams = finalGrams,
+            caloriesPer100g = currentFood.caloriesPer100g,
+            proteinPer100g = currentFood.proteinPer100g,
+            carbsPer100g = currentFood.carbsPer100g,
+            fatPer100g = currentFood.fatPer100g
+        )
+    }
     val currentCalories = nutrition.calories
     val currentPro = nutrition.protein
     val currentCarbs = nutrition.carbs
     val currentFat = nutrition.fat
+    val carbsFormatted = remember(currentCarbs) { String.format(Locale.US, "%.1f", currentCarbs) }
+    val proFormatted = remember(currentPro) { String.format(Locale.US, "%.1f", currentPro) }
+    val fatFormatted = remember(currentFat) { String.format(Locale.US, "%.1f", currentFat) }
+    val mealDisplayName = remember(mealType) { MealTypes.displayName(mealType) }
+    val mealDisplayUpper = remember(mealDisplayName) { mealDisplayName.uppercase(Locale.getDefault()) }
+    val mealDisplayLower = remember(mealDisplayName) { mealDisplayName.lowercase(Locale.getDefault()) }
     val mealAccent = mealAccentColor(mealType)
 
     if (isNothing) {
@@ -424,7 +435,7 @@ fun FoodDetailScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("CARBOIDRATI", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                                    Text("${String.format(Locale.US, "%.1f", currentCarbs)} G", style = NothingTypeScale.Label, color = macroPalette.carbs)
+                                    Text("$carbsFormatted G", style = NothingTypeScale.Label, color = macroPalette.carbs)
                                 }
                                 NothingSegmentedProgressBar(
                                     progress = (currentCarbs / totalMacroG).coerceIn(0f, 1f),
@@ -437,7 +448,7 @@ fun FoodDetailScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("PROTEINE", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                                    Text("${String.format(Locale.US, "%.1f", currentPro)} G", style = NothingTypeScale.Label, color = NothingSuccess)
+                                    Text("$proFormatted G", style = NothingTypeScale.Label, color = NothingSuccess)
                                 }
                                 NothingSegmentedProgressBar(
                                     progress = (currentPro / totalMacroG).coerceIn(0f, 1f),
@@ -450,7 +461,7 @@ fun FoodDetailScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("GRASSI", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                                    Text("${String.format(Locale.US, "%.1f", currentFat)} G", style = NothingTypeScale.Label, color = macroPalette.fat)
+                                    Text("$fatFormatted G", style = NothingTypeScale.Label, color = macroPalette.fat)
                                 }
                                 NothingSegmentedProgressBar(
                                     progress = (currentFat / totalMacroG).coerceIn(0f, 1f),
@@ -472,18 +483,18 @@ fun FoodDetailScreen(
                         )
                         NothingStatRow(
                             label = "Carboidrati",
-                            value = String.format(Locale.US, "%.1f", currentCarbs),
+                            value = carbsFormatted,
                             unit = "G"
                         )
                         NothingStatRow(
                             label = "Proteine",
-                            value = String.format(Locale.US, "%.1f", currentPro),
+                            value = proFormatted,
                             unit = "G",
                             valueColor = NothingSuccess
                         )
                         NothingStatRow(
                             label = "Grassi",
-                            value = String.format(Locale.US, "%.1f", currentFat),
+                            value = fatFormatted,
                             unit = "G",
                             showDivider = false
                         )
@@ -548,7 +559,7 @@ fun FoodDetailScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        val quickPresets = if (isGramPortion) listOf(50f, 80f, 100f, 150f, 200f) else listOf(0.5f, 1f, 1.5f, 2f)
+                        val quickPresets = if (isGramPortion) GRAM_QUICK_PRESETS else PORTION_QUICK_PRESETS
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
@@ -869,7 +880,7 @@ fun FoodDetailScreen(
                         )
 
                         // Quick Preset Chips
-                        val quickPresets = if (isGramPortion) listOf(50f, 80f, 100f, 150f, 200f) else listOf(0.5f, 1f, 1.5f, 2f)
+                        val quickPresets = if (isGramPortion) GRAM_QUICK_PRESETS else PORTION_QUICK_PRESETS
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
@@ -984,15 +995,15 @@ fun FoodDetailScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Carboidrati", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${String.format(Locale.US, "%.1f", currentCarbs)}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.carbs)
+                                    Text("${carbsFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.carbs)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Proteine", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${String.format(Locale.US, "%.1f", currentPro)}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.protein)
+                                    Text("${proFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.protein)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Grassi", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${String.format(Locale.US, "%.1f", currentFat)}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.fat)
+                                    Text("${fatFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.fat)
                                 }
                             }
                         }

@@ -1,8 +1,9 @@
 package com.example.data
 
 import com.example.BuildConfig
+import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -26,10 +27,62 @@ interface GeminiFoodScannerService {
         const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/"
 
         val moshi: Moshi by lazy {
-            Moshi.Builder()
-                .add(KotlinJsonAdapterFactory())
-                .build()
+            Moshi.Builder().build()
         }
+
+        internal val requestAdapter: JsonAdapter<GeminiGenerateContentRequest> by lazy {
+            moshi.adapter(GeminiGenerateContentRequest::class.java)
+        }
+        private val rawDtoAdapter: JsonAdapter<GeminiFoodScanRawDto> by lazy {
+            moshi.adapter(GeminiFoodScanRawDto::class.java)
+        }
+        private val directResultAdapter: JsonAdapter<GeminiFoodScanResult> by lazy {
+            moshi.adapter(GeminiFoodScanResult::class.java)
+        }
+        private val envelopeAdapter: JsonAdapter<GeminiGenerateContentResponse> by lazy {
+            moshi.adapter(GeminiGenerateContentResponse::class.java)
+        }
+        private val staticSystemInstruction: GeminiContent by lazy {
+            GeminiContent(
+                parts = listOf(
+                    GeminiPart(
+                        text = "Sei un nutrizionista esperto. Analizza l'immagine fornita del piatto o del cibo. " +
+                            "Stima con la massima accuratezza possibile il nome del piatto in italiano, il peso totale della porzione visibile in grammi, " +
+                            "le calorie totali (kcal), i macronutrienti (proteine, carboidrati, grassi), il livello di confidenza e i singoli ingredienti identificati. " +
+                            "Rispondi esclusivamente con un oggetto JSON valido strutturato."
+                    )
+                )
+            )
+        }
+        private val staticGenerationConfig: GeminiGenerationConfig by lazy {
+            val schema = GeminiSchema(
+                type = "OBJECT",
+                properties = mapOf(
+                    "foodName" to GeminiSchemaProperty(type = "STRING", description = "Nome del piatto o cibo identificato"),
+                    "estimatedGrams" to GeminiSchemaProperty(type = "INTEGER", description = "Peso stimato in grammi della porzione visibile"),
+                    "calories" to GeminiSchemaProperty(type = "INTEGER", description = "Calorie totali stimate in kcal"),
+                    "protein" to GeminiSchemaProperty(type = "NUMBER", description = "Proteine in grammi"),
+                    "carbs" to GeminiSchemaProperty(type = "NUMBER", description = "Carboidrati in grammi"),
+                    "fat" to GeminiSchemaProperty(type = "NUMBER", description = "Grassi in grammi"),
+                    "confidence" to GeminiSchemaProperty(type = "STRING", enumValues = listOf("HIGH", "MEDIUM", "LOW"), description = "Confidenza della stima"),
+                    "notes" to GeminiSchemaProperty(type = "STRING", description = "Note su ingredienti, metodo di cottura o condimenti"),
+                    "detectedItems" to GeminiSchemaProperty(
+                        type = "ARRAY",
+                        description = "Lista degli alimenti o ingredienti identificati",
+                        items = GeminiSchema(type = "STRING")
+                    )
+                ),
+                required = listOf("foodName", "estimatedGrams", "calories", "protein", "carbs", "fat", "confidence", "detectedItems")
+            )
+            GeminiGenerationConfig(
+                responseMimeType = "application/json",
+                responseSchema = schema,
+                temperature = 0.2f
+            )
+        }
+        private const val USER_PROMPT =
+            "Analizza questo piatto e restituisci la stima nutrizionale completa per la porzione visibile sul piatto."
+        internal val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
         fun create(
             apiKey: String = BuildConfig.GEMINI_API_KEY,
@@ -77,61 +130,25 @@ interface GeminiFoodScannerService {
 
         fun buildGenerateContentRequest(jpegBytes: ByteArray): GeminiGenerateContentRequest {
             val base64Data = jpegBytes.toByteString().base64()
-
-            val systemPrompt = "Sei un nutrizionista esperto. Analizza l'immagine fornita del piatto o del cibo. " +
-                    "Stima con la massima accuratezza possibile il nome del piatto in italiano, il peso totale della porzione visibile in grammi, " +
-                    "le calorie totali (kcal), i macronutrienti (proteine, carboidrati, grassi), il livello di confidenza e i singoli ingredienti identificati. " +
-                    "Rispondi esclusivamente con un oggetto JSON valido strutturato."
-
-            val userPrompt = "Analizza questo piatto e restituisci la stima nutrizionale completa per la porzione visibile sul piatto."
-
-            val schema = GeminiSchema(
-                type = "OBJECT",
-                properties = mapOf(
-                    "foodName" to GeminiSchemaProperty(type = "STRING", description = "Nome del piatto o cibo identificato"),
-                    "estimatedGrams" to GeminiSchemaProperty(type = "INTEGER", description = "Peso stimato in grammi della porzione visibile"),
-                    "calories" to GeminiSchemaProperty(type = "INTEGER", description = "Calorie totali stimate in kcal"),
-                    "protein" to GeminiSchemaProperty(type = "NUMBER", description = "Proteine in grammi"),
-                    "carbs" to GeminiSchemaProperty(type = "NUMBER", description = "Carboidrati in grammi"),
-                    "fat" to GeminiSchemaProperty(type = "NUMBER", description = "Grassi in grammi"),
-                    "confidence" to GeminiSchemaProperty(type = "STRING", enumValues = listOf("HIGH", "MEDIUM", "LOW"), description = "Confidenza della stima"),
-                    "notes" to GeminiSchemaProperty(type = "STRING", description = "Note su ingredienti, metodo di cottura o condimenti"),
-                    "detectedItems" to GeminiSchemaProperty(
-                        type = "ARRAY",
-                        description = "Lista degli alimenti o ingredienti identificati",
-                        items = GeminiSchema(type = "STRING")
-                    )
-                ),
-                required = listOf("foodName", "estimatedGrams", "calories", "protein", "carbs", "fat", "confidence", "detectedItems")
-            )
-
             return GeminiGenerateContentRequest(
-                systemInstruction = GeminiContent(
-                    parts = listOf(GeminiPart(text = systemPrompt))
-                ),
+                systemInstruction = staticSystemInstruction,
                 contents = listOf(
                     GeminiContent(
                         role = "user",
                         parts = listOf(
-                            GeminiPart(text = userPrompt),
+                            GeminiPart(text = USER_PROMPT),
                             GeminiPart(inlineData = GeminiInlineData(mimeType = "image/jpeg", data = base64Data))
                         )
                     )
                 ),
-                generationConfig = GeminiGenerationConfig(
-                    responseMimeType = "application/json",
-                    responseSchema = schema,
-                    temperature = 0.2f
-                )
+                generationConfig = staticGenerationConfig
             )
         }
 
         fun parseScanResult(jsonString: String): GeminiFoodScanResult {
             val cleanJson = stripMarkdownCodeFences(jsonString)
-            // First try parsing via resilient RawDto
-            val rawAdapter = moshi.adapter(GeminiFoodScanRawDto::class.java)
             val parsedRaw = try {
-                rawAdapter.fromJson(cleanJson)
+                rawDtoAdapter.fromJson(cleanJson)
             } catch (_: Exception) {
                 null
             }
@@ -140,16 +157,12 @@ interface GeminiFoodScannerService {
                 return parsedRaw.toScanResult()
             }
 
-            // Direct fallback
-            val directAdapter = moshi.adapter(GeminiFoodScanResult::class.java)
-            val directResult = directAdapter.fromJson(cleanJson) ?: createMockResult("Pasto non riconosciuto")
+            val directResult = directResultAdapter.fromJson(cleanJson) ?: createMockResult("Pasto non riconosciuto")
             return directResult.normalized()
         }
 
         fun parseScanResponse(responseJson: String): GeminiFoodScanResult {
             val cleanJson = stripMarkdownCodeFences(responseJson)
-            // Check if response is wrapped in Gemini envelope
-            val envelopeAdapter = moshi.adapter(GeminiGenerateContentResponse::class.java)
             val envelope = try {
                 envelopeAdapter.fromJson(cleanJson)
             } catch (_: Exception) {
@@ -210,12 +223,10 @@ class RealGeminiFoodScannerService(
 
         try {
             val requestPayload = GeminiFoodScannerService.buildGenerateContentRequest(jpegBytes)
-            val requestJson = GeminiFoodScannerService.moshi
-                .adapter(GeminiGenerateContentRequest::class.java)
-                .toJson(requestPayload)
+            val requestJson = GeminiFoodScannerService.requestAdapter.toJson(requestPayload)
 
             val url = "${GeminiFoodScannerService.BASE_URL}$model:generateContent"
-            val requestBody = requestJson.toRequestBody("application/json; charset=utf-8".toMediaType())
+            val requestBody = requestJson.toRequestBody(GeminiFoodScannerService.JSON_MEDIA_TYPE)
 
             val httpRequest = Request.Builder()
                 .url(url)
@@ -235,6 +246,8 @@ class RealGeminiFoodScannerService(
                 GeminiFoodScannerService.parseScanResponse(responseBody)
             }
             Result.success(scanResult)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

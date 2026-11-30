@@ -49,6 +49,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -87,10 +89,16 @@ import androidx.activity.result.PickVisualMediaRequest
 import com.example.ui.GeminiFoodScanViewModel
 import com.example.ui.GeminiScanUiState
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val SCREEN_TAG = "SearchScreen"
 private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+private val SEARCH_FILTER_OPTIONS = listOf("TUTTI", "PREFERITI", "I MIEI CIBI", "RICETTE", "COMBINAZIONI")
 
 @Composable
 private fun SearchDisclosure(
@@ -141,13 +149,17 @@ fun SearchScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val soundManager = LocalSoundManager.current
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val isQueryBlank by remember(viewModel) {
+        viewModel.searchQuery.map { it.isBlank() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.searchQuery.value.isBlank())
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val isSearchLoading by viewModel.isSearchLoading.collectAsStateWithLifecycle()
     val searchError by viewModel.searchError.collectAsStateWithLifecycle()
     val isOffline by viewModel.isOffline.collectAsStateWithLifecycle()
     val templates by viewModel.allTemplates.collectAsStateWithLifecycle()
-    val loggedMeals by viewModel.getLoggedMealsForDate(currentDate).collectAsStateWithLifecycle(initialValue = emptyList())
+    val loggedMeals by remember(viewModel, currentDate) {
+        viewModel.getLoggedMealsForDate(currentDate)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val mealsInThisCategory = remember(loggedMeals, mealType) {
         val canon = MealTypes.canonicalize(mealType)
         loggedMeals.filter { MealTypes.canonicalize(it.mealType) == canon }
@@ -173,16 +185,7 @@ fun SearchScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         uri?.let { selectedUri ->
-            scope.launch {
-                try {
-                    context.contentResolver.openInputStream(selectedUri)?.use { input ->
-                        val bytes = input.readBytes()
-                        geminiScanViewModel.analyzeImageBytes(bytes)
-                    }
-                } catch (e: Exception) {
-                    Log.e(SCREEN_TAG, "Error reading image bytes from picker", e)
-                }
-            }
+            geminiScanViewModel.analyzeImageUri(selectedUri)
         }
     }
 
@@ -296,124 +299,25 @@ fun SearchScreen(
             ) {
             Spacer(modifier = Modifier.height(if (isNothing) 12.dp else 16.dp))
 
-            // Search Input
-            if (isNothing) {
-                NothingTextField(
-                    value = searchQuery,
-                    onValueChange = viewModel::updateSearchQuery,
-                    label = "CERCA ALIMENTO",
-                    placeholder = "Nome, marca o codice a barre...",
-                    isUnderlineStyle = false,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    leadingContent = {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = "Cerca",
-                            tint = NothingTextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (searchQuery.isNotBlank()) {
-                                IconButton(
-                                    onClick = {
-                                        appleHaptics.tactileClick()
-                                        viewModel.updateSearchQuery("")
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Cancella ricerca", tint = NothingTextSecondary, modifier = Modifier.size(16.dp))
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    appleHaptics.tactileClick()
-                                    showMediaSourcePicker = true
-                                },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = "Scansiona piatto", tint = NothingTextDisplay, modifier = Modifier.size(16.dp))
-                            }
-                            IconButton(
-                                onClick = {
-                                    appleHaptics.tactileClick()
-                                    scanError = null
-                                    startCameraScan()
-                                },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(Icons.Default.CameraAlt, contentDescription = "Scansiona codice a barre", tint = NothingRed, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                )
-            } else {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = viewModel::updateSearchQuery,
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Cerca alimento, marca, codice a barre...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cerca", tint = MaterialTheme.colorScheme.primary) },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (searchQuery.isNotBlank()) {
-                                IconButton(
-                                    onClick = {
-                                        appleHaptics.tactileClick()
-                                        viewModel.updateSearchQuery("")
-                                    },
-                                    modifier = Modifier.applePressEffect(pressedScale = 0.96f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Cancella ricerca",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    appleHaptics.tactileClick()
-                                    showMediaSourcePicker = true
-                                },
-                                modifier = Modifier.applePressEffect(pressedScale = 0.96f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = "Scansiona piatto",
-                                    tint = Color(0xFF818CF8)
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    appleHaptics.tactileClick()
-                                    scanError = null
-                                    startCameraScan()
-                                },
-                                modifier = Modifier.applePressEffect(pressedScale = 0.96f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = "Scansiona codice a barre",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    shape = RoundedCornerShape(18.dp)
-                )
-            }
+            // Search Input (isolated so keystrokes never recompose the food list)
+            SearchQueryInputBar(
+                searchQueryFlow = viewModel.searchQuery,
+                isNothing = isNothing,
+                onQueryChange = viewModel::updateSearchQuery,
+                onClearClick = {
+                    appleHaptics.tactileClick()
+                    viewModel.updateSearchQuery("")
+                },
+                onScanDishClick = {
+                    appleHaptics.tactileClick()
+                    showMediaSourcePicker = true
+                },
+                onScanBarcodeClick = {
+                    appleHaptics.tactileClick()
+                    scanError = null
+                    startCameraScan()
+                }
+            )
 
             // Graceful Non-blocking Offline Banner
             SearchDisclosure(visible = isOffline || searchError != null) {
@@ -469,7 +373,7 @@ fun SearchScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Compact Segmented Control
-            val filterOptions = listOf("TUTTI", "PREFERITI", "I MIEI CIBI", "RICETTE", "COMBINAZIONI")
+            val filterOptions = SEARCH_FILTER_OPTIONS
             if (isNothing) {
                 Row(
                     modifier = Modifier
@@ -571,13 +475,18 @@ fun SearchScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val displayedResults = remember(searchResults, selectedFilter) {
-                searchResults.filter { food ->
-                    when(selectedFilter) {
-                        "I MIEI CIBI" -> food.id > 0 && food.brand != "Recipe"
-                        "RICETTE" -> food.brand == "Recipe"
-                        "PREFERITI" -> food.isFavorite
-                        else -> true
+            val displayedResults by produceState<List<FoodItem>>(
+                initialValue = searchResults,
+                searchResults,
+                selectedFilter
+            ) {
+                value = if (selectedFilter == "TUTTI" || selectedFilter == "COMBINAZIONI") {
+                    searchResults
+                } else if (searchResults.size <= 100) {
+                    filterSearchFoods(searchResults, selectedFilter)
+                } else {
+                    withContext(Dispatchers.Default) {
+                        filterSearchFoods(searchResults, selectedFilter)
                     }
                 }
             }
@@ -588,12 +497,12 @@ fun SearchScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (searchQuery.isBlank()) "RECENTI E PREFERITI" else "${displayedResults.size} RISULTATI",
+                    text = if (isQueryBlank) "RECENTI E PREFERITI" else "${displayedResults.size} RISULTATI",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = if (searchQuery.isBlank()) "Subito disponibili" else "Ordinati per pertinenza",
+                    text = if (isQueryBlank) "Subito disponibili" else "Ordinati per pertinenza",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -617,8 +526,11 @@ fun SearchScreen(
                 null
             }
 
+            val listState = rememberLazyListState()
+
             // Main Single Scrollable Area
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -766,7 +678,7 @@ fun SearchScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (searchQuery.isBlank()) "RECENTI E PREFERITI" else "RISULTATI RICERCA",
+                            text = if (isQueryBlank) "RECENTI E PREFERITI" else "RISULTATI RICERCA",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -944,13 +856,15 @@ fun SearchScreen(
 
                     if (displayedResults.isEmpty() && !isSearchLoading) {
                         item(key = "search_empty_state", contentType = "search_empty_state") {
+                            val currentQueryText by viewModel.searchQuery.collectAsStateWithLifecycle()
+                            val trimmed = currentQueryText.trim()
+                            val isBarcode = trimmed.isNotEmpty() && trimmed.all { it.isDigit() }
+                            val barcodeParam = if (isBarcode) trimmed else ""
+                            val nameParam = if (!isBarcode) trimmed else ""
                             if (isNothing) {
-                                val isBarcode = searchQuery.isNotBlank() && searchQuery.all { it.isDigit() }
-                                val barcodeParam = if (isBarcode) searchQuery.trim() else ""
-                                val nameParam = if (!isBarcode) searchQuery.trim() else ""
                                 NothingEmptyState(
-                                    title = if (searchQuery.isBlank()) "CATALOGO VUOTO" else "NESSUN RISULTATO",
-                                    description = if (searchQuery.isBlank()) "Nessun alimento salvato." else "Nessun alimento trovato per \"$searchQuery\".",
+                                    title = if (currentQueryText.isBlank()) "CATALOGO VUOTO" else "NESSUN RISULTATO",
+                                    description = if (currentQueryText.isBlank()) "Nessun alimento salvato." else "Nessun alimento trovato per \"$currentQueryText\".",
                                     actionText = "CREA ALIMENTO",
                                     onAction = { onNavigateToCreateFood(barcodeParam, nameParam) }
                                 )
@@ -971,19 +885,14 @@ fun SearchScreen(
                                         )
                                         Spacer(Modifier.height(12.dp))
                                         Text(
-                                            if (searchQuery.isBlank()) "Nessun alimento salvato" else "Nessun risultato trovato per \"$searchQuery\".",
+                                            if (currentQueryText.isBlank()) "Nessun alimento salvato" else "Nessun risultato trovato per \"$currentQueryText\".",
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                         )
                                         Spacer(Modifier.height(12.dp))
                                         Button(
-                                            onClick = {
-                                                val isBarcode = searchQuery.isNotBlank() && searchQuery.all { it.isDigit() }
-                                                val barcodeParam = if (isBarcode) searchQuery.trim() else ""
-                                                val nameParam = if (!isBarcode) searchQuery.trim() else ""
-                                                onNavigateToCreateFood(barcodeParam, nameParam)
-                                            },
+                                            onClick = { onNavigateToCreateFood(barcodeParam, nameParam) },
                                             shape = RoundedCornerShape(14.dp)
                                         ) {
                                             Text("CREA ALIMENTO")
@@ -994,20 +903,16 @@ fun SearchScreen(
                         }
                     } else if (displayedResults.isNotEmpty()) {
                         items(items = displayedResults, key = { it.id }, contentType = { "search_food" }) { food ->
-                            SearchResultCard(
+                            SearchFoodRow(
                                 food = food,
-                                showAddIcon = true,
-                                onClick = { 
-                                    soundManager.playSound("click")
-                                    onFoodSelected(food.id)
-                                },
-                                onToggleFavorite = { viewModel.toggleFavorite(food) },
-                                onAddClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    soundManager.playSound("coin")
-                                    viewModel.quickLogFood(food, currentDate, mealType)
-                                    android.widget.Toast.makeText(context, "${food.name} aggiunto a ${mealType.lowercase()}", android.widget.Toast.LENGTH_SHORT).show()
-                                }
+                                currentDate = currentDate,
+                                mealType = mealType,
+                                context = context,
+                                haptic = haptic,
+                                soundManager = soundManager,
+                                onFoodSelected = onFoodSelected,
+                                onToggleFavorite = viewModel::toggleFavorite,
+                                onQuickLog = viewModel::quickLogFood
                             )
                         }
 
@@ -1025,7 +930,7 @@ fun SearchScreen(
                                             text = "+ ALIMENTO",
                                             onClick = {
                                                 appleHaptics.tactileClick()
-                                                val trimmed = searchQuery.trim()
+                                                val trimmed = viewModel.searchQuery.value.trim()
                                                 val isBarcode = trimmed.isNotEmpty() && trimmed.all { it.isDigit() }
                                                 val barcodeParam = if (isBarcode) trimmed else ""
                                                 val nameParam = if (!isBarcode) trimmed else ""
@@ -1061,7 +966,7 @@ fun SearchScreen(
                                             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                                             .applePressEffect(pressedScale = 0.98f) {
                                                 appleHaptics.tactileClick()
-                                                val trimmed = searchQuery.trim()
+                                                val trimmed = viewModel.searchQuery.value.trim()
                                                 val isBarcode = trimmed.isNotEmpty() && trimmed.all { it.isDigit() }
                                                 val barcodeParam = if (isBarcode) trimmed else ""
                                                 val nameParam = if (!isBarcode) trimmed else ""
@@ -1661,4 +1566,165 @@ private fun SkeletonSearchCard(alphaProvider: () -> Float) {
             }
         }
     }
+}
+
+private fun filterSearchFoods(foods: List<FoodItem>, selectedFilter: String): List<FoodItem> {
+    if (selectedFilter == "TUTTI" || selectedFilter == "COMBINAZIONI") return foods
+    return foods.filter { food ->
+        when (selectedFilter) {
+            "I MIEI CIBI" -> food.id > 0 && food.brand != "Recipe"
+            "RICETTE" -> food.brand == "Recipe"
+            "PREFERITI" -> food.isFavorite
+            else -> true
+        }
+    }
+}
+
+@Composable
+private fun SearchQueryInputBar(
+    searchQueryFlow: StateFlow<String>,
+    isNothing: Boolean,
+    onQueryChange: (String) -> Unit,
+    onClearClick: () -> Unit,
+    onScanDishClick: () -> Unit,
+    onScanBarcodeClick: () -> Unit
+) {
+    val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
+    val hasQuery = searchQuery.isNotBlank()
+
+    if (isNothing) {
+        NothingTextField(
+            value = searchQuery,
+            onValueChange = onQueryChange,
+            label = "CERCA ALIMENTO",
+            placeholder = "Nome, marca o codice a barre...",
+            isUnderlineStyle = false,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            leadingContent = {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Cerca",
+                    tint = NothingTextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (hasQuery) {
+                        IconButton(
+                            onClick = onClearClick,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancella ricerca", tint = NothingTextSecondary, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    IconButton(
+                        onClick = onScanDishClick,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = "Scansiona piatto", tint = NothingTextDisplay, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(
+                        onClick = onScanBarcodeClick,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = "Scansiona codice a barre", tint = NothingRed, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        )
+    } else {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Cerca alimento, marca, codice a barre...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cerca", tint = MaterialTheme.colorScheme.primary) },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (hasQuery) {
+                        IconButton(
+                            onClick = onClearClick,
+                            modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cancella ricerca",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onScanDishClick,
+                        modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = "Scansiona piatto",
+                            tint = Color(0xFF818CF8)
+                        )
+                    }
+                    IconButton(
+                        onClick = onScanBarcodeClick,
+                        modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = "Scansiona codice a barre",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+            ),
+            shape = RoundedCornerShape(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun SearchFoodRow(
+    food: FoodItem,
+    currentDate: String,
+    mealType: String,
+    context: Context,
+    haptic: HapticFeedback,
+    soundManager: SoundManager,
+    onFoodSelected: (Int) -> Unit,
+    onToggleFavorite: (FoodItem) -> Unit,
+    onQuickLog: (FoodItem, String, String) -> Unit
+) {
+    val onClick = remember(food.id) {
+        {
+            soundManager.playSound("click")
+            onFoodSelected(food.id)
+        }
+    }
+    val onFav = remember(food) {
+        { onToggleFavorite(food) }
+    }
+    val onAdd = remember(food, currentDate, mealType) {
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            soundManager.playSound("coin")
+            onQuickLog(food, currentDate, mealType)
+            android.widget.Toast.makeText(context, "${food.name} aggiunto a ${mealType.lowercase()}", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    SearchResultCard(
+        food = food,
+        showAddIcon = true,
+        onClick = onClick,
+        onToggleFavorite = onFav,
+        onAddClick = onAdd
+    )
 }

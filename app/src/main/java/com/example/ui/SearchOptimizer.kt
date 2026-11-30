@@ -117,8 +117,8 @@ object SearchOptimizer {
         val alnum: String
     )
 
-    private const val PROFILE_CACHE_MAX = 2048
-    private val textProfileCache = ConcurrentHashMap<String, TextProfile>(256)
+    private const val PROFILE_CACHE_MAX = 20_000
+    private val textProfileCache = ConcurrentHashMap<String, TextProfile>(4096)
 
     private val levenshteinScratch = ThreadLocal.withInitial { IntArray(64) }
 
@@ -441,14 +441,14 @@ object SearchOptimizer {
         val normalizedQuery = cacheKey(rawQuery)
         if (normalizedQuery.isBlank()) {
             val merged = if (apiFoods.isEmpty()) localFoods else deduplicateFast(localFoods, apiFoods)
-            return merged.sortedWith(defaultSort())
+            return merged.sortedWith(defaultSortFast())
         }
 
         val merged = if (apiFoods.isEmpty()) localFoods else deduplicateFast(localFoods, apiFoods)
         if (merged.isEmpty()) return emptyList()
 
         val prepared = PreparedQuery(normalizedQuery, fastPath = true)
-        val scored = ArrayList<ScoredFood>(minOf(merged.size, 64))
+        val scored = ArrayList<ScoredFood>(minOf(merged.size, 128))
         for (i in merged.indices) {
             val food = merged[i]
             val nameProfile = getTextProfile(food.name)
@@ -497,6 +497,16 @@ object SearchOptimizer {
         return compareByDescending<FoodItem> { it.isFavorite }
             .thenByDescending { it.useCount }
             .thenBy { it.name.lowercase(Locale.ROOT) }
+    }
+
+    private fun defaultSortFast(): Comparator<FoodItem> {
+        return Comparator { a, b ->
+            var cmp = b.isFavorite.compareTo(a.isFavorite)
+            if (cmp != 0) return@Comparator cmp
+            cmp = b.useCount.compareTo(a.useCount)
+            if (cmp != 0) return@Comparator cmp
+            getTextProfile(a.name).lowerRaw.compareTo(getTextProfile(b.name).lowerRaw)
+        }
     }
 
     fun normalizeDiacritics(text: String): String {

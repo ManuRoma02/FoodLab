@@ -29,7 +29,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun saveMealGroupAsTemplate(name: String, entries: List<MealEntry>) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val cleanName = name.trim().take(80)
             if (cleanName.isEmpty() || entries.isEmpty()) return@launch
             val foodsById = repository.getFoodsByIds(entries.map { it.foodId }.filter { it > 0 }.distinct())
@@ -61,7 +61,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun logTemplate(templateWithItems: MealTemplateWithItems, date: String, mealType: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val servings = templateWithItems.template.servings.coerceAtLeast(1)
             val entries = templateWithItems.items.map { item ->
                 val quantity = (item.quantityGrams / servings).coerceIn(1, 5_000)
@@ -96,7 +96,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun deleteTemplate(templateId: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.deleteTemplate(templateId)
         }
     }
@@ -135,21 +135,25 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
         return start
     }
 
-    private val localSearchResults = _searchQuery
+    private val localSearchQueryAndFoods = _searchQuery
         .map(SearchOptimizer::normalizeQuery)
         .distinctUntilChanged()
         .debounce { query -> if (query.isEmpty()) 0L else 50L }
         .flatMapLatest { query ->
-            if (query.isBlank()) repository.allFoods else repository.searchFoods(query)
+            val source = if (query.isBlank()) repository.allFoods else repository.searchFoods(query)
+            source.map { query to it }
         }
 
     val searchResults: StateFlow<List<FoodItem>> = combine(
-        localSearchResults,
-        _offResults,
-        _searchQuery
-    ) { localFoods, offFoods, query ->
-        SearchOptimizer.rank(localFoods, offFoods, query).distinctBy { it.id }
+        localSearchQueryAndFoods,
+        _offResults
+    ) { (query, localFoods), offFoods ->
+        Triple(localFoods, offFoods, query)
     }
+        .mapLatest { (localFoods, offFoods, query) ->
+            val ranked = SearchOptimizer.rank(localFoods, offFoods, query)
+            if (offFoods.isEmpty()) ranked else ranked.distinctBy { it.id }
+        }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -295,7 +299,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun addMealEntry(food: FoodItem, quantityGrams: Int, mealType: String, dateString: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val safeQuantity = quantityGrams.coerceIn(1, 5_000)
             val localFoodId = if (food.id < 0) {
                 promoteOffFood(food, incrementUseCount = true).id
@@ -337,7 +341,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun toggleFavorite(food: FoodItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             if (food.id < 0) {
                 promoteOffFood(food, markFavorite = true)
             } else {
@@ -370,21 +374,21 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun deleteMeal(id: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.deleteMeal(id)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
     }
 
     fun updateMealQuantity(meal: MealEntry, newQuantityGrams: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.updateMealQuantity(meal, newQuantityGrams)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
     }
 
     fun updateMeal(meal: MealEntry) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.insertMeal(meal)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
@@ -402,7 +406,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
     ) {
         val cleanName = name.trim().take(160)
         if (cleanName.isEmpty() || calories !in 0..900 || !protein.isFinite() || !carbs.isFinite() || !fat.isFinite()) return
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val foodId = repository.insertFood(
                 FoodItem(
                     name = cleanName,

@@ -38,9 +38,19 @@ class PetStatusWidgetProvider : AppWidgetProvider() {
         updateWidgetsAsync(context, appWidgetManager, appWidgetIds)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateWidgetsAsync(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
     private fun updateWidgetsAsync(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pendingResult = try { goAsync() } catch (_: Exception) { null }
-        CoroutineScope(Dispatchers.IO).launch {
+        val job = CoroutineScope(Dispatchers.IO).launch {
             try {
                 kotlinx.coroutines.withTimeoutOrNull(8000L) {
                     ids.forEach { updatePetWidget(context, manager, it) }
@@ -53,6 +63,16 @@ class PetStatusWidgetProvider : AppWidgetProvider() {
                 } catch (_: Exception) {}
             }
         }
+        activeJobs.add(job)
+        job.invokeOnCompletion { activeJobs.remove(job) }
+    }
+
+    companion object {
+        private val activeJobs = java.util.concurrent.CopyOnWriteArrayList<kotlinx.coroutines.Job>()
+
+        internal suspend fun awaitIdleForTests() {
+            activeJobs.toList().forEach { it.join() }
+        }
     }
 }
 
@@ -64,16 +84,44 @@ private fun percentageOf(consumed: Int, target: Int): Int {
 
 internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_pet_status)
-    val isNothing = try {
-        com.example.util.PreferencesManager.getInstance(context).themeSkin.value == com.example.util.ThemeSkin.NOTHING_OS
-    } catch (_: Exception) {
-        false
-    }
+    val isNothing = WidgetVisualRenderer.isNothingSkin(context)
+    val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
+
     views.setInt(
         R.id.widget_pet_container,
         "setBackgroundResource",
         if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
     )
+    views.setInt(
+        R.id.pet_hero_panel,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_panel_bg else R.drawable.widget_mascot_halo_bg
+    )
+    views.setInt(
+        R.id.carbs_pill,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_macro_bg else R.drawable.widget_macro_carbs_bg
+    )
+    views.setInt(
+        R.id.protein_pill,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_macro_bg else R.drawable.widget_macro_protein_bg
+    )
+    views.setInt(
+        R.id.fat_pill,
+        "setBackgroundResource",
+        if (isNothing) R.drawable.widget_nothing_macro_bg else R.drawable.widget_macro_fat_bg
+    )
+    views.setTextViewText(R.id.carbs_label, WidgetVisualRenderer.styledText("CARB", isNothing))
+    views.setTextViewText(R.id.protein_label, WidgetVisualRenderer.styledText("PROT", isNothing))
+    views.setTextViewText(R.id.fat_label, WidgetVisualRenderer.styledText("GRASSI", isNothing))
+    val labelColor = if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt()
+    views.setTextColor(R.id.carbs_label, labelColor)
+    views.setTextColor(R.id.protein_label, labelColor)
+    views.setTextColor(R.id.fat_label, labelColor)
+    views.setTextColor(R.id.carbs_text, if (isNothing) 0xFFD4A843.toInt() else 0xFFF59E0B.toInt())
+    views.setTextColor(R.id.protein_text, if (isNothing) 0xFF4A9E5C.toInt() else 0xFF22C55E.toInt())
+    views.setTextColor(R.id.fat_text, if (isNothing) 0xFF5B9BF6.toInt() else 0xFF06B6D4.toInt())
     
     // Clicking the widget opens Home (Dashboard)
     val appIntent = Intent(context, MainActivity::class.java).apply {
@@ -114,35 +162,86 @@ internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidg
         val effectiveTarget = targetCals + burned
         val isOverTarget = caloriesConsumed > effectiveTarget
 
-        views.setTextViewText(R.id.pet_hp_text, caloriesConsumed.toString())
-        views.setTextViewText(R.id.pet_target_text, if (burned > 0) "su $targetCals (+$burned) kcal" else "su $targetCals kcal")
-        views.setTextViewText(R.id.protein_text, "${proConsumed}g")
-        views.setTextViewText(R.id.carbs_text, "${carbConsumed}g")
-        views.setTextViewText(R.id.fat_text, "${fatConsumed}g")
+        views.setTextViewText(R.id.pet_hp_text, WidgetVisualRenderer.styledText(caloriesConsumed.toString(), isNothing))
+        views.setTextColor(
+            R.id.pet_hp_text,
+            when {
+                isOverTarget && isNothing -> 0xFFD71921.toInt()
+                isOverTarget -> 0xFFFF453A.toInt()
+                else -> 0xFFFFFFFF.toInt()
+            }
+        )
+        val targetLabel = if (burned > 0) "su $targetCals (+$burned) kcal" else "su $targetCals kcal"
+        views.setTextViewText(R.id.pet_target_text, WidgetVisualRenderer.styledText(targetLabel, isNothing))
+        views.setTextColor(R.id.pet_target_text, labelColor)
+
+        views.setTextViewText(R.id.protein_text, WidgetVisualRenderer.styledText("${proConsumed}g", isNothing))
+        views.setTextViewText(R.id.carbs_text, WidgetVisualRenderer.styledText("${carbConsumed}g", isNothing))
+        views.setTextViewText(R.id.fat_text, WidgetVisualRenderer.styledText("${fatConsumed}g", isNothing))
         views.setContentDescription(R.id.protein_text, "Proteine: $proConsumed grammi")
         views.setContentDescription(R.id.carbs_text, "Carboidrati: $carbConsumed grammi")
         views.setContentDescription(R.id.fat_text, "Grassi: $fatConsumed grammi")
-        if (isOverTarget) {
-            views.setTextViewText(R.id.pet_status_text, "ECCESSO")
-            views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFFD71921.toInt() else 0xFFFF453A.toInt())
-        } else if (caloriesConsumed == 0) {
-            views.setTextViewText(R.id.pet_status_text, "A DIGIUNO")
-            views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFF999999.toInt() else 0xFF8E8E93.toInt())
-        } else {
-            views.setTextViewText(R.id.pet_status_text, "IN TARGET")
-            views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFF4A9E5C.toInt() else 0xFF30D158.toInt())
+
+        when {
+            isOverTarget -> {
+                views.setTextViewText(R.id.pet_status_text, WidgetVisualRenderer.styledText("ECCESSO", isNothing))
+                views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFFD71921.toInt() else 0xFFFF453A.toInt())
+            }
+            caloriesConsumed == 0 -> {
+                views.setTextViewText(R.id.pet_status_text, WidgetVisualRenderer.styledText("A DIGIUNO", isNothing))
+                views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt())
+            }
+            else -> {
+                views.setTextViewText(R.id.pet_status_text, WidgetVisualRenderer.styledText("IN TARGET", isNothing))
+                views.setTextColor(R.id.pet_status_text, if (isNothing) 0xFF4A9E5C.toInt() else 0xFF30D158.toInt())
+            }
         }
         views.setContentDescription(R.id.pet_hp_text, "Calorie: $caloriesConsumed. Target: $effectiveTarget kcal.")
-        views.setImageViewResource(R.id.pet_image, R.drawable.foodlab_mascot_duo_widget)
 
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        val progressBitmap = WidgetVisualRenderer.renderCalorieProgressBar(
+            consumed = caloriesConsumed,
+            target = effectiveTarget,
+            isNothing = isNothing,
+            widthPx = canvasSizes.barWidthPx,
+            heightPx = canvasSizes.barHeightPx
+        )
+        views.setImageViewBitmap(R.id.pet_progress_bar, progressBitmap)
+
+        if (isNothing) {
+            val spriteBitmap = WidgetVisualRenderer.renderPocketOperatorSprite(
+                isOverLimit = isOverTarget,
+                hasData = caloriesConsumed > 0,
+                sizePx = canvasSizes.spriteSizePx
+            )
+            views.setImageViewBitmap(R.id.pet_image, spriteBitmap)
+        } else {
+            views.setImageViewResource(R.id.pet_image, R.drawable.foodlab_mascot_duo_widget)
+        }
+
+        WidgetVisualRenderer.applyWidgetViews(appWidgetManager, appWidgetId, views)
     } catch (e: Exception) {
-        views.setTextViewText(R.id.pet_status_text, "APRI APP")
-        views.setTextViewText(R.id.pet_hp_text, "—")
-        views.setTextViewText(R.id.pet_target_text, "Apri FoodLab")
-        views.setTextViewText(R.id.protein_text, "—")
-        views.setTextViewText(R.id.carbs_text, "—")
-        views.setTextViewText(R.id.fat_text, "—")
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        views.setTextViewText(R.id.pet_status_text, WidgetVisualRenderer.styledText("APRI APP", isNothing))
+        views.setTextViewText(R.id.pet_hp_text, WidgetVisualRenderer.styledText("—", isNothing))
+        views.setTextViewText(R.id.pet_target_text, WidgetVisualRenderer.styledText("Apri FoodLab", isNothing))
+        views.setTextViewText(R.id.protein_text, WidgetVisualRenderer.styledText("—", isNothing))
+        views.setTextViewText(R.id.carbs_text, WidgetVisualRenderer.styledText("—", isNothing))
+        views.setTextViewText(R.id.fat_text, WidgetVisualRenderer.styledText("—", isNothing))
+        val progressBitmap = WidgetVisualRenderer.renderCalorieProgressBar(
+            consumed = 0,
+            target = 2000,
+            isNothing = isNothing,
+            widthPx = canvasSizes.barWidthPx,
+            heightPx = canvasSizes.barHeightPx
+        )
+        views.setImageViewBitmap(R.id.pet_progress_bar, progressBitmap)
+        if (isNothing) {
+            views.setImageViewBitmap(
+                R.id.pet_image,
+                WidgetVisualRenderer.renderPocketOperatorSprite(false, false, canvasSizes.spriteSizePx)
+            )
+        } else {
+            views.setImageViewResource(R.id.pet_image, R.drawable.foodlab_mascot_duo_widget)
+        }
+        WidgetVisualRenderer.applyWidgetViews(appWidgetManager, appWidgetId, views)
     }
 }

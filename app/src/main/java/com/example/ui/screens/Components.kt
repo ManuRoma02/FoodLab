@@ -30,9 +30,25 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.SemanticsModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.invalidateSemantics
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Constraints
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import com.example.Routes
@@ -593,79 +609,138 @@ fun NavBarItem(
     }
 }
 
+private val ApplePressDownSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 800f
+)
+
+private val ApplePressUpSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 600f
+)
+
 fun Modifier.applePressEffect(
     pressedScale: Float = 0.96f,
     onClick: (() -> Unit)? = null
-): Modifier = composed {
-    val haptic = LocalHapticFeedback.current
-    val currentOnClick by rememberUpdatedState(onClick)
-    var isPressed by remember { mutableStateOf(false) }
+): Modifier = this then ApplePressElement(pressedScale = pressedScale, onClick = onClick)
 
-    // High performance GPU RenderThread press effect using graphicsLayer.
-    // Instant, snappy spring with zero bouncy oscillation avoids frame drops
-    // during simultaneous screen navigation or section filtering.
-    val scale = remember { Animatable(1.0f) }
+private data class ApplePressElement(
+    val pressedScale: Float,
+    val onClick: (() -> Unit)?
+) : ModifierNodeElement<ApplePressNode>() {
+    override fun create(): ApplePressNode = ApplePressNode(pressedScale, onClick)
 
-    LaunchedEffect(isPressed) {
-        if (isPressed) {
-            scale.animateTo(
-                targetValue = pressedScale,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = 800f
-                )
-            )
-        } else {
-            scale.animateTo(
-                targetValue = 1.0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = 600f
-                )
-            )
-        }
+    override fun update(node: ApplePressNode) {
+        node.update(pressedScale, onClick)
     }
 
-    val scaleModifier = this.graphicsLayer {
-        this.scaleX = scale.value
-        this.scaleY = scale.value
+    override fun InspectorInfo.inspectableProperties() {
+        name = "applePressEffect"
+        properties["pressedScale"] = pressedScale
+        properties["hasOnClick"] = onClick != null
     }
+}
 
-    if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val interactionPressed by interactionSource.collectIsPressedAsState()
+private class ApplePressNode(
+    private var pressedScale: Float,
+    private var onClick: (() -> Unit)?
+) : DelegatingNode(),
+    LayoutModifierNode,
+    SemanticsModifierNode,
+    CompositionLocalConsumerModifierNode {
 
-        LaunchedEffect(interactionPressed) {
-            isPressed = interactionPressed
-        }
+    private val scale = Animatable(1.0f)
+    private var lastPressed = false
+    private var animJob: kotlinx.coroutines.Job? = null
 
-        scaleModifier.clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                currentOnClick?.invoke()
-            }
-        )
-    } else {
-        // Passive observation mode: monitors pointer state via PointerEventPass.Final
-        // without intercepting or consuming scroll gestures or conflicting with child clickables
-        scaleModifier.pointerInput(Unit) {
-            awaitPointerEventScope {
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Final)
-                        val down = event.changes.firstOrNull { it.pressed }
-                        if (down != null) {
-                            val isScroll = event.changes.any { it.isConsumed }
-                            isPressed = !isScroll
-                        } else {
-                            isPressed = false
-                        }
+    private val pointerInputNode = delegate(
+        SuspendingPointerInputModifierNode {
+            if (onClick != null) {
+                detectTapGestures(
+                    onPress = {
+                        setPressed(true)
+                        tryAwaitRelease()
+                        setPressed(false)
+                    },
+                    onTap = {
+                        currentValueOf(LocalHapticFeedback)
+                            .performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick?.invoke()
                     }
-                } finally {
-                    isPressed = false
+                )
+            } else {
+                awaitPointerEventScope {
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Final)
+                            val down = event.changes.firstOrNull { it.pressed }
+                            if (down != null) {
+                                val isScroll = event.changes.any { it.isConsumed }
+                                setPressed(!isScroll)
+                            } else {
+                                setPressed(false)
+                            }
+                        }
+                    } finally {
+                        setPressed(false)
+                    }
                 }
+            }
+        }
+    )
+
+    private fun setPressed(pressed: Boolean) {
+        if (lastPressed == pressed) return
+        lastPressed = pressed
+        if (!isAttached) return
+        animJob?.cancel()
+        animJob = coroutineScope.launch {
+            val target = if (pressed) pressedScale else 1.0f
+            val spec = if (pressed) ApplePressDownSpring else ApplePressUpSpring
+            scale.animateTo(targetValue = target, animationSpec = spec)
+        }
+    }
+
+    fun update(newPressedScale: Float, newOnClick: (() -> Unit)?) {
+        val modeChanged = (onClick == null) != (newOnClick == null)
+        pressedScale = newPressedScale
+        onClick = newOnClick
+        if (modeChanged) {
+            pointerInputNode.resetPointerInputHandler()
+            invalidateSemantics()
+        }
+    }
+
+    override fun onDetach() {
+        lastPressed = false
+        animJob?.cancel()
+        animJob = null
+        super.onDetach()
+    }
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
+        }
+    }
+
+    override fun SemanticsPropertyReceiver.applySemantics() {
+        val clickHandler = onClick
+        if (clickHandler != null) {
+            role = Role.Button
+            onClick {
+                currentValueOf(LocalHapticFeedback)
+                    .performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                clickHandler()
+                true
             }
         }
     }

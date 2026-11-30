@@ -8,7 +8,7 @@
     android:orientation="vertical"
     android:padding="7dp">
 
-    <!-- Top Header Row: Icon + Title + Modern Refresh Button -->
+    <!-- Top Header Row: Icon + Title + Refresh Pill -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -16,13 +16,15 @@
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="14dp"
-            android:layout_height="14dp"
+            android:id="@+id/pedometer_icon"
+            android:layout_width="13dp"
+            android:layout_height="13dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_widget_steps"
             android:tint="#FF9500" />
 
         <TextView
+            android:id="@+id/pedometer_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="5dp"
@@ -30,11 +32,11 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
-            android:letterSpacing="0.06"
+            android:letterSpacing="0.08"
             android:maxLines="1"
             android:text="PASSI"
-            android:textColor="#8E8E93"
-            android:textSize="11sp"
+            android:textColor="#98989F"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <FrameLayout
@@ -45,15 +47,16 @@
             android:padding="4dp">
 
             <ImageView
+                android:id="@+id/pedometer_refresh_icon"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:contentDescription="@string/widget_refresh_steps"
                 android:src="@drawable/ic_widget_refresh"
-                android:tint="#8E8E93" />
+                android:tint="#98989F" />
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Center Hero: Apple Fitness Ring -->
+    <!-- Center Hero: Apple Fitness Ring / Nothing 32-Tick Glyph Dial -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -70,8 +73,16 @@
             android:progress="0"
             android:progressDrawable="@drawable/circular_progress_widget" />
 
+        <ImageView
+            android:id="@+id/steps_ring_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
         <LinearLayout
-            android:layout_width="56dp"
+            android:layout_width="54dp"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
             android:gravity="center"
@@ -81,8 +92,8 @@
                 android:id="@+id/steps_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:autoSizeMaxTextSize="16sp"
-                android:autoSizeMinTextSize="10sp"
+                android:autoSizeMaxTextSize="20sp"
+                android:autoSizeMinTextSize="9sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
                 android:ellipsize="end"
@@ -96,14 +107,16 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/steps_unit_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
+                android:letterSpacing="0.04"
                 android:maxLines="1"
                 android:text="passi"
-                android:textColor="#8E8E93"
-                android:textSize="9sp" />
+                android:textColor="#98989F"
+                android:textSize="8sp" />
         </LinearLayout>
     </RelativeLayout>
 
@@ -114,7 +127,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:autoSizeMaxTextSize="10sp"
-        android:autoSizeMinTextSize="7sp"
+        android:autoSizeMinTextSize="6sp"
         android:autoSizeStepGranularity="1sp"
         android:autoSizeTextType="uniform"
         android:ellipsize="end"
@@ -123,6 +136,6 @@
         android:includeFontPadding="false"
         android:maxLines="1"
         android:text="Obiettivo: 10.000"
-        android:textColor="#8E8E93"
-        android:textSize="10sp" />
+        android:textColor="#98989F"
+        android:textSize="9sp" />
 </LinearLayout>
