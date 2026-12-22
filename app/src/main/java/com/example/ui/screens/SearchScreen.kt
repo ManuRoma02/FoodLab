@@ -1128,9 +1128,9 @@ fun SearchScreen(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(AppSpacing.Default)
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
         )
     }
 
@@ -1141,7 +1141,7 @@ fun SearchScreen(
             onSave = { newGrams ->
                 dashboardViewModel.updateMealQuantity(meal, newGrams)
                 viewModel.updateMealQuantity(meal, newGrams)
-                android.widget.Toast.makeText(context, "Quantità aggiornata a ${newGrams}g", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, "Aggiornato a ${newGrams}g", android.widget.Toast.LENGTH_SHORT).show()
                 mealToEdit = null
             },
             onDelete = {
@@ -1176,7 +1176,7 @@ fun SearchScreen(
                         minHeight = 48.dp
                     )
                     NothingPillButton(
-                        text = "SALVA",
+                        text = "SALVA COMBO",
                         onClick = {
                             if (templateNameInput.isNotBlank()) {
                                 soundManager.playSound("coin")
@@ -1257,7 +1257,7 @@ fun SearchScreen(
                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                                 shape = RoundedCornerShape(dialogInnerRadius)
                             ) {
-                                Text("SALVA")
+                                Text("Salva combinazione")
                             }
                         }
                     }
@@ -1912,7 +1912,7 @@ private fun SearchFoodRow(
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 soundManager.playSound("coin")
                 onQuickLog(food, currentDate, mealType)
-                android.widget.Toast.makeText(context, "${food.name} aggiunto a ${mealType.lowercase()}", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, "${food.name} aggiunto", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }

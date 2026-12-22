@@ -413,9 +413,9 @@ fun RecipesScreen(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(AppSpacing.Default)
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
         )
     }
 }

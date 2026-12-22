@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -1042,9 +1043,9 @@ private fun HealthSettingsTab() {
             val isAuthorized = hcManager.checkPermissionsGranted()
             if (isAuthorized || granted.isNotEmpty()) {
                 hcManager.syncDailyData()
-                Toast.makeText(context, "Google Health Connect connesso!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Health Connect connesso", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(context, "Permessi Health Connect non concessi", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Permessi negati", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -1168,7 +1169,7 @@ private fun HealthSettingsTab() {
                                             }
                                             com.example.util.WidgetUpdater.updateAllWidgets(context)
                                         }
-                                        Toast.makeText(context, "Dati sincronizzati!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Sincronizzato", Toast.LENGTH_SHORT).show()
                                     } else {
                                         Toast.makeText(context, "Errore di sincronizzazione", Toast.LENGTH_SHORT).show()
                                     }
@@ -1345,25 +1346,30 @@ private fun AppearanceSettingsTab() {
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Preferenze di Sistema")
         IosGroupCard {
+            val onSoundToggle: (Boolean) -> Unit = remember(haptic, soundManager, preferencesManager) {
+                { checked ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    soundManager.playSound("click")
+                    preferencesManager.setSoundEnabled(checked)
+                }
+            }
             IosSettingsRow(
                 icon = Icons.AutoMirrored.Filled.VolumeUp,
                 iconBg = MaterialTheme.colorScheme.primary,
                 title = "Effetti Sonori",
                 subtitle = "Feedback audio alle interazioni",
+                modifier = Modifier.toggleable(
+                    value = soundEffectsEnabled,
+                    role = Role.Switch,
+                    onValueChange = onSoundToggle
+                ),
                 trailing = {
-                    val onSoundToggle: (Boolean) -> Unit = remember(haptic, soundManager, preferencesManager) {
-                        { checked ->
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            soundManager.playSound("click")
-                            preferencesManager.setSoundEnabled(checked)
-                        }
-                    }
                     if (isNothing) {
-                        NothingSwitch(checked = soundEffectsEnabled, onCheckedChange = onSoundToggle)
+                        NothingSwitch(checked = soundEffectsEnabled, onCheckedChange = null)
                     } else {
                         Switch(
                             checked = soundEffectsEnabled,
-                            onCheckedChange = onSoundToggle,
+                            onCheckedChange = null,
                             colors = SwitchDefaults.colors(
                                 checkedTrackColor = if (isNeo) NeoBrutalMint else MaterialTheme.macroColors.protein
                             )
@@ -1372,29 +1378,34 @@ private fun AppearanceSettingsTab() {
                 }
             )
 
+            val onStepsToggle: (Boolean) -> Unit = remember(haptic, soundManager, preferencesManager) {
+                { checked ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    soundManager.playSound("click")
+                    if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        activityPermissionLauncher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                    } else {
+                        preferencesManager.setSyncSteps(checked)
+                    }
+                }
+            }
             IosSettingsRow(
                 icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                 iconBg = MaterialTheme.macroColors.protein,
                 title = "Sensore Passi",
                 subtitle = "Contapassi integrato in background",
+                modifier = Modifier.toggleable(
+                    value = syncStepsEnabled,
+                    role = Role.Switch,
+                    onValueChange = onStepsToggle
+                ),
                 trailing = {
-                    val onStepsToggle: (Boolean) -> Unit = remember(haptic, soundManager, preferencesManager) {
-                        { checked ->
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            soundManager.playSound("click")
-                            if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                activityPermissionLauncher.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
-                            } else {
-                                preferencesManager.setSyncSteps(checked)
-                            }
-                        }
-                    }
                     if (isNothing) {
-                        NothingSwitch(checked = syncStepsEnabled, onCheckedChange = onStepsToggle)
+                        NothingSwitch(checked = syncStepsEnabled, onCheckedChange = null)
                     } else {
                         Switch(
                             checked = syncStepsEnabled,
-                            onCheckedChange = onStepsToggle,
+                            onCheckedChange = null,
                             colors = SwitchDefaults.colors(
                                 checkedTrackColor = if (isNeo) NeoBrutalMint else MaterialTheme.macroColors.protein
                             )
@@ -1403,30 +1414,35 @@ private fun AppearanceSettingsTab() {
                 }
             )
 
+            val onNotifToggle: (Boolean) -> Unit = remember(haptic, soundManager, preferencesManager, context) {
+                { checked ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    soundManager.playSound("click")
+                    if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        preferencesManager.setNotificationsEnabled(checked)
+                        NotificationScheduler.scheduleReminders(context, checked)
+                    }
+                }
+            }
             IosSettingsRow(
                 icon = Icons.Default.Notifications,
                 iconBg = MaterialTheme.macroColors.calories,
                 title = "Promemoria Notifiche",
                 subtitle = "Avvisi per la registrazione dei pasti",
+                modifier = Modifier.toggleable(
+                    value = notificationsEnabled,
+                    role = Role.Switch,
+                    onValueChange = onNotifToggle
+                ),
                 trailing = {
-                    val onNotifToggle: (Boolean) -> Unit = remember(haptic, soundManager, preferencesManager, context) {
-                        { checked ->
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            soundManager.playSound("click")
-                            if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                preferencesManager.setNotificationsEnabled(checked)
-                                NotificationScheduler.scheduleReminders(context, checked)
-                            }
-                        }
-                    }
                     if (isNothing) {
-                        NothingSwitch(checked = notificationsEnabled, onCheckedChange = onNotifToggle)
+                        NothingSwitch(checked = notificationsEnabled, onCheckedChange = null)
                     } else {
                         Switch(
                             checked = notificationsEnabled,
-                            onCheckedChange = onNotifToggle,
+                            onCheckedChange = null,
                             colors = SwitchDefaults.colors(
                                 checkedTrackColor = if (isNeo) NeoBrutalMint else MaterialTheme.macroColors.protein
                             )
@@ -1532,7 +1548,7 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
                     shape = RoundedCornerShape(AppleCornerRadiusSmall),
                     modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 ) {
-                    Text("ELIMINA ORA", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text("Elimina tutti i dati", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
             },
             dismissButton = { dismiss ->
@@ -1635,7 +1651,7 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
                     shape = RoundedCornerShape(AppleCornerRadiusSmall),
                     modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 ) {
-                    Text("HO CAPITO", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text("Chiudi termini", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
             }
         )

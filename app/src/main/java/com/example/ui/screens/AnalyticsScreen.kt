@@ -23,6 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -1666,7 +1667,11 @@ private fun CustomizationBottomSheet(
                         .clip(RoundedCornerShape(if (isNothing) NothingCornerRadiusCompact else AppleCornerRadiusSmall))
                         .background(if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.surfaceContainerHighest)
                         .then(if (isNothing) Modifier.border(1.dp, NothingBorderVisible, RoundedCornerShape(NothingCornerRadiusCompact)) else Modifier)
-                        .applePressEffect(pressedScale = 0.97f) { prefsManager.setCardVisibility(key, !checked) }
+                        .toggleable(
+                            value = checked,
+                            role = Role.Switch,
+                            onValueChange = { prefsManager.setCardVisibility(key, it) }
+                        )
                         .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -1678,12 +1683,12 @@ private fun CustomizationBottomSheet(
                     if (isNothing) {
                         NothingSwitch(
                             checked = checked,
-                            onCheckedChange = { prefsManager.setCardVisibility(key, it) }
+                            onCheckedChange = null
                         )
                     } else {
                         Switch(
                             checked = checked,
-                            onCheckedChange = { prefsManager.setCardVisibility(key, it) },
+                            onCheckedChange = null,
                             modifier = Modifier.defaultMinSize(minWidth = AppSpacing.Macro, minHeight = AppSpacing.Macro)
                         )
                     }

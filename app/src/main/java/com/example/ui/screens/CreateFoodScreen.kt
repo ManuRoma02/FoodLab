@@ -382,7 +382,7 @@ fun CreateFoodScreen(
             barcodeText.trim()
         )
         soundManager.playSound("coin")
-        android.widget.Toast.makeText(context, "${name.trim()} salvato nei tuoi alimenti", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, "${name.trim()} salvato", android.widget.Toast.LENGTH_SHORT).show()
         onNavigateBack()
     }
 

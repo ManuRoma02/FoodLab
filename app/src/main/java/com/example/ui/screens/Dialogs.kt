@@ -557,7 +557,7 @@ fun LogWeightDialog(
                     minHeight = 48.dp
                 )
                 NothingPillButton(
-                    text = "SALVA",
+                    text = "SALVA PESO",
                     onClick = { submitWeight() },
                     isPrimary = true,
                     modifier = Modifier.weight(1f),
@@ -642,7 +642,7 @@ fun LogWeightDialog(
                             .defaultMinSize(minHeight = 48.dp),
                         shape = RoundedCornerShape(innerRadius)
                     ) {
-                        Text("SALVA", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("Salva peso", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
                 }
             }
@@ -863,7 +863,7 @@ fun EditMealEntryDialog(
                         minHeight = 50.dp
                     )
                     NothingPillButton(
-                        text = "SALVA",
+                        text = "SALVA MODIFICHE",
                         onClick = { submitEdit() },
                         isPrimary = true,
                         modifier = Modifier.weight(0.56f),

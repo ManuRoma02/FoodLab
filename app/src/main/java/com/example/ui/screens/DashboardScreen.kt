@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -491,7 +492,7 @@ fun DashboardScreen(
                                 if (isNothing) {
                                     inlineStatusMessage = "LOGGED: ${food.name}"
                                 } else {
-                                    android.widget.Toast.makeText(context, "${food.name} registrato in ${com.example.util.MealTypes.displayName(mealType).lowercase()}", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, "${food.name} aggiunto", android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             },
                             onDeleteMeal = onDeleteMealWithUndo
@@ -529,9 +530,9 @@ fun DashboardScreen(
         if (isNothing && inlineStatusMessage != null) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = AppSpacing.Macro + AppSpacing.Medium)
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = AppSpacing.Tight)
                     .clip(NothingPillShape)
                     .background(NothingSurface)
                     .border(1.dp, NothingBorderVisible, NothingPillShape)
@@ -547,10 +548,9 @@ fun DashboardScreen(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = AppSpacing.Default)
-                .padding(bottom = AppSpacing.Macro + AppSpacing.Medium)
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
         ) { snackbarData ->
             val snackbarShape = when {
                 isNothing -> NothingPillShape

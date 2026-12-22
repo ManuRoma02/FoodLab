@@ -1,9 +1,9 @@
 {
-  "versionCode": 58,
-  "versionName": "1.0.58",
+  "versionCode": 59,
+  "versionName": "1.0.59",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Widget Moderni (4 Temi)**: eliminati i box nidificati su tutti e 4 i widget (**Calorie**, **Pet & Macro**, **Passi**, **Quick Add**) con superficie **OLED** sfumata, pill **macro borderless** e supporto completo a **Apple**, **Nothing OS**, **Neo-Brutalism** e **Bento Craft**\n• **Fix Passi Widget**: rimosso il riquadro grigio **48dp** sovrapposto all'anello dei **Passi** (ora icona circolare pulita)\n• **Fix Gesture Bar & Tendine**: corretti i margini inferiori su **CurtainModalOverlay**, **ModalBottomSheet** e schermate full-screen (**Crea Cibo**, **Crea Ricetta**, **Ricerca**), più animazione di chiusura inversa su **Settings** e target **48dp** ovunque",
+  "changelog": "• **Azioni Chiare & Copy Pulito**: etichette **specifiche** su tutti i dialog/form (**Salva peso**, **Salva ricetta**, **Salva combo**, **Elimina tutti i dati**) e toast più **concisi**\n• **Toggle Intera Riga**: **whole-row tap** con accessibilità **Role.Switch** e zero doppi toggle su **Impostazioni** e **Analytics**\n• **CTA in Basso & Loading Smart**: **Salva ricetta** full-width sopra la gesture bar, **Snackbar in alto**, skeleton ritardato **200ms** (zero flash) ed **ETA** sul download **OTA**",
   "releaseDate": "2026-12-22",
   "forceUpdate": false,
-  "sha256": "da93ff774c0ae5cf2479f7199a72929bafdf238f47b4c82dfb2cc3867ed011e2"
+  "sha256": "51d57dcb04f6d6a96fac5066b0793bb71afbead64214b33a4b56723d6a2df77e"
 }

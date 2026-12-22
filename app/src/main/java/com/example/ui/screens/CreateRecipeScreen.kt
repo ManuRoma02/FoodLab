@@ -253,23 +253,13 @@ fun CreateRecipeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
-            .safeBottomInsetPadding(includeIme = true)
     ) {
-        // Header Bar
+        // Header Bar (Cancel/Back top-left only; primary CTA anchored full-width at bottom)
         if (isNothing) {
             NothingScreenTopBar(
                 title = "Nuova Ricetta",
                 subtitle = "RECIPE BUILDER",
-                onBackClick = onNavigateBack,
-                trailingAction = {
-                    NothingPillButton(
-                        text = if (isSaving) "SALVA..." else "SALVA",
-                        onClick = { handleSave() },
-                        enabled = isSaveEnabled && !isSaving,
-                        isPrimary = true,
-                        minHeight = 48.dp
-                    )
-                }
+                onBackClick = onNavigateBack
             )
         } else {
             Surface(
@@ -280,7 +270,7 @@ fun CreateRecipeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
@@ -293,7 +283,7 @@ fun CreateRecipeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Chiudi",
+                            contentDescription = "Annulla",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -306,25 +296,6 @@ fun CreateRecipeScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = AppSpacing.Tight)
                     )
-
-                    Button(
-                        onClick = { handleSave() },
-                        enabled = isSaveEnabled && !isSaving,
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .applePressEffect(pressedScale = 0.97f),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                        contentPadding = PaddingValues(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
-                    ) {
-                        Text(
-                            text = if (isSaving) "Salva..." else "Salva",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
                 }
             }
         }
@@ -332,7 +303,8 @@ fun CreateRecipeScreen(
         // Scrollable Body
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Default),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
@@ -702,6 +674,50 @@ fun CreateRecipeScreen(
                     selectedIngredients = selectedIngredients + (food to 100)
                 }
             )
+        }
+
+        // Full-width primary CTA anchored above Android gesture bar & keyboard
+        Surface(
+            color = if (isNothing) NothingBlack else MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = if (isNothing) 0.dp else 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .safeBottomInsetPadding(extra = AppSpacing.Tight, includeIme = true)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
+            ) {
+                if (isNothing) {
+                    NothingPillButton(
+                        text = if (isSaving) "SALVATAGGIO..." else "SALVA RICETTA",
+                        onClick = { handleSave() },
+                        enabled = isSaveEnabled && !isSaving,
+                        isPrimary = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        minHeight = 48.dp
+                    )
+                } else {
+                    Button(
+                        onClick = { handleSave() },
+                        enabled = isSaveEnabled && !isSaving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .applePressEffect(pressedScale = 0.97f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
+                    ) {
+                        Text(
+                            text = if (isSaving) "Salvataggio..." else "Salva ricetta",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+            }
         }
     }
 }

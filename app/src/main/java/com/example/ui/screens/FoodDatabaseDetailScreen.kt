@@ -330,6 +330,18 @@ fun FoodDatabaseDetailScreen(
     val isNothing = MaterialTheme.isNothingOs
 
     if (isLoading) {
+        val showDelayedSkeleton by produceState(initialValue = false, isLoading) {
+            kotlinx.coroutines.delay(200)
+            value = true
+        }
+        if (!showDelayedSkeleton) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
+            )
+            return
+        }
         if (isNothing) {
             Box(
                 modifier = Modifier

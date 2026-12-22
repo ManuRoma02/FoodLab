@@ -215,6 +215,22 @@ fun FoodDetailScreen(
     val isNothing = MaterialTheme.isNothingOs
 
     if (currentFood == null) {
+        val showDelayedSkeleton by produceState(initialValue = false, isFoodLoading) {
+            if (isFoodLoading) {
+                kotlinx.coroutines.delay(200)
+                value = true
+            } else {
+                value = false
+            }
+        }
+        if (isFoodLoading && !showDelayedSkeleton) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
+            )
+            return
+        }
         if (isNothing) {
             Column(
                 modifier = Modifier
@@ -712,7 +728,7 @@ fun FoodDetailScreen(
                                 soundManager.playSound("coin")
                                 val gramsToLog = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
                                 viewModel.addMealEntry(currentFood, gramsToLog, mealType, currentDate)
-                                android.widget.Toast.makeText(context, "${currentFood.name} registrato in ${MealTypes.displayName(mealType).lowercase()}!", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, "${currentFood.name} aggiunto", android.widget.Toast.LENGTH_SHORT).show()
                                 onMealLogged()
                             },
                             isPrimary = true,
@@ -1143,7 +1159,7 @@ fun FoodDetailScreen(
                         soundManager.playSound("coin")
                         val gramsToLog = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
                         viewModel.addMealEntry(currentFood, gramsToLog, mealType, currentDate)
-                        android.widget.Toast.makeText(context, "${currentFood.name} registrato in ${MealTypes.displayName(mealType).lowercase()}!", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, "${currentFood.name} aggiunto", android.widget.Toast.LENGTH_SHORT).show()
                         onMealLogged()
                     },
                     enabled = !isSubmitting && quantity.isFinite() && totalGrams in 1f..5_000f,

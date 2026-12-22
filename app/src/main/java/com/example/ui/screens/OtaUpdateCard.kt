@@ -630,10 +630,17 @@ fun OtaUpdateCard(
                             }
 
                             if (targetState.totalBytes > 0) {
+                                val downloadStartMs = remember(targetState.totalBytes) { System.currentTimeMillis() }
                                 val downloadedMb = targetState.downloadedBytes.toFloat() / (1024f * 1024f)
                                 val totalMb = targetState.totalBytes.toFloat() / (1024f * 1024f)
+                                val elapsedSec = ((System.currentTimeMillis() - downloadStartMs).coerceAtLeast(1L)) / 1000f
+                                val etaText = if (targetState.progress > 0.03f && targetState.progress < 0.99f && elapsedSec > 0.5f) {
+                                    val speedBps = targetState.downloadedBytes.toFloat() / elapsedSec
+                                    val remSec = if (speedBps > 1f) ((targetState.totalBytes - targetState.downloadedBytes) / speedBps).toInt().coerceAtLeast(1) else 0
+                                    if (remSec > 0) " • ~${remSec}s rimasti" else ""
+                                } else ""
                                 Text(
-                                    text = String.format(Locale.US, "%.1f MB / %.1f MB", downloadedMb, totalMb),
+                                    text = String.format(Locale.US, "%.1f MB / %.1f MB%s", downloadedMb, totalMb, etaText),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = if (isNothing) NothingMonoFontFamily else null
                                     ).tabular,
