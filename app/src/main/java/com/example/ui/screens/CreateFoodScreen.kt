@@ -180,31 +180,12 @@ fun CreateFoodScreen(
 
     fun startQrScanner() {
         soundManager.playSound("click")
-        try {
-            val options = GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(
-                    Barcode.FORMAT_QR_CODE,
-                    Barcode.FORMAT_EAN_13,
-                    Barcode.FORMAT_EAN_8,
-                    Barcode.FORMAT_UPC_A,
-                    Barcode.FORMAT_UPC_E,
-                    Barcode.FORMAT_CODE_128
-                )
-                .enableAutoZoom()
-                .build()
-            val scanner = GmsBarcodeScanning.getClient(context, options)
-            scanner.startScan()
-                .addOnSuccessListener { barcode ->
-                    barcode.rawValue?.let { rawCode ->
-                        handleBarcodeLookup(rawCode)
-                    }
-                }
-                .addOnFailureListener {
-                    barcodeStatusMessage = "Scansione annullata o non supportata su questo dispositivo."
-                }
-        } catch (e: Exception) {
-            barcodeStatusMessage = "Compila manualmente il codice a barre."
-        }
+        launchGmsBarcodeScan(
+            context = context,
+            tag = "CreateFoodScreen",
+            onBarcode = { rawCode -> handleBarcodeLookup(rawCode) },
+            onError = { message -> barcodeStatusMessage = message }
+        )
     }
 
     // Calculated values normalized per 100g

@@ -22,7 +22,6 @@
 
 # Moshi Generated JSON Adapters & Models
 -keep class com.example.data.**JsonAdapter { *; }
--keep class * extends com.squareup.moshi.JsonAdapter { *; }
 -keep @com.squareup.moshi.JsonClass class * { *; }
 -keepclassmembers class * {
     @com.squareup.moshi.Json *;
@@ -39,4 +38,10 @@
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+
+# Google Play Services Code Scanner & ML Kit ModuleInstall
+-keep class com.google.mlkit.vision.codescanner.** { *; }
+-keep class com.google.mlkit.common.MlKitException { *; }
+-keep class com.google.android.gms.common.moduleinstall.** { *; }
+-keep class com.google.android.gms.internal.mlkit_code_scanner.** { *; }
 

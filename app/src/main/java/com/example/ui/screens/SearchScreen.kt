@@ -270,41 +270,19 @@ fun SearchScreen(
     }
 
     fun startCameraScan() {
-        try {
-            val options = GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(
-                    Barcode.FORMAT_QR_CODE,
-                    Barcode.FORMAT_EAN_13,
-                    Barcode.FORMAT_EAN_8,
-                    Barcode.FORMAT_UPC_A,
-                    Barcode.FORMAT_UPC_E,
-                    Barcode.FORMAT_CODE_128
-                )
-                .enableAutoZoom()
-                .build()
-            val scanner = GmsBarcodeScanning.getClient(context, options)
-            scanner.startScan()
-                .addOnSuccessListener { barcode ->
-                    val rawValue = barcode.rawValue
-                    if (!rawValue.isNullOrBlank()) {
-                        lookupBarcode(rawValue)
-                    }
-                }
-                .addOnFailureListener { e ->
-                    Log.w(SCREEN_TAG, "GMS barcode scan failed or cancelled", e)
-                    val message = e.message.orEmpty()
-                    if (message.contains("cancel", ignoreCase = true) || message.contains("16", ignoreCase = true)) {
-                        // User cancelled scan normally, do not display error dialog
-                    } else {
-                        scanError = "Scansione con fotocamera non disponibile. Puoi inserire il codice a barre manualmente qui sotto."
-                        showScannerDialog = true
-                    }
-                }
-        } catch (e: Exception) {
-            Log.w(SCREEN_TAG, "GMS scanner initiation failed", e)
-            scanError = "Scansione non supportata su questo dispositivo. Inserisci il codice a barre manualmente."
-            showScannerDialog = true
-        }
+        launchGmsBarcodeScan(
+            context = context,
+            tag = SCREEN_TAG,
+            onBarcode = { rawValue -> lookupBarcode(rawValue) },
+            onError = { message ->
+                scanError = message
+                showScannerDialog = true
+            }
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        prefetchBarcodeScannerModule(context, SCREEN_TAG)
     }
 
     val isNothing = MaterialTheme.isNothingOs
