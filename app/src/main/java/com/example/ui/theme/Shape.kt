@@ -2,7 +2,27 @@ package com.example.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * Concentric corner radius formula: inner = max(outer - border - padding, outer / 2).
+ */
+fun concentricCornerRadius(
+    outerRadius: Dp,
+    padding: Dp,
+    borderWidth: Dp = 0.dp
+): Dp = maxOf(outerRadius - borderWidth - padding, outerRadius / 2f)
+
+object AppSpacing {
+    val Micro = 4.dp
+    val Tight = 8.dp
+    val Default = 16.dp
+    val Medium = 24.dp
+    val Section = 32.dp
+    val Macro = 48.dp
+    val ButtonVertical = 10.dp
+}
 
 // Apple Standard Corner Radii
 val AppleCornerRadiusSmall = 10.dp

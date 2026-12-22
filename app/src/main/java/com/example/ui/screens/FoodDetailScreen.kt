@@ -1,109 +1,59 @@
 package com.example.ui.screens
 
-import kotlin.math.roundToInt
-import androidx.compose.foundation.Image
-import android.util.Log
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.activity.compose.BackHandler
-import com.example.R
-import com.example.ui.theme.macroColors
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LocalCafe
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EggAlt
-import androidx.compose.material.icons.filled.LunchDining
-import androidx.compose.material.icons.filled.BakeryDining
-import androidx.compose.material.icons.filled.DinnerDining
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Cookie
-import androidx.compose.material.icons.filled.Icecream
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.DailyTarget
-import com.example.data.MealEntry
+import com.example.R
+import com.example.data.FoodItem
+import com.example.data.FoodPortion
 import com.example.ui.DashboardViewModel
 import com.example.ui.FoodSearchViewModel
-import com.example.ui.SettingsViewModel
-import com.example.util.MealTypes
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.drawText
-import java.util.Locale
-import java.util.Calendar
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.ImeAction
-import com.example.data.FoodItem
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.input.pointer.pointerInput
+import com.example.ui.PedometerViewModel
+import com.example.ui.SessionManager
+import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.AppleCornerRadiusCard
+import com.example.ui.theme.NeoBrutalCornerRadiusCard
 import com.example.ui.theme.NothingBlack
 import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingBorderVisible
@@ -124,42 +74,57 @@ import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingTechnicalChip
 import com.example.ui.theme.NothingTechnicalShape
 import com.example.ui.theme.NothingTextDisplay
-import com.example.ui.theme.NothingTextPrimary
 import com.example.ui.theme.NothingTextSecondary
-import com.example.ui.theme.NothingTypeScale
 import com.example.ui.theme.NothingTextField
+import com.example.ui.theme.NothingTypeScale
+import com.example.ui.theme.concentricCornerRadius
+import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.macroColors
+import com.example.ui.theme.tabular
+import com.example.util.LocalPreferencesManager
+import com.example.util.LocalSoundManager
+import com.example.util.MealTypes
+import com.example.util.NutritionCalculator
+import com.example.util.StepCounterStore
+import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 
 private val GRAM_QUICK_PRESETS = listOf(50f, 80f, 100f, 150f, 200f)
 private val PORTION_QUICK_PRESETS = listOf(0.5f, 1f, 1.5f, 2f)
 
 private data class FoodDetailLoadState(
     val food: FoodItem? = null,
-    val portions: List<com.example.data.FoodPortion> = emptyList(),
+    val portions: List<FoodPortion> = emptyList(),
     val isLoading: Boolean = true
 )
 
 @Composable
 fun FoodDetailScreen(
     viewModel: FoodSearchViewModel,
-    dashboardViewModel: com.example.ui.DashboardViewModel,
-    pedometerViewModel: com.example.ui.PedometerViewModel,
+    dashboardViewModel: DashboardViewModel,
+    pedometerViewModel: PedometerViewModel,
     foodId: Int,
     currentDate: String,
     mealType: String,
     onNavigateBack: () -> Unit,
     onMealLogged: () -> Unit = onNavigateBack
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val soundManager = com.example.util.LocalSoundManager.current
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val soundManager = LocalSoundManager.current
     val dailyTarget by dashboardViewModel.dailyTarget.collectAsStateWithLifecycle()
     val dailyMeals by dashboardViewModel.dailyMeals.collectAsStateWithLifecycle()
     val latestWeight by dashboardViewModel.latestWeight.collectAsStateWithLifecycle()
 
     val liveSteps by pedometerViewModel.steps.collectAsStateWithLifecycle()
-    val preferencesManager = com.example.util.LocalPreferencesManager.current
+    val preferencesManager = LocalPreferencesManager.current
     val syncStepsEnabled by preferencesManager.syncSteps.collectAsStateWithLifecycle()
-    val isDateToday = remember(currentDate) { com.example.ui.SessionManager.isToday(currentDate) }
+    val isDateToday = remember(currentDate) { SessionManager.isToday(currentDate) }
     val savedStepsForDate by produceState(
         initialValue = 0,
         isDateToday,
@@ -168,7 +133,7 @@ fun FoodDetailScreen(
     ) {
         value = if (!isDateToday && syncStepsEnabled) {
             withContext(Dispatchers.IO) {
-                com.example.util.StepCounterStore.savedSteps(context, currentDate)
+                StepCounterStore.savedSteps(context, currentDate)
             }
         } else {
             0
@@ -177,7 +142,7 @@ fun FoodDetailScreen(
     val steps = if (isDateToday) liveSteps else savedStepsForDate
     
     val caloriesBurned = remember(steps, latestWeight) {
-        com.example.util.NutritionCalculator.calculateCaloriesBurned(steps, latestWeight?.weightKg)
+        NutritionCalculator.calculateCaloriesBurned(steps, latestWeight?.weightKg)
     }
     LaunchedEffect(currentDate) {
         dashboardViewModel.setDate(currentDate)
@@ -212,11 +177,11 @@ fun FoodDetailScreen(
     val portions = detailState.portions
 
     val selectablePortions = remember(food, portions) {
-        val list = mutableListOf<com.example.data.FoodPortion>()
-        list.add(com.example.data.FoodPortion(id = -1, foodId = foodId, name = "Grammi", weightGrams = 1.0f))
+        val list = mutableListOf<FoodPortion>()
+        list.add(FoodPortion(id = -1, foodId = foodId, name = "Grammi", weightGrams = 1.0f))
         food?.let { f ->
             if (f.defaultServingSize > 0 && f.defaultServingSize != 1) {
-                list.add(com.example.data.FoodPortion(id = -2, foodId = foodId, name = "Porzione (${f.defaultServingSize}g)", weightGrams = f.defaultServingSize.toFloat()))
+                list.add(FoodPortion(id = -2, foodId = foodId, name = "Porzione (${f.defaultServingSize}g)", weightGrams = f.defaultServingSize.toFloat()))
             }
         }
         list.addAll(portions)
@@ -233,9 +198,13 @@ fun FoodDetailScreen(
     var quantity by remember(selectedPortion) {
         mutableFloatStateOf(if (isGramsPortion) 100f else 1f)
     }
+    var lastHapticSnapped by remember(selectedPortion) {
+        mutableFloatStateOf(if (isGramsPortion) 100f else 1f)
+    }
     var quantityText by remember(selectedPortion) {
         mutableStateOf(if (isGramsPortion) "100" else "1")
     }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     fun updateQuantity(newVal: Float) {
         quantity = newVal
@@ -290,21 +259,65 @@ fun FoodDetailScreen(
             verticalArrangement = Arrangement.Center
         ) {
             if (isFoodLoading) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(12.dp))
-                Text("Caricamento alimento…", style = MaterialTheme.typography.bodyMedium)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(AppleCornerRadiusCard),
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(AppSpacing.Default),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.32f)
+                                .height(20.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.75f)
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                        ) {
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                )
+                            }
+                        }
+                        Text(
+                            "Caricamento alimento…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                    }
+                }
             } else {
                 Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.foodlab_mascot_duo),
+                    painter = painterResource(R.drawable.foodlab_mascot_duo),
                     contentDescription = null,
                     modifier = Modifier.size(88.dp)
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(AppSpacing.Default))
                 Text("Dettagli alimento non disponibili", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(8.dp))
-                Text("Questo può accadere se un risultato online è scaduto. Torna indietro e cerca di nuovo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onNavigateBack, modifier = Modifier.heightIn(min = 48.dp)) { Text("TORNA ALLA RICERCA") }
+                Spacer(Modifier.height(AppSpacing.Tight))
+                Text("Questo può accadere se un risultato online è scaduto. Torna indietro e cerca di nuovo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(AppSpacing.Default))
+                Button(onClick = onNavigateBack, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("TORNA ALLA RICERCA") }
             }
         }
         return
@@ -313,7 +326,7 @@ fun FoodDetailScreen(
     val totalGrams = quantity * selectedPortion.weightGrams
     val finalGrams = totalGrams.roundToInt().coerceIn(1, 5_000)
     val nutrition = remember(finalGrams, currentFood) {
-        com.example.util.NutritionCalculator.fromPer100g(
+        NutritionCalculator.fromPer100g(
             quantityGrams = finalGrams,
             caloriesPer100g = currentFood.caloriesPer100g,
             proteinPer100g = currentFood.proteinPer100g,
@@ -328,9 +341,6 @@ fun FoodDetailScreen(
     val carbsFormatted = remember(currentCarbs) { String.format(Locale.US, "%.1f", currentCarbs) }
     val proFormatted = remember(currentPro) { String.format(Locale.US, "%.1f", currentPro) }
     val fatFormatted = remember(currentFat) { String.format(Locale.US, "%.1f", currentFat) }
-    val mealDisplayName = remember(mealType) { MealTypes.displayName(mealType) }
-    val mealDisplayUpper = remember(mealDisplayName) { mealDisplayName.uppercase(Locale.getDefault()) }
-    val mealDisplayLower = remember(mealDisplayName) { mealDisplayName.lowercase(Locale.getDefault()) }
     val mealAccent = mealAccentColor(mealType)
 
     if (isNothing) {
@@ -350,7 +360,7 @@ fun FoodDetailScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 NothingScreenTopBar(
                     title = "Registra alimento",
-                    subtitle = "Pasto // ${MealTypes.displayName(mealType)}",
+                    subtitle = "Pasto: ${MealTypes.displayName(mealType)}",
                     showLiveDot = overAfterLog > 0,
                     onBackClick = onNavigateBack
                 )
@@ -359,8 +369,8 @@ fun FoodDetailScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(AppSpacing.Default),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                 ) {
                     NothingSurfaceCard(showDotGrid = true) {
                         Row(
@@ -376,21 +386,24 @@ fun FoodDetailScreen(
                             if (currentMealCalories > 0) {
                                 Text(
                                     text = "GIÀ IN PASTO: $currentMealCalories KCAL",
-                                    style = NothingTypeScale.Label.copy(fontSize = 10.sp),
+                                    style = NothingTypeScale.Label.tabular,
                                     color = NothingTextSecondary
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
                         Text(
                             text = currentFood.name,
-                            style = NothingTypeScale.Heading,
-                            color = NothingTextDisplay
+                            style = NothingTypeScale.Heading.copy(lineBreak = LineBreak.Heading),
+                            color = NothingTextDisplay,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
                         )
                         if (currentFood.brand.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(AppSpacing.Micro))
                             Text(
                                 text = currentFood.brand.uppercase(),
                                 style = NothingTypeScale.Label,
@@ -398,26 +411,26 @@ fun FoodDetailScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Default))
 
                         Row(
                             verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             Text(
                                 text = "$currentCalories",
-                                style = NothingTypeScale.DisplayLg,
+                                style = NothingTypeScale.DisplayLg.tabular,
                                 color = if (overAfterLog > 0) NothingRed else NothingTextDisplay
                             )
                             Text(
                                 text = "KCAL",
                                 style = NothingTypeScale.Label,
                                 color = if (overAfterLog > 0) NothingRed else NothingTextSecondary,
-                                modifier = Modifier.padding(top = 6.dp)
+                                modifier = Modifier.padding(top = AppSpacing.Tight)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Tight))
                         NothingInlineStatus(
                             message = if (overAfterLog > 0) "+$overAfterLog KCAL OLTRE OBIETTIVO" else "$remainingCalories KCAL DISPONIBILI OGGI",
                             isError = overAfterLog > 0,
@@ -430,12 +443,12 @@ fun FoodDetailScreen(
                             title = "Macronutrienti porzione",
                             trailingText = "${finalGrams}G"
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Spacer(modifier = Modifier.height(AppSpacing.Tight))
+                        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("CARBOIDRATI", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                                    Text("$carbsFormatted G", style = NothingTypeScale.Label, color = macroPalette.carbs)
+                                    Text("$carbsFormatted G", style = NothingTypeScale.Label.tabular, color = macroPalette.carbs)
                                 }
                                 NothingSegmentedProgressBar(
                                     progress = (currentCarbs / totalMacroG).coerceIn(0f, 1f),
@@ -445,10 +458,10 @@ fun FoodDetailScreen(
                                     emptyColor = NothingBorder
                                 )
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("PROTEINE", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                                    Text("$proFormatted G", style = NothingTypeScale.Label, color = NothingSuccess)
+                                    Text("$proFormatted G", style = NothingTypeScale.Label.tabular, color = NothingSuccess)
                                 }
                                 NothingSegmentedProgressBar(
                                     progress = (currentPro / totalMacroG).coerceIn(0f, 1f),
@@ -458,10 +471,10 @@ fun FoodDetailScreen(
                                     emptyColor = NothingBorder
                                 )
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("GRASSI", style = NothingTypeScale.Label, color = NothingTextSecondary)
-                                    Text("$fatFormatted G", style = NothingTypeScale.Label, color = macroPalette.fat)
+                                    Text("$fatFormatted G", style = NothingTypeScale.Label.tabular, color = macroPalette.fat)
                                 }
                                 NothingSegmentedProgressBar(
                                     progress = (currentFat / totalMacroG).coerceIn(0f, 1f),
@@ -473,8 +486,7 @@ fun FoodDetailScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-                        NothingDivider()
+                        Spacer(modifier = Modifier.height(AppSpacing.Medium))
                         NothingStatRow(
                             label = "Calorie",
                             value = "$currentCalories",
@@ -505,13 +517,13 @@ fun FoodDetailScreen(
                             title = "Porzione e quantità",
                             trailingText = if (isGramPortion) "${quantity.toInt()} G" else "${totalGrams.toInt()} G"
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             selectablePortions.forEach { portion ->
                                 val isSelected = selectedPortion == portion
@@ -519,15 +531,17 @@ fun FoodDetailScreen(
                                     label = portion.name,
                                     isActive = isSelected,
                                     accentDot = isSelected,
-                                    onClick = {
-                                        selectedPortion = portion
-                                        soundManager.playRandomSelect()
-                                    }
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .applePressEffect(pressedScale = 0.97f) {
+                                            selectedPortion = portion
+                                            soundManager.playRandomSelect()
+                                        }
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Default))
 
                         NothingTextField(
                             value = quantityText,
@@ -557,11 +571,11 @@ fun FoodDetailScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Default))
 
                         val quickPresets = if (isGramPortion) GRAM_QUICK_PRESETS else PORTION_QUICK_PRESETS
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
@@ -572,22 +586,34 @@ fun FoodDetailScreen(
                                 NothingTechnicalChip(
                                     label = label,
                                     isActive = isCurrent,
-                                    onClick = { updateQuantity(p) }
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .applePressEffect(pressedScale = 0.97f) {
+                                            updateQuantity(p)
+                                        }
                                 )
                             }
                             if (isGramPortion) {
                                 NothingTechnicalChip(
                                     label = "+25G",
-                                    onClick = { updateQuantity((quantity + 25f).coerceAtMost(5000f)) }
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .applePressEffect(pressedScale = 0.97f) {
+                                            updateQuantity((quantity + 25f).coerceAtMost(5000f))
+                                        }
                                 )
                                 NothingTechnicalChip(
                                     label = "+50G",
-                                    onClick = { updateQuantity((quantity + 50f).coerceAtMost(5000f)) }
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .applePressEffect(pressedScale = 0.97f) {
+                                            updateQuantity((quantity + 50f).coerceAtMost(5000f))
+                                        }
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -595,11 +621,11 @@ fun FoodDetailScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .clip(NothingTechnicalShape)
                                     .background(NothingSurfaceRaised)
                                     .border(1.dp, NothingBorderVisible, NothingTechnicalShape)
-                                    .clickable {
+                                    .applePressEffect(pressedScale = 0.97f) {
                                         val minQty = if (isGramPortion) 1f else 0.1f
                                         updateQuantity((quantity - stepSize).coerceAtLeast(minQty))
                                     },
@@ -612,34 +638,49 @@ fun FoodDetailScreen(
                                 )
                             }
 
-                            Slider(
-                                value = quantity.coerceIn(0f, maxRange),
-                                onValueChange = { raw ->
-                                    val snapped = if (isGramPortion) {
-                                        ((raw / 5f).roundToInt() * 5f).coerceIn(1f, maxRange)
-                                    } else {
-                                        ((raw * 2f).roundToInt() / 2f).coerceIn(0.5f, maxRange)
-                                    }
-                                    updateQuantity(snapped)
-                                },
-                                valueRange = 0f..maxRange,
+                            Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 8.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay,
-                                    activeTrackColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay,
-                                    inactiveTrackColor = NothingBorderVisible
+                                    .padding(horizontal = AppSpacing.Tight)
+                            ) {
+                                Slider(
+                                    value = quantity.coerceIn(0f, maxRange),
+                                    onValueChange = { raw ->
+                                        val snapped = if (isGramPortion) {
+                                            ((raw / 5f).roundToInt() * 5f).coerceIn(1f, maxRange)
+                                        } else {
+                                            ((raw * 2f).roundToInt() / 2f).coerceIn(0.5f, maxRange)
+                                        }
+                                        if (snapped != lastHapticSnapped) {
+                                            lastHapticSnapped = snapped
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        updateQuantity(snapped)
+                                    },
+                                    valueRange = 0f..maxRange,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay,
+                                        activeTrackColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay,
+                                        inactiveTrackColor = NothingBorderVisible
+                                    )
                                 )
-                            )
+                                SliderTactileTicks(
+                                    progress = (quantity / maxRange).coerceIn(0f, 1f),
+                                    maxRange = maxRange,
+                                    isGramPortion = isGramPortion,
+                                    activeColor = if (overAfterLog > 0) NothingRed else NothingTextDisplay,
+                                    inactiveColor = NothingBorderVisible,
+                                    labelColor = NothingTextSecondary
+                                )
+                            }
 
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .clip(NothingTechnicalShape)
                                     .background(NothingSurfaceRaised)
                                     .border(1.dp, NothingBorderVisible, NothingTechnicalShape)
-                                    .clickable {
+                                    .applePressEffect(pressedScale = 0.97f) {
                                         val maxQty = if (isGramPortion) 5000f else 100f
                                         updateQuantity((quantity + stepSize).coerceAtMost(maxQty))
                                     },
@@ -662,10 +703,12 @@ fun FoodDetailScreen(
                         .navigationBarsPadding()
                 ) {
                     NothingDivider()
-                    Box(modifier = Modifier.padding(16.dp)) {
+                    Box(modifier = Modifier.padding(AppSpacing.Default)) {
                         NothingPillButton(
                             text = "Registra in ${MealTypes.displayName(mealType)}",
                             onClick = {
+                                if (isSubmitting) return@NothingPillButton
+                                isSubmitting = true
                                 soundManager.playSound("coin")
                                 val gramsToLog = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
                                 viewModel.addMealEntry(currentFood, gramsToLog, mealType, currentDate)
@@ -673,8 +716,8 @@ fun FoodDetailScreen(
                                 onMealLogged()
                             },
                             isPrimary = true,
-                            enabled = quantity.isFinite() && totalGrams in 1f..5_000f,
-                            minHeight = 48.dp,
+                            enabled = !isSubmitting && quantity.isFinite() && totalGrams in 1f..5_000f,
+                            minHeight = 50.dp,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -684,14 +727,14 @@ fun FoodDetailScreen(
         return
     }
 
+    val isNeo = MaterialTheme.isNeoBrutalist
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(AppSpacing.Default)
             ) {
                 FoodLabScreenHeader(
                     title = "Registra alimento",
@@ -699,58 +742,76 @@ fun FoodDetailScreen(
                     onBack = onNavigateBack
                 )
 
+                Spacer(modifier = Modifier.height(AppSpacing.Medium))
+
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)) {
                 val overAfterLog = (currentCalories - remainingCalories).coerceAtLeast(0)
                 val calorieAccent = calorieOverTargetColor(overAfterLog, MaterialTheme.colorScheme.primary)
                 val servingAccent = if (overAfterLog > 0) calorieAccent else mealAccent
+                val heroCardRadius = if (isNeo) NeoBrutalCornerRadiusCard else 22.dp
+                val heroInnerRadius = concentricCornerRadius(heroCardRadius, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(heroCardRadius))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                        .then(
+                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroCardRadius))
+                            else Modifier
+                        )
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(4.dp)
                             .background(
-                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                Brush.horizontalGradient(
                                     listOf(mealAccent, calorieAccent)
                                 )
                             )
                     )
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(modifier = Modifier.padding(AppSpacing.Default), verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)) {
                         Row(
                             modifier = Modifier
-                                .background(mealAccent.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
-                                .border(1.dp, mealAccent.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .background(mealAccent.copy(alpha = 0.14f), RoundedCornerShape(heroInnerRadius))
+                                .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(mealIcon(mealType), contentDescription = null, tint = mealAccent, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(AppSpacing.Tight))
                             Text(MealTypes.displayName(mealType).uppercase(Locale.getDefault()), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp), color = mealAccent)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(currentFood.name, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp), color = MaterialTheme.colorScheme.onSurface)
+                            Column(modifier = Modifier.weight(1f).padding(end = AppSpacing.Tight), verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                                Text(
+                                    currentFood.name,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.3).sp,
+                                        lineBreak = LineBreak.Heading
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() }
+                                )
                                 if (currentFood.brand.isNotEmpty()) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Verified, contentDescription = "Verificato", tint = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(Icons.Default.Verified, contentDescription = "Verificato", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
                                         Text(currentFood.brand, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 Text(
                                     text = if (overAfterLog > 0) "+$overAfterLog kcal oltre l'obiettivo" else "$remainingCalories kcal disponibili oggi",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.tabular,
                                     color = calorieAccent
                                 )
                                 if (currentMealCalories > 0) {
                                     Text(
                                         text = "$currentMealCalories kcal già registrate in ${MealTypes.displayName(mealType).lowercase()}",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.tabular,
                                         color = mealAccent
                                     )
                                 }
@@ -758,12 +819,11 @@ fun FoodDetailScreen(
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .background(calorieAccent.copy(alpha = if (overAfterLog > 0) 0.18f else 0.14f), RoundedCornerShape(16.dp))
-                                    .border(1.dp, calorieAccent.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .background(calorieAccent.copy(alpha = if (overAfterLog > 0) 0.18f else 0.14f), RoundedCornerShape(heroInnerRadius))
+                                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("$currentCalories", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = calorieAccent)
+                                    Text("$currentCalories", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold).tabular, color = calorieAccent)
                                     Text("KCAL", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -784,12 +844,15 @@ fun FoodDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(heroCardRadius))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-                        .padding(16.dp)
+                        .then(
+                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroCardRadius))
+                            else Modifier
+                        )
+                        .padding(AppSpacing.Default)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)) {
                         val isGramPortion = selectedPortion.name == "Grammi" || selectedPortion.name == "Gram"
                         val maxRange = if (isGramPortion) 1000f.coerceAtLeast(quantity) else 20f.coerceAtLeast(quantity)
                         val stepSize = if (isGramPortion) 10f else 0.5f
@@ -798,7 +861,7 @@ fun FoodDetailScreen(
                             Text("PORZIONE E QUANTITÀ", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp), color = MaterialTheme.colorScheme.onSurface)
                             Text(
                                 text = if (isGramPortion) "${quantity.toInt()} G" else "${if (quantity == quantity.toInt().toFloat()) "${quantity.toInt()}" else String.format(Locale.getDefault(), "%.2f", quantity)} x ${selectedPortion.name} (${totalGrams.toInt()}g)",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
                                 color = servingAccent
                             )
                         }
@@ -808,26 +871,26 @@ fun FoodDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             selectablePortions.forEach { portion ->
                                 val isSelected = selectedPortion == portion
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(heroInnerRadius))
                                         .background(
                                             if (isSelected) servingAccent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh
                                         )
-                                        .border(
-                                            1.dp,
-                                            if (isSelected) servingAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                            RoundedCornerShape(14.dp)
+                                        .then(
+                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
+                                            else Modifier
                                         )
-                                        .clickable {
+                                        .applePressEffect(pressedScale = 0.97f) {
                                             selectedPortion = portion
                                             soundManager.playRandomSelect()
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -868,7 +931,7 @@ fun FoodDetailScreen(
                             singleLine = true,
                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = "Modifica Quantità", tint = servingAccent, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(heroInnerRadius),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = servingAccent,
                                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
@@ -882,52 +945,70 @@ fun FoodDetailScreen(
                         // Quick Preset Chips
                         val quickPresets = if (isGramPortion) GRAM_QUICK_PRESETS else PORTION_QUICK_PRESETS
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
                         ) {
                             quickPresets.forEach { p ->
                                 val isCurrent = quantity == p
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isCurrent) servingAccent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isCurrent) servingAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                    modifier = Modifier.clickable { updateQuantity(p) }
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(heroInnerRadius))
+                                        .background(if (isCurrent) servingAccent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .then(
+                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
+                                            else Modifier
+                                        )
+                                        .applePressEffect(pressedScale = 0.97f) { updateQuantity(p) }
+                                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = if (isGramPortion) "${p.toInt()}g" else "${if (p == p.toInt().toFloat()) "${p.toInt()}" else "$p"}x",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isCurrent) servingAccent else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = if (isCurrent) servingAccent else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
                             if (isGramPortion) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                    modifier = Modifier.clickable { updateQuantity((quantity + 25f).coerceAtMost(5000f)) }
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(heroInnerRadius))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .then(
+                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
+                                            else Modifier
+                                        )
+                                        .applePressEffect(pressedScale = 0.97f) { updateQuantity((quantity + 25f).coerceAtMost(5000f)) }
+                                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "+25g",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = servingAccent,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = servingAccent
                                     )
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                    modifier = Modifier.clickable { updateQuantity((quantity + 50f).coerceAtMost(5000f)) }
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(heroInnerRadius))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .then(
+                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
+                                            else Modifier
+                                        )
+                                        .applePressEffect(pressedScale = 0.97f) { updateQuantity((quantity + 50f).coerceAtMost(5000f)) }
+                                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "+50g",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = servingAccent,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = servingAccent
                                     )
                                 }
                             }
@@ -938,40 +1019,61 @@ fun FoodDetailScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             IconButton(
-                                onClick = { 
+                                onClick = {
                                     val minQty = if (isGramPortion) 1f else 0.1f
                                     updateQuantity((quantity - stepSize).coerceAtLeast(minQty))
                                 },
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .applePressEffect(pressedScale = 0.97f)
                             ) {
                                 Text("-", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = servingAccent)
                             }
 
-                            Slider(
-                                value = quantity.coerceIn(0f, maxRange),
-                                onValueChange = { raw ->
-                                    val snapped = if (isGramPortion) {
-                                        ((raw / 5f).roundToInt() * 5f).coerceIn(1f, maxRange)
-                                    } else {
-                                        ((raw * 2f).roundToInt() / 2f).coerceIn(0.5f, maxRange)
-                                    }
-                                    updateQuantity(snapped)
-                                },
-                                valueRange = 0f..maxRange,
-                                modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = servingAccent,
-                                    activeTrackColor = servingAccent,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = AppSpacing.Micro)
+                            ) {
+                                Slider(
+                                    value = quantity.coerceIn(0f, maxRange),
+                                    onValueChange = { raw ->
+                                        val snapped = if (isGramPortion) {
+                                            ((raw / 5f).roundToInt() * 5f).coerceIn(1f, maxRange)
+                                        } else {
+                                            ((raw * 2f).roundToInt() / 2f).coerceIn(0.5f, maxRange)
+                                        }
+                                        if (snapped != lastHapticSnapped) {
+                                            lastHapticSnapped = snapped
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        updateQuantity(snapped)
+                                    },
+                                    valueRange = 0f..maxRange,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = servingAccent,
+                                        activeTrackColor = servingAccent,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                                    )
                                 )
-                            )
-                            
+                                SliderTactileTicks(
+                                    progress = (quantity / maxRange).coerceIn(0f, 1f),
+                                    maxRange = maxRange,
+                                    isGramPortion = isGramPortion,
+                                    activeColor = servingAccent,
+                                    inactiveColor = MaterialTheme.colorScheme.outlineVariant,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
                             IconButton(
-                                onClick = { 
+                                onClick = {
                                     val maxQty = if (isGramPortion) 5000f else 100f
                                     updateQuantity((quantity + stepSize).coerceAtMost(maxQty))
                                 },
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .applePressEffect(pressedScale = 0.97f)
                             ) {
                                 Text("+", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = servingAccent)
                             }
@@ -980,34 +1082,35 @@ fun FoodDetailScreen(
                         // Real-time live macro calculator preview
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, servingAccent.copy(alpha = 0.3f))
+                            shape = RoundedCornerShape(heroInnerRadius),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Default),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Calorie", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("$currentCalories kcal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.calories)
+                                    Text("$currentCalories kcal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.calories)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Carboidrati", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${carbsFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.carbs)
+                                    Text("${carbsFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.carbs)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Proteine", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${proFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.protein)
+                                    Text("${proFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.protein)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Grassi", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${fatFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.macroColors.fat)
+                                    Text("${fatFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.fat)
                                 }
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -1017,29 +1120,84 @@ fun FoodDetailScreen(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .navigationBarsPadding()
-                    .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
-                    .padding(16.dp)
+                    .padding(AppSpacing.Default)
             ) {
                 val ctaOverAfterLog = (currentCalories - remainingCalories).coerceAtLeast(0)
                 val ctaColor = calorieOverTargetColor(ctaOverAfterLog, MaterialTheme.colorScheme.primary)
-                val ctaContentColor = if (ctaOverAfterLog in 1..240) Color(0xFF16110A) else MaterialTheme.colorScheme.onPrimary
+                val warningSurface = MaterialTheme.colorScheme.surfaceContainerHigh
+                val warningContent = if (warningSurface.luminance() < 0.5f) {
+                    warningSurface
+                } else {
+                    MaterialTheme.colorScheme.onBackground
+                }
+                val ctaContentColor = if (ctaOverAfterLog in 1..240) warningContent else MaterialTheme.colorScheme.onPrimary
+                val ctaRadius = concentricCornerRadius(
+                    outerRadius = if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard,
+                    padding = AppSpacing.Default,
+                    borderWidth = if (isNeo) 2.dp else 0.dp
+                )
                 Button(
-                    onClick = { 
+                    onClick = {
+                        if (isSubmitting) return@Button
+                        isSubmitting = true
                         soundManager.playSound("coin")
-                        val finalGrams = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
-                        viewModel.addMealEntry(currentFood, finalGrams, mealType, currentDate)
+                        val gramsToLog = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
+                        viewModel.addMealEntry(currentFood, gramsToLog, mealType, currentDate)
                         android.widget.Toast.makeText(context, "${currentFood.name} registrato in ${MealTypes.displayName(mealType).lowercase()}!", android.widget.Toast.LENGTH_SHORT).show()
                         onMealLogged()
                     },
-                    enabled = quantity.isFinite() && totalGrams in 1f..5_000f,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    enabled = !isSubmitting && quantity.isFinite() && totalGrams in 1f..5_000f,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 50.dp)
+                        .applePressEffect(pressedScale = 0.97f),
+                    shape = RoundedCornerShape(ctaRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = ctaColor, contentColor = ctaContentColor)
                 ) {
                     Icon(Icons.Default.CheckCircle, contentDescription = "Registra", modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(AppSpacing.Tight))
                     Text("REGISTRA IN ${MealTypes.displayName(mealType).uppercase()}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SliderTactileTicks(
+    progress: Float,
+    maxRange: Float,
+    isGramPortion: Boolean,
+    activeColor: Color,
+    inactiveColor: Color,
+    labelColor: Color
+) {
+    val tickFractions = remember { listOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppSpacing.Tight),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        tickFractions.forEach { fraction ->
+            val value = (maxRange * fraction).roundToInt()
+            val tickLabel = if (isGramPortion) "${value}g" else if (fraction == 0f) "0" else "${value}x"
+            val reached = progress >= fraction
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(if (reached) activeColor else inactiveColor.copy(alpha = 0.55f))
+                )
+                Spacer(modifier = Modifier.height(AppSpacing.Micro))
+                Text(
+                    text = tickLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp).tabular,
+                    color = if (reached) activeColor else labelColor.copy(alpha = 0.75f)
+                )
             }
         }
     }

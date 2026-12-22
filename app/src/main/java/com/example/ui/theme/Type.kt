@@ -2,13 +2,43 @@ package com.example.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.example.R
+
+private val opticalPlatformStyle = PlatformTextStyle(includeFontPadding = false)
+private val opticalLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both
+)
+
+val TextStyle.tabular: TextStyle
+    get() = this.copy(fontFeatureSettings = "tnum")
+
+private fun Typography.withOpticalMetrics(): Typography = copy(
+    displayLarge = displayLarge.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    displayMedium = displayMedium.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    displaySmall = displaySmall.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    headlineLarge = headlineLarge.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    headlineMedium = headlineMedium.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    headlineSmall = headlineSmall.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    titleLarge = titleLarge.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    titleMedium = titleMedium.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    titleSmall = titleSmall.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Heading),
+    bodyLarge = bodyLarge.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Paragraph),
+    bodyMedium = bodyMedium.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Paragraph),
+    bodySmall = bodySmall.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle, lineBreak = LineBreak.Paragraph),
+    labelLarge = labelLarge.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle),
+    labelMedium = labelMedium.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle),
+    labelSmall = labelSmall.copy(platformStyle = opticalPlatformStyle, lineHeightStyle = opticalLineHeightStyle)
+)
 
 // Apple HIG System Typography using FontFamily.Default
 val AppleFontFamily: FontFamily = FontFamily.Default
@@ -119,7 +149,7 @@ val Typography = Typography(
         lineHeight = 14.sp,
         letterSpacing = 0.25.sp
     )
-)
+).withOpticalMetrics()
 
 // Neo-Brutalism Punchy Typography: heavy weights, crisp tracking, maximum contrast
 val NeoBrutalTypography = Typography(
@@ -228,7 +258,7 @@ val NeoBrutalTypography = Typography(
         lineHeight = 14.sp,
         letterSpacing = 0.5.sp
     )
-)
+).withOpticalMetrics()
 
 // Bento Craft Typography: warm, organic, bold artisanal personality
 val BentoCraftTypography = Typography(
@@ -337,7 +367,7 @@ val BentoCraftTypography = Typography(
         lineHeight = 14.sp,
         letterSpacing = 0.3.sp
     )
-)
+).withOpticalMetrics()
 
 // Nothing OS Typography Stack:
 // - Display (36sp+ hero moments): Doto variable dot-matrix (closest to NDot 57)
@@ -415,63 +445,93 @@ object NothingTypeScale {
         fontWeight = FontWeight.Bold,
         fontSize = 72.sp,
         lineHeight = 72.sp,
-        letterSpacing = (-2.1).sp
+        letterSpacing = (-2.1).sp,
+        fontFeatureSettings = "tnum",
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle,
+        lineBreak = LineBreak.Heading
     )
     val DisplayLg = TextStyle(
         fontFamily = NothingDisplayFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 48.sp,
         lineHeight = 50.sp,
-        letterSpacing = (-1.0).sp
+        letterSpacing = (-1.0).sp,
+        fontFeatureSettings = "tnum",
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle,
+        lineBreak = LineBreak.Heading
     )
     val DisplayMd = TextStyle(
         fontFamily = NothingDisplayFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 40.sp,
-        letterSpacing = (-0.7).sp
+        letterSpacing = (-0.7).sp,
+        fontFeatureSettings = "tnum",
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle,
+        lineBreak = LineBreak.Heading
     )
     val Heading = TextStyle(
         fontFamily = NothingBodyFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 29.sp,
-        letterSpacing = (-0.25).sp
+        letterSpacing = (-0.25).sp,
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle,
+        lineBreak = LineBreak.Heading
     )
     val Subheading = TextStyle(
         fontFamily = NothingBodyFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 23.sp,
-        letterSpacing = 0.sp
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle,
+        lineBreak = LineBreak.Heading
     )
     val Body = TextStyle(
         fontFamily = NothingBodyFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.sp
+        letterSpacing = 0.sp,
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle,
+        lineBreak = LineBreak.Paragraph
     )
     val BodySm = TextStyle(
         fontFamily = NothingBodyFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.15.sp
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.15.sp,
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle,
+        lineBreak = LineBreak.Paragraph
     )
     val Caption = TextStyle(
         fontFamily = NothingMonoFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.5.sp
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.5.sp,
+        fontFeatureSettings = "tnum",
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle
     )
     val Label = TextStyle(
         fontFamily = NothingMonoFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
-        lineHeight = 13.sp,
-        letterSpacing = 0.9.sp
+        lineHeight = 14.sp,
+        letterSpacing = 0.9.sp,
+        fontFeatureSettings = "tnum",
+        platformStyle = opticalPlatformStyle,
+        lineHeightStyle = opticalLineHeightStyle
     )
 }
 
@@ -509,15 +569,18 @@ val NothingTypography = Typography(
         letterSpacing = 0.sp
     ),
     titleSmall = TextStyle(
-        fontFamily = NothingMonoFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontFamily = NothingBodyFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.6.sp
+        letterSpacing = 0.2.sp
     ),
     bodyLarge = NothingTypeScale.Body,
     bodyMedium = NothingTypeScale.BodySm,
-    bodySmall = NothingTypeScale.Caption,
+    bodySmall = NothingTypeScale.Caption.copy(
+        fontFamily = NothingBodyFontFamily,
+        letterSpacing = 0.15.sp
+    ),
     labelLarge = TextStyle(
         fontFamily = NothingMonoFontFamily,
         fontWeight = FontWeight.Bold,
@@ -529,8 +592,8 @@ val NothingTypography = Typography(
     labelSmall = TextStyle(
         fontFamily = NothingMonoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 10.sp,
-        lineHeight = 13.sp,
-        letterSpacing = 1.0.sp
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.9.sp
     )
-)
+).withOpticalMetrics()

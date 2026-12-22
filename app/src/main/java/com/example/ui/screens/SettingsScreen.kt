@@ -5,18 +5,14 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,7 +28,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -49,22 +44,29 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.DailyTarget
 import com.example.ui.SettingsViewModel
+import com.example.ui.foundation.AppleSprings
+import com.example.ui.foundation.CurtainModalOverlay
 import com.example.ui.foundation.animatorDurationScale
-import com.example.ui.foundation.appleSpring
 import com.example.ui.theme.*
 import com.example.util.LocalPreferencesManager
 import com.example.util.LocalSoundManager
@@ -101,7 +103,7 @@ private fun IosSectionHeader(
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
     Text(
-        text = if (isNothing) "// ${title.uppercase()}" else title.uppercase(),
+        text = title.uppercase(),
         style = MaterialTheme.typography.labelSmall.copy(
             fontWeight = if (isNothing || isNeo || isBento) FontWeight.Black else FontWeight.SemiBold,
             letterSpacing = if (isNothing) 1.2.sp else 0.8.sp,
@@ -110,11 +112,13 @@ private fun IosSectionHeader(
         ),
         color = when {
             isNothing -> NothingTextSecondary
-            isNeo -> Color.Black
+            isNeo -> MaterialTheme.colorScheme.onSurface
             isBento -> BentoCocoa
-            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
-        modifier = modifier.padding(start = 6.dp, bottom = 4.dp, top = 6.dp)
+        modifier = modifier
+            .padding(start = AppSpacing.Tight, bottom = AppSpacing.Micro, top = AppSpacing.Micro)
+            .semantics { heading() }
     )
 }
 
@@ -127,20 +131,20 @@ private fun IosGroupCard(
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
     val shape = when {
-        isNothing -> RoundedCornerShape(14.dp)
-        isNeo -> RoundedCornerShape(12.dp)
-        isBento -> RoundedCornerShape(22.dp)
-        else -> RoundedCornerShape(18.dp)
+        isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
+        isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusCard)
+        isBento -> RoundedCornerShape(BentoCraftCornerRadiusCard)
+        else -> RoundedCornerShape(AppleCornerRadiusMedium)
     }
     val border = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(2.dp, Color.Black)
+        isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(1.8.dp, BentoBorder)
-        else -> BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        else -> null
     }
     val bg = when {
         isNothing -> NothingSurface
-        isNeo -> Color.White
+        isNeo -> MaterialTheme.colorScheme.surface
         isBento -> BentoSurface
         else -> MaterialTheme.colorScheme.surfaceContainer
     }
@@ -150,7 +154,7 @@ private fun IosGroupCard(
             .fillMaxWidth()
             .then(
                 if (isNothing) Modifier
-                else if (isNeo) Modifier.neoHardShadow(offset = 3.5.dp, color = Color.Black, cornerRadius = 12.dp)
+                else if (isNeo) Modifier.neoHardShadow(offset = 3.5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = NeoBrutalCornerRadiusCard)
                 else if (isBento) Modifier.shadow(
                     elevation = 4.dp,
                     shape = shape,
@@ -161,9 +165,16 @@ private fun IosGroupCard(
             ),
         shape = shape,
         border = border,
-        colors = CardDefaults.cardColors(containerColor = bg),
-        content = content
-    )
+        colors = CardDefaults.cardColors(containerColor = bg)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = AppSpacing.Micro),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
+            content = content
+        )
+    }
 }
 
 private enum class SettingsCategory(val title: String, val icon: ImageVector) {
@@ -180,24 +191,37 @@ private fun IosIconTile(
     icon: ImageVector,
     backgroundColor: Color,
     modifier: Modifier = Modifier,
-    iconTint: Color = Color.White
+    iconTint: Color? = null
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
     val isNothing = MaterialTheme.isNothingOs
+    val isBento = MaterialTheme.isBentoCraft
+    val colorScheme = MaterialTheme.colorScheme
     val shape = when {
-        isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
-        isNeo -> RoundedCornerShape(6.dp)
-        else -> RoundedCornerShape(8.dp)
+        isNothing -> RoundedCornerShape(concentricCornerRadius(NothingCornerRadiusCard, AppSpacing.Tight, 1.dp))
+        isNeo -> RoundedCornerShape(concentricCornerRadius(NeoBrutalCornerRadiusCard, AppSpacing.Tight, 2.dp))
+        isBento -> RoundedCornerShape(concentricCornerRadius(BentoCraftCornerRadiusCard, AppSpacing.Tight, 1.8.dp))
+        else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusMedium, AppSpacing.Tight))
+    }
+    val resolvedTint = iconTint ?: when {
+        isNothing -> NothingTextDisplay
+        isNeo && backgroundColor == NeoBrutalAmber -> MaterialTheme.colorScheme.outline
+        backgroundColor == colorScheme.primary -> colorScheme.onPrimary
+        backgroundColor == colorScheme.secondary -> colorScheme.onSecondary
+        backgroundColor == colorScheme.tertiary -> colorScheme.onTertiary
+        backgroundColor == colorScheme.error -> colorScheme.onError
+        backgroundColor.luminance() > 0.45f -> colorScheme.onSurface
+        else -> colorScheme.onPrimary
     }
     Box(
         modifier = modifier
-            .size(30.dp)
+            .size(AppSpacing.Section)
             .clip(shape)
             .background(if (isNothing) NothingSurfaceRaised else backgroundColor)
             .then(
                 when {
                     isNothing -> Modifier.border(1.dp, NothingBorderVisible, shape)
-                    isNeo -> Modifier.border(1.5.dp, Color.Black, shape)
+                    isNeo -> Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, shape)
                     else -> Modifier
                 }
             ),
@@ -206,11 +230,7 @@ private fun IosIconTile(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = when {
-                isNothing -> NothingTextDisplay
-                isNeo && backgroundColor == NeoBrutalAmber -> Color.Black
-                else -> iconTint
-            },
+            tint = resolvedTint,
             modifier = Modifier.size(16.dp)
         )
     }
@@ -224,6 +244,7 @@ private fun IosSettingsRow(
     subtitle: String? = null,
     trailing: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    subtitleDetail: String? = null,
     onClick: (() -> Unit)? = null
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
@@ -233,55 +254,87 @@ private fun IosSettingsRow(
     val rowModifier = if (onClick != null) {
         modifier
             .fillMaxWidth()
-            .applePressEffect(pressedScale = 0.98f) {
+            .defaultMinSize(minHeight = AppSpacing.Macro)
+            .applePressEffect(pressedScale = 0.97f) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 soundManager.playSound("click")
                 onClick()
             }
     } else {
-        modifier.fillMaxWidth()
+        modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = AppSpacing.Macro)
     }
 
     Row(
-        modifier = rowModifier.padding(horizontal = 14.dp, vertical = 11.dp),
+        modifier = rowModifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
             modifier = Modifier.weight(1f)
         ) {
             IosIconTile(icon = icon, backgroundColor = iconBg)
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro / 2)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = if (isNeo) FontWeight.Bold else FontWeight.SemiBold
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (!subtitleDetail.isNullOrBlank()) {
+                    val extDot = subtitleDetail.lastIndexOf('.')
+                    if (extDot in 1 until subtitleDetail.lastIndex) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = subtitleDetail.substring(0, extDot),
+                                style = MaterialTheme.typography.labelSmall.tabular,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = subtitleDetail.substring(extDot),
+                                style = MaterialTheme.typography.labelSmall.tabular,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        val ellipsizedDetail = remember(subtitleDetail) {
+                            if (subtitleDetail.length > 34) {
+                                val half = 16
+                                "${subtitleDetail.take(half)}…${subtitleDetail.takeLast(17)}"
+                            } else subtitleDetail
+                        }
+                        Text(
+                            text = ellipsizedDetail,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp).tabular,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
         trailing()
     }
-}
-
-@Composable
-private fun IosRowDivider() {
-    val isNothing = MaterialTheme.isNothingOs
-    HorizontalDivider(
-        modifier = Modifier.padding(start = if (isNothing) 14.dp else 54.dp, end = if (isNothing) 14.dp else 12.dp),
-        color = if (isNothing) NothingBorder else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-        thickness = if (isNothing) 1.dp else 0.5.dp
-    )
 }
 
 @Composable
@@ -298,8 +351,10 @@ private fun IosTargetControlRow(
     val isNeo = MaterialTheme.isNeoBrutalist
     val isNothing = MaterialTheme.isNothingOs
     val focusManager = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
     var isFocused by remember { mutableStateOf(false) }
-    var textValue by remember { mutableStateOf(value.roundToInt().toString()) }
+    var textValue by rememberSaveable { mutableStateOf(value.roundToInt().toString()) }
+    var lastHapticStep by remember(stepSize) { mutableIntStateOf((value / stepSize).roundToInt()) }
     LaunchedEffect(value, isFocused) {
         if (!isFocused) {
             textValue = value.roundToInt().toString()
@@ -319,8 +374,8 @@ private fun IosTargetControlRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -329,7 +384,7 @@ private fun IosTargetControlRow(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                 modifier = Modifier.weight(1f)
             ) {
                 IosIconTile(icon = icon, backgroundColor = accentColor)
@@ -340,8 +395,8 @@ private fun IosTargetControlRow(
                             fontWeight = if (isNeo) FontWeight.Bold else FontWeight.SemiBold
                         ),
                         color = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${value.roundToInt()} ${if (isNothing) unit.uppercase() else unit}",
@@ -353,7 +408,7 @@ private fun IosTargetControlRow(
                                 isNeo -> Color.Black
                                 else -> accentColor
                             }
-                        ),
+                        ).tabular,
                         maxLines = 1
                     )
                 }
@@ -362,8 +417,8 @@ private fun IosTargetControlRow(
             // Stepper Box (- [Valore] +)
             val stepperShape = when {
                 isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
-                isNeo -> RoundedCornerShape(6.dp)
-                else -> RoundedCornerShape(10.dp)
+                isNeo -> RoundedCornerShape(AppSpacing.Tight)
+                else -> RoundedCornerShape(AppleCornerRadiusSmall)
             }
             val stepperBorder = when {
                 isNothing -> BorderStroke(1.dp, NothingBorderVisible)
@@ -372,7 +427,7 @@ private fun IosTargetControlRow(
             }
             val stepperBg = when {
                 isNothing -> NothingSurfaceRaised
-                isNeo -> Color(0xFFF7F5ED)
+                isNeo -> MaterialTheme.colorScheme.surfaceContainerLow
                 else -> MaterialTheme.colorScheme.surfaceContainerHigh
             }
 
@@ -382,24 +437,33 @@ private fun IosTargetControlRow(
                     .clip(stepperShape)
                     .background(stepperBg)
                     .border(stepperBorder.width, stepperBorder.brush, stepperShape)
-                    .height(30.dp)
+                    .defaultMinSize(minHeight = AppSpacing.Macro)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .clickable {
+                        .size(AppSpacing.Macro)
+                        .semantics { contentDescription = "Diminuisci $label" }
+                        .clickable(role = Role.Button) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val next = (value - stepSize).coerceIn(valueRange.start, valueRange.endInclusive)
                             textValue = next.roundToInt().toString()
                             onValueChange(next)
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("-", style = MaterialTheme.typography.titleMedium.copy(fontFamily = if (isNothing) NothingMonoFontFamily else null, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        "-",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = if (isNothing) NothingMonoFontFamily else null,
+                            fontWeight = FontWeight.Bold
+                        ).tabular,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
 
                 Box(
                     modifier = Modifier
-                        .width(46.dp)
+                        .width(44.dp)
                         .padding(horizontal = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -413,7 +477,7 @@ private fun IosTargetControlRow(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
-                        ),
+                        ).tabular,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(
                             onDone = {
@@ -437,29 +501,44 @@ private fun IosTargetControlRow(
 
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .clickable {
+                        .size(AppSpacing.Macro)
+                        .semantics { contentDescription = "Aumenta $label" }
+                        .clickable(role = Role.Button) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val next = (value + stepSize).coerceIn(valueRange.start, valueRange.endInclusive)
                             textValue = next.roundToInt().toString()
                             onValueChange(next)
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("+", style = MaterialTheme.typography.titleMedium.copy(fontFamily = if (isNothing) NothingMonoFontFamily else null, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        "+",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = if (isNothing) NothingMonoFontFamily else null,
+                            fontWeight = FontWeight.Bold
+                        ).tabular,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
 
         Slider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
-            onValueChange = {
-                textValue = it.roundToInt().toString()
-                onValueChange(it)
+            onValueChange = { raw ->
+                val snapped = ((raw / stepSize).roundToInt() * stepSize).coerceIn(valueRange.start, valueRange.endInclusive)
+                val stepIdx = (snapped / stepSize).roundToInt()
+                if (stepIdx != lastHapticStep) {
+                    lastHapticStep = stepIdx
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                textValue = snapped.roundToInt().toString()
+                onValueChange(snapped)
             },
             valueRange = valueRange,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp),
+                .defaultMinSize(minHeight = AppSpacing.Macro),
             colors = SliderDefaults.colors(
                 thumbColor = when {
                     isNothing -> NothingTextDisplay
@@ -467,7 +546,7 @@ private fun IosTargetControlRow(
                     else -> accentColor
                 },
                 activeTrackColor = if (isNothing) NothingTextDisplay else accentColor,
-                inactiveTrackColor = if (isNothing) NothingBorder else MaterialTheme.colorScheme.surfaceContainerHigh
+                inactiveTrackColor = if (isNothing) NothingBorder else MaterialTheme.colorScheme.surfaceContainerHighest
             )
         )
     }
@@ -501,13 +580,13 @@ fun SettingsScreen(
         if (isNothing) {
             NothingScreenTopBar(
                 title = "Impostazioni",
-                subtitle = "SYSTEM // TARGETS // THEME",
+                subtitle = "TARGETS · THEME",
                 showLiveDot = true
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
             ) {
                 NothingSegmentedControl(
                     options = SETTINGS_CATEGORY_TITLES,
@@ -516,15 +595,16 @@ fun SettingsScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         soundManager.playSound("click")
                         selectedCategory = SettingsCategory.entries[idx]
-                    }
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 )
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 FoodLabScreenHeader(
                     title = "Impostazioni",
@@ -532,13 +612,16 @@ fun SettingsScreen(
                 )
 
                 // Segmented Category Switcher (Apple Health Style)
-                val barShape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp)
-                val pillShape = if (isNeo) RoundedCornerShape(6.dp) else RoundedCornerShape(9.dp)
+                val barOuterRadius = if (isNeo) AppSpacing.Tight else 12.dp
+                val barShape = RoundedCornerShape(barOuterRadius)
+                val pillShape = RoundedCornerShape(
+                    concentricCornerRadius(barOuterRadius, AppSpacing.Micro, if (isNeo) 2.dp else 0.dp)
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(
-                            if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
+                            if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = AppSpacing.Tight)
                             else Modifier
                         )
                         .clip(barShape)
@@ -547,8 +630,8 @@ fun SettingsScreen(
                             if (isNeo) Modifier.border(2.dp, Color.Black, barShape)
                             else Modifier
                         )
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(AppSpacing.Micro),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                 ) {
                     SettingsCategory.entries.forEach { cat ->
                         val isSelected = cat == selectedCategory
@@ -562,23 +645,24 @@ fun SettingsScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = AppSpacing.Macro)
                                 .clip(pillShape)
                                 .background(pillBg)
                                 .then(
                                     if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, pillShape)
                                     else Modifier
                                 )
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     soundManager.playSound("click")
                                     selectedCategory = cat
                                 }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = AppSpacing.Tight),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                             ) {
                                 Icon(
                                     imageVector = cat.icon,
@@ -610,14 +694,20 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
         ) {
             AnimatedContent(
                 targetState = selectedCategory,
                 transitionSpec = {
                     if (motionAllowed) {
-                        fadeIn(animationSpec = tween(120)) togetherWith fadeOut(animationSpec = tween(80))
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        val enterOffset: (Int) -> Int = { fullWidth -> if (forward) fullWidth else -fullWidth }
+                        val exitOffset: (Int) -> Int = { fullWidth -> if (forward) -fullWidth else fullWidth }
+                        (slideInHorizontally(animationSpec = AppleSprings.DefaultOffset, initialOffsetX = enterOffset) +
+                            fadeIn(animationSpec = tween(150))) togetherWith
+                            (slideOutHorizontally(animationSpec = AppleSprings.DefaultOffset, targetOffsetX = exitOffset) +
+                                fadeOut(animationSpec = tween(100)))
                     } else {
                         EnterTransition.None togetherWith ExitTransition.None
                     }
@@ -626,7 +716,7 @@ fun SettingsScreen(
             ) { category ->
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                 ) {
                     when (category) {
                         SettingsCategory.TARGETS -> TargetsSettingsTab(
@@ -678,12 +768,12 @@ private fun TargetsSettingsTab(
     val isExact100 = totalMacroPct in 99..101
 
     // 1. TDEE Wizard Card
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Fabbisogno Calorico (TDEE)")
         IosGroupCard {
             IosSettingsRow(
                 icon = Icons.Default.Calculate,
-                iconBg = AppleBlue,
+                iconBg = MaterialTheme.colorScheme.primary,
                 title = "Calcolo Fabbisogno (TDEE)",
                 subtitle = "Ricalcola calorie e macro con la guida",
                 trailing = {
@@ -699,23 +789,23 @@ private fun TargetsSettingsTab(
     }
 
     // 2. Daily Nutritional Goals Card
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Obiettivo Giornaliero (${calories.roundToInt()} kcal)")
         IosGroupCard {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)) {
                 Text(
                     "GIORNO OBIETTIVO",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(AppSpacing.Tight))
                 val chipShape = when {
                     isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
-                    isNeo -> RoundedCornerShape(6.dp)
-                    else -> RoundedCornerShape(8.dp)
+                    isNeo -> RoundedCornerShape(AppSpacing.Tight)
+                    else -> RoundedCornerShape(AppSpacing.Tight)
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
@@ -735,6 +825,7 @@ private fun TargetsSettingsTab(
 
                         Box(
                             modifier = Modifier
+                                .defaultMinSize(minWidth = AppSpacing.Macro, minHeight = AppSpacing.Macro)
                                 .clip(chipShape)
                                 .background(chipBg)
                                 .then(
@@ -748,7 +839,7 @@ private fun TargetsSettingsTab(
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     selectedTargetKey = opt
                                 }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro),
                             contentAlignment = Alignment.Center
                         ) {
                             val label = SETTINGS_DAY_LABELS[opt] ?: opt
@@ -765,36 +856,35 @@ private fun TargetsSettingsTab(
                 }
             }
 
-            IosRowDivider()
-
             // Macro Distribution Ratio Bar
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val balanceColor = if (isExact100) MaterialTheme.macroColors.protein else MaterialTheme.macroColors.calories
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
                         Icon(
                             imageVector = if (isExact100) Icons.Default.CheckCircle else Icons.Default.Info,
                             contentDescription = null,
-                            tint = if (isExact100) Color(0xFF22C55E) else AppleOrange,
+                            tint = balanceColor,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
                             text = if (isExact100) "Bilancio 100% (${calories.roundToInt()} kcal)" else "Macro: $totalMacroPct% (${totalMacroCals.roundToInt()}/${calories.roundToInt()} kcal)",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (isExact100) Color(0xFF22C55E) else AppleOrange
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                            color = balanceColor
                         )
                     }
                     Text(
                         text = "${carbsPct}% C • ${proteinPct}% P • ${fatPct}% F",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall.tabular,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -802,8 +892,8 @@ private fun TargetsSettingsTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .height(AppSpacing.Tight)
+                        .clip(RoundedCornerShape(AppSpacing.Micro))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
@@ -813,20 +903,16 @@ private fun TargetsSettingsTab(
                 }
             }
 
-            IosRowDivider()
-
             IosTargetControlRow(
                 label = "Calorie Giornaliere",
                 value = calories,
                 unit = "kcal",
                 valueRange = 1000f..4500f,
                 stepSize = 50f,
-                accentColor = AppleOrange,
+                accentColor = MaterialTheme.macroColors.calories,
                 icon = Icons.Default.LocalFireDepartment,
                 onValueChange = { calories = it }
             )
-
-            IosRowDivider()
 
             IosTargetControlRow(
                 label = "Carboidrati",
@@ -839,8 +925,6 @@ private fun TargetsSettingsTab(
                 onValueChange = { carbs = it }
             )
 
-            IosRowDivider()
-
             IosTargetControlRow(
                 label = "Proteine",
                 value = protein,
@@ -851,8 +935,6 @@ private fun TargetsSettingsTab(
                 icon = Icons.Default.EggAlt,
                 onValueChange = { protein = it }
             )
-
-            IosRowDivider()
 
             IosTargetControlRow(
                 label = "Grassi",
@@ -865,10 +947,8 @@ private fun TargetsSettingsTab(
                 onValueChange = { fat = it }
             )
 
-            IosRowDivider()
-
             // Save Button
-            Box(modifier = Modifier.padding(14.dp)) {
+            Box(modifier = Modifier.padding(AppSpacing.Default)) {
                 if (isNothing) {
                     NothingPillButton(
                         text = "SALVA OBIETTIVO ($selectedTargetKey)",
@@ -885,7 +965,7 @@ private fun TargetsSettingsTab(
                         },
                         isPrimary = true,
                         modifier = Modifier.fillMaxWidth(),
-                        minHeight = 44.dp
+                        minHeight = AppSpacing.Macro
                     )
                 } else {
                     Button(
@@ -904,18 +984,18 @@ private fun TargetsSettingsTab(
                             containerColor = if (isNeo) NeoBrutalAmber else MaterialTheme.colorScheme.primary,
                             contentColor = if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
                         ),
-                        shape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp),
+                        shape = if (isNeo) RoundedCornerShape(AppSpacing.Tight) else RoundedCornerShape(12.dp),
                         border = if (isNeo) BorderStroke(2.dp, Color.Black) else null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .defaultMinSize(minHeight = AppSpacing.Macro)
                             .then(
-                                if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
+                                if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = AppSpacing.Tight)
                                 else Modifier
                             )
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
                         Text(
                             "SALVA OBIETTIVO ($selectedTargetKey)",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
@@ -986,7 +1066,7 @@ private fun HealthSettingsTab() {
     }
 
     // 1. Daily Steps
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Passi Giornalieri")
         IosGroupCard {
             IosTargetControlRow(
@@ -995,7 +1075,7 @@ private fun HealthSettingsTab() {
                 unit = "passi",
                 valueRange = 2000f..30000f,
                 stepSize = 500f,
-                accentColor = ApplePurple,
+                accentColor = MaterialTheme.colorScheme.tertiary,
                 icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                 onValueChange = { steps = it }
             )
@@ -1003,13 +1083,13 @@ private fun HealthSettingsTab() {
     }
 
     // 2. Health Connect
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Google Health Connect")
         IosGroupCard {
             val isAvailable = hcAvailability == com.example.util.HealthConnectAvailability.AVAILABLE
             IosSettingsRow(
                 icon = Icons.Default.Favorite,
-                iconBg = AppleRed,
+                iconBg = MaterialTheme.colorScheme.error,
                 title = "Health Connect",
                 subtitle = if (isHcAuthorized) "Sincronizzazione attiva con smartwatch" else "Collega Google Fit e dispositivi indossabili",
                 trailing = {
@@ -1019,60 +1099,59 @@ private fun HealthSettingsTab() {
                         else -> "Disconnesso"
                     }
                     val badgeColor = when {
-                        isHcAuthorized -> Color(0xFF22C55E)
+                        isHcAuthorized -> MaterialTheme.macroColors.protein
                         !isAvailable -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                     Surface(
                         color = badgeColor.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(AppSpacing.Tight),
                         border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.4f))
                     ) {
                         Text(
                             text = badgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = badgeColor,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
                         )
                     }
                 }
             )
 
             if (isHcAuthorized) {
-                IosRowDivider()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(AppleCornerRadiusSmall))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(vertical = 10.dp, horizontal = 12.dp),
+                            .padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Default),
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Passi", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${hcDailyData.steps}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                            Text("Passi", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${hcDailyData.steps}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Calorie Bruciate", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${hcDailyData.caloriesBurned.roundToInt()} kcal", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = AppleOrange)
+                            Text("Calorie Bruciate", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${hcDailyData.caloriesBurned.roundToInt()} kcal", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.calories)
                         }
                         if (hcDailyData.latestWeightKg != null) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Ultimo Peso", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("%.1f kg".format(hcDailyData.latestWeightKg), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = AppleBlue)
+                                Text("Ultimo Peso", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("%.1f kg".format(hcDailyData.latestWeightKg), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
                         Button(
                             onClick = {
@@ -1095,29 +1174,29 @@ private fun HealthSettingsTab() {
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1f).height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = AppSpacing.Macro),
+                            shape = RoundedCornerShape(AppleCornerRadiusSmall),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                 contentColor = MaterialTheme.colorScheme.primary
                             )
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(AppSpacing.Micro))
                             Text("Sincronizza Ora", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                         }
 
                         TextButton(
                             onClick = { hcManager.openSettings(context) },
-                            modifier = Modifier.height(38.dp)
+                            modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                         ) {
                             Text("Gestisci", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
             } else if (isAvailable) {
-                IosRowDivider()
-                Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                val primaryAccent = MaterialTheme.colorScheme.primary
+                Box(modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)) {
                     Button(
                         onClick = {
                             try {
@@ -1126,20 +1205,20 @@ private fun HealthSettingsTab() {
                                 hcManager.openSettings(context)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(42.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = AppSpacing.Macro),
+                        shape = RoundedCornerShape(AppleCornerRadiusSmall),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AppleBlue.copy(alpha = 0.15f),
-                            contentColor = AppleBlue
+                            containerColor = primaryAccent.copy(alpha = 0.15f),
+                            contentColor = primaryAccent
                         ),
-                        border = BorderStroke(1.dp, AppleBlue.copy(alpha = 0.35f))
+                        border = BorderStroke(1.dp, primaryAccent.copy(alpha = 0.35f))
                     ) {
-                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp), tint = AppleBlue)
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp), tint = primaryAccent)
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
                         Text(
                             "Connetti Google Health Connect",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = AppleBlue
+                            color = primaryAccent
                         )
                     }
                 }
@@ -1175,55 +1254,49 @@ private fun AppearanceSettingsTab() {
     }
 
     // 1. Theme Selection Card
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Tema dell'Applicazione")
         IosGroupCard {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
-                val themePillShape = RoundedCornerShape(8.dp)
+                val outerSelectorRadius = if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusMedium
+                val themePillShape = RoundedCornerShape(concentricCornerRadius(outerSelectorRadius, AppSpacing.Tight))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(outerSelectorRadius))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(AppSpacing.Tight),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     for (rowThemes in SETTINGS_THEME_ROWS) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             for (theme in rowThemes) {
                                 val isSelected = theme == activeTheme
+                                val skinColorScheme = colorSchemeForSkin(theme)
                                 val pillBg = if (isSelected) {
-                                    when {
-                                        theme == ThemeSkin.NOTHING_OS -> Color.White
-                                        isNeo -> NeoBrutalAmber
-                                        theme == ThemeSkin.BENTO_CRAFT -> BentoBerryPink
-                                        else -> MaterialTheme.colorScheme.primary
-                                    }
+                                    if (isNeo) skinColorScheme.primaryContainer else skinColorScheme.primary
                                 } else Color.Transparent
                                 val pillFg = if (isSelected) {
-                                    when {
-                                        theme == ThemeSkin.NOTHING_OS -> Color.Black
-                                        isNeo -> Color.Black
-                                        else -> Color.White
-                                    }
+                                    if (isNeo) skinColorScheme.onPrimaryContainer else skinColorScheme.onPrimary
                                 } else MaterialTheme.colorScheme.onSurfaceVariant
 
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
+                                        .defaultMinSize(minHeight = AppSpacing.Macro)
                                         .clip(themePillShape)
                                         .background(pillBg)
                                         .then(
                                             if (isSelected && theme == ThemeSkin.NOTHING_OS) Modifier.border(1.5.dp, NothingBorderVisible, themePillShape)
-                                            else if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, themePillShape)
+                                            else if (isSelected && isNeo) Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, themePillShape)
                                             else if (isSelected && theme == ThemeSkin.BENTO_CRAFT) Modifier.border(1.5.dp, BentoBorder, themePillShape)
                                             else Modifier
                                         )
@@ -1235,16 +1308,16 @@ private fun AppearanceSettingsTab() {
                                                 com.example.util.WidgetUpdater.updateAllWidgets(context)
                                             }
                                         }
-                                        .padding(vertical = 9.dp, horizontal = 8.dp),
+                                        .padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Tight),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(8.dp)
+                                                .size(AppSpacing.Tight)
                                                 .clip(CircleShape)
                                                 .background(themePreviewColor(theme))
                                         )
@@ -1256,7 +1329,7 @@ private fun AppearanceSettingsTab() {
                                             ),
                                             color = pillFg,
                                             maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -1269,12 +1342,12 @@ private fun AppearanceSettingsTab() {
     }
 
     // 2. Preferences Card
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Preferenze di Sistema")
         IosGroupCard {
             IosSettingsRow(
                 icon = Icons.AutoMirrored.Filled.VolumeUp,
-                iconBg = AppleBlue,
+                iconBg = MaterialTheme.colorScheme.primary,
                 title = "Effetti Sonori",
                 subtitle = "Feedback audio alle interazioni",
                 trailing = {
@@ -1291,20 +1364,17 @@ private fun AppearanceSettingsTab() {
                         Switch(
                             checked = soundEffectsEnabled,
                             onCheckedChange = onSoundToggle,
-                            modifier = Modifier.scale(0.85f),
                             colors = SwitchDefaults.colors(
-                                checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                checkedTrackColor = if (isNeo) NeoBrutalMint else MaterialTheme.macroColors.protein
                             )
                         )
                     }
                 }
             )
 
-            IosRowDivider()
-
             IosSettingsRow(
                 icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                iconBg = AppleGreen,
+                iconBg = MaterialTheme.macroColors.protein,
                 title = "Sensore Passi",
                 subtitle = "Contapassi integrato in background",
                 trailing = {
@@ -1325,20 +1395,17 @@ private fun AppearanceSettingsTab() {
                         Switch(
                             checked = syncStepsEnabled,
                             onCheckedChange = onStepsToggle,
-                            modifier = Modifier.scale(0.85f),
                             colors = SwitchDefaults.colors(
-                                checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                checkedTrackColor = if (isNeo) NeoBrutalMint else MaterialTheme.macroColors.protein
                             )
                         )
                     }
                 }
             )
 
-            IosRowDivider()
-
             IosSettingsRow(
                 icon = Icons.Default.Notifications,
-                iconBg = AppleOrange,
+                iconBg = MaterialTheme.macroColors.calories,
                 title = "Promemoria Notifiche",
                 subtitle = "Avvisi per la registrazione dei pasti",
                 trailing = {
@@ -1360,9 +1427,8 @@ private fun AppearanceSettingsTab() {
                         Switch(
                             checked = notificationsEnabled,
                             onCheckedChange = onNotifToggle,
-                            modifier = Modifier.scale(0.85f),
                             colors = SwitchDefaults.colors(
-                                checkedTrackColor = if (isNeo) NeoBrutalMint else AppleGreen
+                                checkedTrackColor = if (isNeo) NeoBrutalMint else MaterialTheme.macroColors.protein
                             )
                         )
                     }
@@ -1373,123 +1439,326 @@ private fun AppearanceSettingsTab() {
 }
 
 @Composable
+private fun AnimatedSettingsDialog(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null
+) {
+    CurtainModalOverlay(
+        onDismissRequest = onDismissRequest,
+        fromBottom = true
+    ) { _ ->
+        Surface(
+            shape = RoundedCornerShape(AppleCornerRadiusCard),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppSpacing.Default)
+        ) {
+            Column(
+                modifier = Modifier.padding(AppSpacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+            ) {
+                title()
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
+                    content = content
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dismissButton != null) {
+                        dismissButton()
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                    }
+                    confirmButton()
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DataSettingsTab(viewModel: SettingsViewModel) {
     val soundManager = LocalSoundManager.current
     val context = LocalContext.current
-    var showWipeDialog by remember { mutableStateOf(false) }
+    var showWipeDialog by rememberSaveable { mutableStateOf(false) }
+    var showPrivacyDialog by rememberSaveable { mutableStateOf(false) }
+    var showTermsDialog by rememberSaveable { mutableStateOf(false) }
+    var isExporting by remember { mutableStateOf(false) }
+    var isWiping by remember { mutableStateOf(false) }
+    val csvExportPreview = remember(context) {
+        "${context.cacheDir.path}/foodlab_export.csv"
+    }
 
     if (showWipeDialog) {
-        AlertDialog(
+        AnimatedSettingsDialog(
             onDismissRequest = { showWipeDialog = false },
             title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
                     Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                     Text("Cancellare tutti i dati?", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 }
             },
-            text = {
+            content = {
                 Text(
                     "Questa azione eliminerà definitivamente tutti i pasti registrati, i cibi personalizzati, lo storico peso e ripristinerà gli obiettivi predefiniti. Non è possibile annullare.",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
                 Button(
+                    enabled = !isWiping,
                     onClick = {
-                        showWipeDialog = false
-                        soundManager.playSound("coin")
-                        viewModel.wipeAllData()
+                        if (!isWiping) {
+                            isWiping = true
+                            try {
+                                showWipeDialog = false
+                                soundManager.playSound("coin")
+                                viewModel.wipeAllData()
+                            } finally {
+                                isWiping = false
+                            }
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(AppleCornerRadiusSmall),
+                    modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 ) {
                     Text("ELIMINA ORA", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showWipeDialog = false }) {
+                TextButton(
+                    onClick = { showWipeDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
+                ) {
                     Text("ANNULLA", style = MaterialTheme.typography.labelMedium)
                 }
-            },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            }
         )
     }
 
-    // 1. Data & Privacy Card
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        IosSectionHeader(title = "Privacy & Archiviazione Dati")
+    if (showPrivacyDialog) {
+        AnimatedSettingsDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                    Icon(Icons.Default.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Privacy Policy", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                }
+            },
+            content = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    Text(
+                        "1. Archiviazione locale: Diario alimentare, alimenti personalizzati, peso e preferenze vengono salvati nel database locale Room sul dispositivo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "2. Connessioni di rete esplicite e opzionali: l'app effettua richieste esterne solo quando attivi o richiedi queste funzioni:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "• Gemini AI Scan (generativelanguage.googleapis.com): invia immagini o testo del pasto solo su tua azione per stimare valori nutrizionali.\n• OpenFoodFacts (world.openfoodfacts.org): interroga il catalogo pubblico quando cerchi alimenti o scansioni un codice a barre.\n• GitHub OTA (raw.githubusercontent.com / api.github.com): verifica la disponibilità di nuove versioni dell'app.\n• Google Health Connect: legge/sincronizza passi, calorie bruciate e peso solo previo consenso esplicito nelle impostazioni Android.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "3. Controllo dei dati: puoi esportare diario (CSV) e alimenti creati (JSON) oppure eliminare tutti i dati locali in qualsiasi momento da questa sezione.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showPrivacyDialog = false },
+                    shape = RoundedCornerShape(AppleCornerRadiusSmall),
+                    modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
+                ) {
+                    Text("CHIUDI", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                }
+            }
+        )
+    }
+
+    if (showTermsDialog) {
+        AnimatedSettingsDialog(
+            onDismissRequest = { showTermsDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                    Icon(Icons.Default.Gavel, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Termini di Servizio", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                }
+            },
+            content = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    Text(
+                        "1. Disclaimer medico-nutrizionale: FoodLab è uno strumento di diario personale e monitoraggio nutrizionale a scopo esclusivamente informativo. Non fornisce pareri medici, diagnosi, trattamenti o prescrizioni dietetiche personalizzate.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "2. Accuratezza dei valori: i valori stimati tramite scansione AI (Gemini), catalogo comunitario (OpenFoodFacts) o calcoli TDEE sono indicativi. Consulta un medico o un nutrizionista abilitato prima di intraprendere regimi alimentari restrittivi o in presenza di patologie.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "3. Servizi terzi e disponibilità: le integrazioni opzionali (Gemini AI, OpenFoodFacts, Health Connect, OTA GitHub) dipendono dalla disponibilità dei rispettivi provider e dalle autorizzazioni del dispositivo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showTermsDialog = false },
+                    shape = RoundedCornerShape(AppleCornerRadiusSmall),
+                    modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
+                ) {
+                    Text("HO CAPITO", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                }
+            }
+        )
+    }
+
+    // 1. Data, Compliance & Privacy Card
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+        IosSectionHeader(title = "Privacy, Compliance & Dati")
         IosGroupCard {
             IosSettingsRow(
                 icon = Icons.Default.Shield,
-                iconBg = AppleGreen,
-                title = "100% Locale & Offline",
-                subtitle = "Nessun cloud: i dati risiedono solo su questo telefono",
+                iconBg = MaterialTheme.macroColors.protein,
+                title = "Archiviazione Locale & Rete Opzionale",
+                subtitle = "Diario salvato su questo dispositivo. Rete usata solo su richiesta per Gemini AI Scan, OpenFoodFacts, OTA GitHub e Health Connect.",
                 trailing = {
                     Surface(
-                        color = AppleGreen.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(6.dp)
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(AppSpacing.Tight)
                     ) {
                         Text(
-                            text = "GDPR",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
-                            color = AppleGreen,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            text = "LOCALE+",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
                         )
                     }
                 }
             )
 
-            IosRowDivider()
+            IosSettingsRow(
+                icon = Icons.Default.PrivacyTip,
+                iconBg = MaterialTheme.colorScheme.primary,
+                title = "Privacy Policy",
+                subtitle = "Dettaglio archiviazione locale, SDK terzi e diritti",
+                trailing = {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.offset(x = 1.dp)
+                    )
+                },
+                onClick = { showPrivacyDialog = true }
+            )
+
+            IosSettingsRow(
+                icon = Icons.Default.Gavel,
+                iconBg = MaterialTheme.colorScheme.tertiary,
+                title = "Termini di Servizio & Disclaimer",
+                subtitle = "Avvertenza medico-nutrizionale e condizioni d'uso",
+                trailing = {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.offset(x = 1.dp)
+                    )
+                },
+                onClick = { showTermsDialog = true }
+            )
 
             IosSettingsRow(
                 icon = Icons.Default.FileDownload,
-                iconBg = AppleBlue,
+                iconBg = MaterialTheme.colorScheme.primary,
                 title = "Esporta Dati in CSV",
                 subtitle = "Esporta storico pasti e peso in formato standard",
+                subtitleDetail = csvExportPreview,
                 trailing = {
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.offset(x = 1.dp)
                     )
                 },
                 onClick = {
-                    viewModel.exportData(context)
+                    if (!isExporting) {
+                        isExporting = true
+                        try {
+                            viewModel.exportData(context)
+                        } finally {
+                            isExporting = false
+                        }
+                    }
                 }
             )
-
-            IosRowDivider()
 
             IosSettingsRow(
                 icon = Icons.Default.Share,
-                iconBg = AppleGreen,
+                iconBg = MaterialTheme.macroColors.protein,
                 title = "Esporta Cibi Creati e Scansionati",
-                subtitle = "Condividi o copia i tuoi alimenti per il database",
+                subtitle = "Condividi o copia i tuoi alimenti in JSON",
                 trailing = {
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.offset(x = 1.dp)
                     )
                 },
                 onClick = {
-                    viewModel.exportUserCreatedFoods(context)
+                    if (!isExporting) {
+                        isExporting = true
+                        try {
+                            viewModel.exportUserCreatedFoods(context)
+                        } finally {
+                            isExporting = false
+                        }
+                    }
                 }
             )
 
-            IosRowDivider()
-
             IosSettingsRow(
                 icon = Icons.Default.DeleteForever,
-                iconBg = AppleRed,
-                title = "Ripristina Applicazione",
-                subtitle = "Cancella pasti, cibi personali e storico peso",
+                iconBg = MaterialTheme.colorScheme.error,
+                title = "Elimina Tutti i Dati",
+                subtitle = "Cancella pasti, cibi personali, peso e ripristina obiettivi",
                 trailing = {
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.offset(x = 1.dp)
                     )
                 },
                 onClick = {
@@ -1500,7 +1769,7 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
     }
 
     // 2. OTA Updates Card
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Aggiornamenti & Informazioni")
         OtaUpdateCard()
     }

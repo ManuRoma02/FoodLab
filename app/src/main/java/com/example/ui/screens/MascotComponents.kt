@@ -1,13 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -31,9 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -41,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -127,11 +123,9 @@ fun AnimatedFoodLabMascot(
     }
 
     // Breathing and floating animation (only active when reduced motion is off and page is active)
-    val idlePhaseState: State<Float>
-    val glowPulseState: State<Float>
-    if (animateIdle) {
+    val idlePhaseState: State<Float> = if (animateIdle) {
         val motion = rememberInfiniteTransition(label = "MascotAliveMotion")
-        idlePhaseState = motion.animateFloat(
+        motion.animateFloat(
             initialValue = 0f,
             targetValue = (2f * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -140,33 +134,9 @@ fun AnimatedFoodLabMascot(
             ),
             label = "MascotIdlePhase"
         )
-        glowPulseState = motion.animateFloat(
-            initialValue = 0.25f,
-            targetValue = 0.60f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "MascotGlowPulse"
-        )
     } else {
-        idlePhaseState = remember { mutableFloatStateOf(0f) }
-        glowPulseState = remember { mutableFloatStateOf(0.425f) }
+        remember { mutableFloatStateOf(0f) }
     }
-
-    // State Reactive Colors
-    val targetPrimaryColor = when (state) {
-        is MascotState.OverTarget -> Color(0xFFEF4444)
-        is MascotState.Party -> Color(0xFFFFD600)
-        is MascotState.Typing -> Color(0xFF38BDF8)
-        is MascotState.Cooking -> Color(0xFFF97316)
-        else -> Color(0xFF22C55E)
-    }
-    val primaryAuraColorState = animateColorAsState(
-        targetValue = targetPrimaryColor,
-        animationSpec = tween(if (motionAllowed) 200 else 0),
-        label = "AuraColor"
-    )
 
     // Cached unit radial gradient for contact shadow to avoid per-frame Brush allocations
     val shadowBrush = remember {
@@ -202,12 +172,19 @@ fun AnimatedFoodLabMascot(
                     dampingRatio = 0.72f,
                     stiffness = 750f
                 )
+                val velocityTracker = VelocityTracker()
                 detectDragGestures(
+                    onDragStart = {
+                        velocityTracker.resetTracking()
+                    },
                     onDragEnd = {
+                        val velocity = velocityTracker.calculateVelocity()
+                        val velRotY = (velocity.x * 0.5f).coerceIn(-800f, 800f)
+                        val velRotX = (-velocity.y * 0.5f).coerceIn(-800f, 800f)
                         coroutineScope.launch {
                             if (motionAllowed) {
-                                launch { rotX.animateTo(0f, dragRecoverySpring) }
-                                launch { rotY.animateTo(0f, dragRecoverySpring) }
+                                launch { rotX.animateTo(0f, dragRecoverySpring, initialVelocity = velRotX) }
+                                launch { rotY.animateTo(0f, dragRecoverySpring, initialVelocity = velRotY) }
                             } else {
                                 rotX.snapTo(0f)
                                 rotY.snapTo(0f)
@@ -215,6 +192,7 @@ fun AnimatedFoodLabMascot(
                         }
                     },
                     onDragCancel = {
+                        velocityTracker.resetTracking()
                         coroutineScope.launch {
                             if (motionAllowed) {
                                 launch { rotX.animateTo(0f, dragRecoverySpring) }
@@ -227,6 +205,7 @@ fun AnimatedFoodLabMascot(
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
                         coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                             val newRotY = (rotY.value + dragAmount.x * 0.5f).coerceIn(-40f, 40f)
                             val newRotX = (rotX.value - dragAmount.y * 0.5f).coerceIn(-35f, 35f)
@@ -274,52 +253,7 @@ fun AnimatedFoodLabMascot(
                 }
         )
 
-        // 2. Volumetric Ambient Backlight Aura (unit radial gradient cached per color)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val auraRadius = size.minDimension * 0.55f
-                    var cachedColor = Color.Unspecified
-                    var cachedBrush: Brush? = null
-
-                    onDrawBehind {
-                        val lightSourceX = size.width * 0.5f + (rotY.value * 1.5f)
-                        val lightSourceY = size.height * 0.5f - (rotX.value * 1.5f)
-                        val auraColor = primaryAuraColorState.value
-                        val pulse = glowPulseState.value
-
-                        val brush = if (auraColor == cachedColor && cachedBrush != null) {
-                            cachedBrush!!
-                        } else {
-                            cachedColor = auraColor
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    auraColor.copy(alpha = 0.38f),
-                                    auraColor.copy(alpha = 0.12f),
-                                    Color.Transparent
-                                ),
-                                center = Offset.Zero,
-                                radius = 1f
-                            ).also { cachedBrush = it }
-                        }
-
-                        withTransform({
-                            translate(left = lightSourceX, top = lightSourceY)
-                            scale(scaleX = auraRadius, scaleY = auraRadius, pivot = Offset.Zero)
-                        }) {
-                            drawCircle(
-                                brush = brush,
-                                radius = 1f,
-                                center = Offset.Zero,
-                                alpha = pulse
-                            )
-                        }
-                    }
-                }
-        )
-
-        // 3. Mascot rendering with motion and tilt (GPU RenderThread only)
+        // 2. Mascot rendering with motion and tilt (GPU RenderThread only)
         Image(
             painter = painterResource(R.drawable.foodlab_mascot_duo),
             contentDescription = null,

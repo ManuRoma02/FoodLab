@@ -1,13 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import com.example.ui.foundation.AppleSprings
 import com.example.ui.foundation.animatorDurationScale
@@ -15,7 +19,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -30,11 +33,11 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -50,10 +53,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,20 +99,20 @@ private fun AnalyticsCard(
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
     val cardShape = when {
-        isNothing -> RoundedCornerShape(14.dp)
-        isNeo -> RoundedCornerShape(12.dp)
-        isBento -> RoundedCornerShape(22.dp)
-        else -> RoundedCornerShape(18.dp)
+        isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
+        isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusCard)
+        isBento -> RoundedCornerShape(BentoCraftCornerRadiusCard)
+        else -> RoundedCornerShape(AppleCornerRadiusMedium)
     }
     val cardBorder = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(2.dp, Color.Black)
+        isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(1.8.dp, BentoBorder)
-        else -> BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        else -> null
     }
     val cardBg = when {
         isNothing -> NothingSurface
-        isNeo -> Color.White
+        isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
         else -> MaterialTheme.colorScheme.surfaceContainer
     }
@@ -147,20 +156,20 @@ private fun AppleHighlightTile(
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
     val shape = when {
-        isNothing -> RoundedCornerShape(12.dp)
-        isNeo -> RoundedCornerShape(10.dp)
-        isBento -> RoundedCornerShape(18.dp)
-        else -> RoundedCornerShape(14.dp)
+        isNothing -> RoundedCornerShape(NothingCornerRadiusMedium)
+        isNeo -> RoundedCornerShape(AppleCornerRadiusSmall)
+        isBento -> RoundedCornerShape(AppleCornerRadiusMedium)
+        else -> RoundedCornerShape(AppleCornerRadiusMedium)
     }
     val border = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(1.5.dp, Color.Black)
+        isNeo -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(1.5.dp, BentoBorder)
-        else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        else -> null
     }
     val bg = when {
         isNothing -> NothingSurfaceRaised
-        isNeo -> Color.White
+        isNeo -> NeoBrutalSurface
         isBento -> bentoBg ?: BentoSurface
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
@@ -169,16 +178,16 @@ private fun AppleHighlightTile(
         modifier = modifier
             .then(
                 if (isNothing) Modifier
-                else if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 10.dp)
+                else if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = AppleCornerRadiusSmall)
                 else if (isBento) Modifier.shadow(elevation = 3.dp, shape = shape, spotColor = BentoCocoa.copy(alpha = 0.12f))
                 else Modifier
             )
             .clip(shape)
             .background(bg)
-            .border(border.width, border.brush, shape)
-            .padding(12.dp)
+            .then(if (border != null) Modifier.border(border.width, border.brush, shape) else Modifier)
+            .padding(AppSpacing.Default)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -189,14 +198,14 @@ private fun AppleHighlightTile(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.Bold,
                         letterSpacing = 0.5.sp,
-                        fontSize = 10.sp
+                        fontSize = 11.sp
                     ),
                     color = if (isBento) (bentoSubtitleColor ?: BentoCocoa.copy(alpha = 0.7f)) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(if (isBento) RoundedCornerShape(99.dp) else RoundedCornerShape(6.dp))
+                        .size(AppSpacing.Medium)
+                        .clip(if (isBento) RoundedCornerShape(99.dp) else RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusMedium, AppSpacing.Tight)))
                         .background(if (isBento) (bentoIconBoxBg ?: BentoSurfaceContainerHigh) else iconBg.copy(alpha = 0.18f))
                         .then(if (isBento) Modifier.border(1.dp, BentoBorder, RoundedCornerShape(99.dp)) else Modifier),
                     contentAlignment = Alignment.Center
@@ -214,11 +223,11 @@ private fun AppleHighlightTile(
                 text = primaryValue,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
-                ),
+                    fontSize = 16.sp
+                ).tabular,
                 color = if (isBento) (bentoTextColor ?: BentoCocoa) else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
             Text(
@@ -226,22 +235,20 @@ private fun AppleHighlightTile(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
-                ),
+                ).tabular,
                 color = if (isBento) (bentoSubtitleColor ?: BentoCocoa.copy(alpha = 0.75f)) else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
-
 @Composable
 private fun chartVisibility(visible: Boolean, content: @Composable () -> Unit) {
     val motionAllowed = animatorDurationScale() > 0f
-    val enterFade = fadeIn(tween(150, easing = EaseOut))
-    val exitFade = fadeOut(tween(100, easing = EaseOut))
+    val enterFade = fadeIn(tween(150, easing = AppleSprings.EaseOut))
+    val exitFade = fadeOut(tween(100, easing = AppleSprings.EaseOut))
     AnimatedVisibility(
         visible = visible,
         enter = if (motionAllowed) {
@@ -290,8 +297,8 @@ fun AnalyticsScreen(
     val showStreakCard by prefsManager.showStreakCard.collectAsStateWithLifecycle()
     val stepGoal by prefsManager.stepGoal.collectAsStateWithLifecycle()
 
-    var showCustomizationSheet by remember { mutableStateOf(false) }
-    var showLogWeightDialog by remember { mutableStateOf(false) }
+    var showCustomizationSheet by rememberSaveable { mutableStateOf(false) }
+    var showLogWeightDialog by rememberSaveable { mutableStateOf(false) }
 
     val selectedHorizonDays = uiState.horizonDays
     val todayStr = uiState.todayStr
@@ -378,10 +385,10 @@ fun AnalyticsScreen(
         if (isNothing) {
             NothingScreenTopBar(
                 title = "Statistiche",
-                subtitle = "TELEMETRY // ANALYTICS",
+                subtitle = "ANALYTICS",
                 showLiveDot = true,
                 trailingAction = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
                         NothingPillButton(
                             text = "PESO",
                             onClick = {
@@ -389,7 +396,7 @@ fun AnalyticsScreen(
                                 showLogWeightDialog = true
                             },
                             isPrimary = false,
-                            minHeight = 36.dp
+                            minHeight = AppSpacing.Macro
                         )
                         NothingPillButton(
                             text = "MODULI",
@@ -398,7 +405,7 @@ fun AnalyticsScreen(
                                 showCustomizationSheet = true
                             },
                             isPrimary = false,
-                            minHeight = 36.dp
+                            minHeight = AppSpacing.Macro
                         )
                     }
                 }
@@ -407,42 +414,42 @@ fun AnalyticsScreen(
         FoodLabScreenHeader(
             title = "Statistiche",
             subtitle = "Panoramica andamento e progressi",
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
             onBack = null,
             trailing = {
                 val isBento = MaterialTheme.isBentoCraft
                 val buttonShape = when {
-                    isNeo -> RoundedCornerShape(8.dp)
+                    isNeo -> RoundedCornerShape(AppSpacing.Tight)
                     isBento -> RoundedCornerShape(99.dp)
                     else -> RoundedCornerShape(12.dp)
                 }
                 val buttonBorder = when {
-                    isNeo -> BorderStroke(2.dp, Color.Black)
+                    isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
                     isBento -> BorderStroke(1.5.dp, BentoBorder)
-                    else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    else -> null
                 }
                 val buttonBg = when {
-                    isNeo -> Color.White
+                    isNeo -> NeoBrutalSurface
                     isBento -> BentoSurfaceContainerHigh
                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(AppSpacing.Macro)
                             .then(
-                                if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
+                                if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = AppSpacing.Tight)
                                 else if (isBento) Modifier.shadow(elevation = 2.dp, shape = buttonShape, spotColor = BentoCocoa.copy(alpha = 0.12f))
                                 else Modifier
                             )
                             .clip(buttonShape)
                             .background(buttonBg)
-                            .border(buttonBorder.width, buttonBorder.brush, buttonShape)
-                            .applePressEffect(pressedScale = 0.94f) {
+                            .then(if (buttonBorder != null) Modifier.border(buttonBorder.width, buttonBorder.brush, buttonShape) else Modifier)
+                            .applePressEffect(pressedScale = 0.97f) {
                                 soundManager.playSound("click")
                                 showLogWeightDialog = true
                             },
@@ -451,23 +458,23 @@ fun AnalyticsScreen(
                         Icon(
                             imageVector = Icons.Default.MonitorWeight,
                             contentDescription = "Registra Peso",
-                            tint = if (isBento) BentoBerryPink else AppleBlue,
+                            tint = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(AppSpacing.Macro)
                             .then(
-                                if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = 8.dp)
+                                if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = Color.Black, cornerRadius = AppSpacing.Tight)
                                 else if (isBento) Modifier.shadow(elevation = 2.dp, shape = buttonShape, spotColor = BentoCocoa.copy(alpha = 0.12f))
                                 else Modifier
                             )
                             .clip(buttonShape)
                             .background(buttonBg)
-                            .border(buttonBorder.width, buttonBorder.brush, buttonShape)
-                            .applePressEffect(pressedScale = 0.94f) {
+                            .then(if (buttonBorder != null) Modifier.border(buttonBorder.width, buttonBorder.brush, buttonShape) else Modifier)
+                            .applePressEffect(pressedScale = 0.97f) {
                                 soundManager.playSound("click")
                                 showCustomizationSheet = true
                             },
@@ -491,15 +498,18 @@ fun AnalyticsScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Micro),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
         ) {
             val isBento = MaterialTheme.isBentoCraft
+            val motionAllowed = animatorDurationScale() > 0f
+            val pickerRadius = AppleCornerRadiusSmall
             val pickerShape = when {
-                isNeo -> RoundedCornerShape(10.dp)
+                isNeo -> RoundedCornerShape(pickerRadius)
                 isBento -> RoundedCornerShape(99.dp)
-                else -> RoundedCornerShape(10.dp)
+                else -> RoundedCornerShape(pickerRadius)
             }
+            val pickerInnerRadius = concentricCornerRadius(pickerRadius, padding = AppSpacing.Micro)
             val pickerBg = if (isBento) BentoSurfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh
             val pickerBorder = if (isBento) BorderStroke(1.2.dp, BentoBorder) else null
 
@@ -522,7 +532,8 @@ fun AnalyticsScreen(
                                 else -> 30
                             }
                         )
-                    }
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 )
             } else {
                 Row(
@@ -531,12 +542,12 @@ fun AnalyticsScreen(
                         .clip(pickerShape)
                         .background(pickerBg)
                         .then(if (pickerBorder != null) Modifier.border(pickerBorder.width, pickerBorder.brush, pickerShape) else Modifier)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(AppSpacing.Micro),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                 ) {
                     HORIZON_OPTIONS.forEach { (days, label) ->
                         val isSelected = selectedHorizonDays == days
-                        val pillShape = if (isBento) RoundedCornerShape(99.dp) else RoundedCornerShape(8.dp)
+                        val pillShape = if (isBento) RoundedCornerShape(99.dp) else RoundedCornerShape(pickerInnerRadius)
                         val pillBg = if (isSelected) {
                             when {
                                 isNeo -> NeoBrutalAmber
@@ -555,23 +566,28 @@ fun AnalyticsScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = AppSpacing.Macro)
                                 .clip(pillShape)
                                 .background(pillBg)
                                 .then(
-                                    if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, pillShape)
+                                    if (isSelected && isNeo) Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, pillShape)
                                     else Modifier
                                 )
-                                .clickable {
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
+                                .applePressEffect(pressedScale = 0.97f) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     soundManager.playSound("click")
                                     viewModel.setHorizonDays(days)
                                 }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = AppSpacing.Tight),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
                                 color = pillFg
                             )
                         }
@@ -582,10 +598,32 @@ fun AnalyticsScreen(
             // ==========================================
             // 1. APPLE HIGHLIGHTS BENTO (2x2 Grid)
             // ==========================================
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AnimatedContent(
+                targetState = selectedHorizonDays,
+                transitionSpec = {
+                    if (!motionAllowed) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val direction = if (targetState >= initialState) 1 else -1
+                        (slideInHorizontally(
+                            animationSpec = tween(180, easing = AppleSprings.EaseOut),
+                            initialOffsetX = { width -> direction * (width / 12) }
+                        ) + fadeIn(tween(180, easing = AppleSprings.EaseOut)))
+                            .togetherWith(
+                                slideOutHorizontally(
+                                    animationSpec = tween(120, easing = AppleSprings.EaseOut),
+                                    targetOffsetX = { width -> -direction * (width / 12) }
+                                ) + fadeOut(tween(120, easing = AppleSprings.EaseOut))
+                            )
+                            .using(SizeTransform(clip = false))
+                    }
+                },
+                label = "highlights_timeframe_transition"
+            ) { _ ->
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     val calorieDiffLabel = if (!hasLoggedDays) {
                         "Nessun dato"
@@ -597,7 +635,7 @@ fun AnalyticsScreen(
                         primaryValue = if (hasLoggedDays) "$avgIntake kcal" else "-- kcal",
                         subtitle = if (hasLoggedDays) "Target: $avgTarget ($calorieDiffLabel)" else "Nessun giorno registrato",
                         icon = Icons.Default.LocalFireDepartment,
-                        iconBg = AppleOrange,
+                        iconBg = MaterialTheme.macroColors.calories,
                         modifier = Modifier.weight(1f),
                         bentoBg = BentoSurface,
                         bentoTextColor = BentoCocoa,
@@ -626,11 +664,11 @@ fun AnalyticsScreen(
                         primaryValue = netLabel,
                         subtitle = netSubtitle,
                         icon = if (netDifference >= 0) Icons.AutoMirrored.Filled.TrendingDown else Icons.AutoMirrored.Filled.TrendingUp,
-                        iconBg = if (!hasLoggedDays) AppleOrange else (if (netDifference >= 0) Color(0xFF22C55E) else AppleRed),
+                        iconBg = if (!hasLoggedDays) MaterialTheme.macroColors.calories else (if (netDifference >= 0) MaterialTheme.macroColors.protein else MaterialTheme.colorScheme.error),
                         modifier = Modifier.weight(1f),
                         bentoBg = BentoCocoa,
                         bentoTextColor = Color.White,
-                        bentoSubtitleColor = Color(0xFFF6EDE2).copy(alpha = 0.85f),
+                        bentoSubtitleColor = BentoSurfaceContainer.copy(alpha = 0.85f),
                         bentoIconTint = Color.White,
                         bentoIconBoxBg = BentoBerryPink
                     )
@@ -638,7 +676,7 @@ fun AnalyticsScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     val stepPct = if (stepGoal > 0) ((todaySteps.toFloat() / stepGoal) * 100).roundToInt() else 0
                     AppleHighlightTile(
@@ -646,11 +684,11 @@ fun AnalyticsScreen(
                         primaryValue = "$todaySteps",
                         subtitle = "$stepPct% dell'obiettivo ($stepGoal)",
                         icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                        iconBg = ApplePurple,
+                        iconBg = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.weight(1f),
                         bentoBg = BentoBerryPink,
                         bentoTextColor = Color.White,
-                        bentoSubtitleColor = Color(0xFFFFE4EC).copy(alpha = 0.90f),
+                        bentoSubtitleColor = BentoTintBlush.copy(alpha = 0.90f),
                         bentoIconTint = Color.White,
                         bentoIconBoxBg = BentoCocoa
                     )
@@ -663,8 +701,13 @@ fun AnalyticsScreen(
                         primaryValue = if (latestWeight > 0f) "$latestWeight kg" else "-- kg",
                         subtitle = weightSubtitle,
                         icon = Icons.Default.MonitorWeight,
-                        iconBg = AppleBlue,
-                        modifier = Modifier.weight(1f),
+                        iconBg = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .applePressEffect(pressedScale = 0.97f) {
+                                soundManager.playSound("click")
+                                showLogWeightDialog = true
+                            },
                         bentoBg = BentoSurface,
                         bentoTextColor = BentoCocoa,
                         bentoSubtitleColor = BentoCocoa.copy(alpha = 0.70f),
@@ -672,6 +715,7 @@ fun AnalyticsScreen(
                         bentoIconBoxBg = BentoSurfaceContainerHigh
                     )
                 }
+            }
             }
 
             // ==========================================
@@ -739,6 +783,7 @@ private fun UnifiedIntakeExplorerCard(
     targetFat: Int
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
+    val motionAllowed = animatorDurationScale() > 0f
     var selectedMetric by remember { mutableStateOf(ChartMetricMode.CALORIES) }
     var selectedDayIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -746,8 +791,8 @@ private fun UnifiedIntakeExplorerCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(AppSpacing.Default),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {
             // Header Row: Title & Subtitle
             Row(
@@ -761,7 +806,8 @@ private fun UnifiedIntakeExplorerCard(
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = if (isNeo) FontWeight.Black else FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         "Tocca una barra per i dettagli",
@@ -772,13 +818,14 @@ private fun UnifiedIntakeExplorerCard(
             }
 
             // Sub-Metric Segmented Selector (Calorie | Proteine | Carbo | Grassi) - Fully Responsive
+            val metricInnerRadius = concentricCornerRadius(AppSpacing.Tight, padding = AppSpacing.Micro)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(AppSpacing.Tight))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    .padding(AppSpacing.Micro),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
             ) {
                 ChartMetricMode.values().forEach { mode ->
                     val isSel = mode == selectedMetric
@@ -792,17 +839,22 @@ private fun UnifiedIntakeExplorerCard(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(6.dp))
+                            .defaultMinSize(minHeight = AppSpacing.Macro)
+                            .clip(RoundedCornerShape(metricInnerRadius))
                             .background(bg)
                             .then(
-                                if (isSel && isNeo) Modifier.border(1.5.dp, Color.Black, RoundedCornerShape(6.dp))
+                                if (isSel && isNeo) Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(metricInnerRadius))
                                 else Modifier
                             )
-                            .clickable {
+                            .semantics {
+                                role = Role.Tab
+                                selected = isSel
+                            }
+                            .applePressEffect(pressedScale = 0.97f) {
                                 selectedMetric = mode
                                 selectedDayIndex = null
                             }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = AppSpacing.Tight),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -821,12 +873,12 @@ private fun UnifiedIntakeExplorerCard(
 
             // Target & Selected Day Info Banner
             val inspectedDay = selectedDayIndex?.let { dailyIntakes.getOrNull(it) } ?: dailyIntakes.lastOrNull()
-            val (currentVal, targetVal, unit, metricColor) = when (selectedMetric) {
+            val (_, targetVal, _, metricColor) = when (selectedMetric) {
                 ChartMetricMode.CALORIES -> Quad(
                     inspectedDay?.intake?.toFloat() ?: 0f,
                     (inspectedDay?.target ?: targetCalories).toFloat(),
                     "kcal",
-                    AppleOrange
+                    MaterialTheme.macroColors.calories
                 )
                 ChartMetricMode.PROTEIN -> Quad(
                     inspectedDay?.protein ?: 0f,
@@ -849,56 +901,105 @@ private fun UnifiedIntakeExplorerCard(
             }
 
             Surface(
-                color = if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(10.dp),
-                border = if (isNeo) BorderStroke(1.5.dp, Color.Black) else null,
+                color = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = if (isNeo) RoundedCornerShape(AppSpacing.Tight) else RoundedCornerShape(AppleCornerRadiusSmall),
+                border = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = inspectedDay?.let { "${it.dayLabel} · ${it.date.takeLast(5)}" } ?: "Oggi",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                AnimatedContent(
+                    targetState = selectedMetric,
+                    transitionSpec = {
+                        if (!motionAllowed) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                            (slideInHorizontally(
+                                animationSpec = tween(160, easing = AppleSprings.EaseOut),
+                                initialOffsetX = { width -> direction * (width / 10) }
+                            ) + fadeIn(tween(160, easing = AppleSprings.EaseOut)))
+                                .togetherWith(
+                                    slideOutHorizontally(
+                                        animationSpec = tween(100, easing = AppleSprings.EaseOut),
+                                        targetOffsetX = { width -> -direction * (width / 10) }
+                                    ) + fadeOut(tween(100, easing = AppleSprings.EaseOut))
+                                )
+                                .using(SizeTransform(clip = false))
+                        }
+                    },
+                    label = "chart_metric_banner_transition"
+                ) { metricMode ->
+                    val (bannerVal, bannerTarget, bannerUnit, bannerColor) = when (metricMode) {
+                        ChartMetricMode.CALORIES -> Quad(
+                            inspectedDay?.intake?.toFloat() ?: 0f,
+                            (inspectedDay?.target ?: targetCalories).toFloat(),
+                            "kcal",
+                            MaterialTheme.macroColors.calories
                         )
-                        val delta = currentVal - targetVal
-                        val deltaStr = if (delta >= 0) "+${delta.roundToInt()}" else "${delta.roundToInt()}"
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ChartMetricMode.PROTEIN -> Quad(
+                            inspectedDay?.protein ?: 0f,
+                            targetProtein.toFloat(),
+                            "g",
+                            MaterialTheme.macroColors.protein
+                        )
+                        ChartMetricMode.CARBS -> Quad(
+                            inspectedDay?.carbs ?: 0f,
+                            targetCarbs.toFloat(),
+                            "g",
+                            MaterialTheme.macroColors.carbs
+                        )
+                        ChartMetricMode.FAT -> Quad(
+                            inspectedDay?.fat ?: 0f,
+                            targetFat.toFloat(),
+                            "g",
+                            MaterialTheme.macroColors.fat
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro / 2)) {
+                            Text(
+                                text = inspectedDay?.let { "${it.dayLabel} · ${it.date.takeLast(5)}" } ?: "Oggi",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            val delta = bannerVal - bannerTarget
+                            val deltaStr = if (delta >= 0) "+${delta.roundToInt()}" else "${delta.roundToInt()}"
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+                            ) {
+                                Text(
+                                    text = "${bannerVal.roundToInt()} $bannerUnit",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold).tabular,
+                                    color = bannerColor
+                                )
+                                Text(
+                                    text = "($deltaStr vs target)",
+                                    style = MaterialTheme.typography.labelSmall.tabular,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = RoundedCornerShape(AppSpacing.Tight)
                         ) {
                             Text(
-                                text = "${currentVal.roundToInt()} $unit",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = metricColor
-                            )
-                            Text(
-                                text = "($deltaStr vs target)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Target ${bannerTarget.roundToInt()} $bannerUnit",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                ).tabular,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
                             )
                         }
-                    }
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "Target ${targetVal.roundToInt()} $unit",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
                     }
                 }
             }
@@ -963,10 +1064,10 @@ private fun UnifiedIntakeExplorerCard(
                             textMeasurer.measure(
                                 text = dayLabel,
                                 style = TextStyle(
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = if (isSelected) onSurface else onSurfaceVariant,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                )
+                                ).tabular
                             )
                         }
 
@@ -1067,8 +1168,8 @@ private fun MacroDistributionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(AppSpacing.Default),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1080,7 +1181,8 @@ private fun MacroDistributionCard(
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = if (isNeo) FontWeight.Black else FontWeight.Bold
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     "Oggi vs Media",
@@ -1094,10 +1196,10 @@ private fun MacroDistributionCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .height(AppSpacing.Default)
+                        .clip(RoundedCornerShape(AppSpacing.Tight))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                 ) {
                     Box(modifier = Modifier.weight(carbsPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(MaterialTheme.macroColors.carbs))
                     Box(modifier = Modifier.weight(proteinPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(MaterialTheme.macroColors.protein))
@@ -1107,14 +1209,14 @@ private fun MacroDistributionCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .height(AppSpacing.Default)
+                        .clip(RoundedCornerShape(AppSpacing.Tight))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Nessun pasto registrato oggi",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1169,39 +1271,39 @@ private fun MacroStatColumn(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
         ) {
-            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(color))
+            Box(modifier = Modifier.size(AppSpacing.Tight).clip(CircleShape).background(color))
             Text(
                 name,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis
             )
         }
         Text(
             today,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular,
             color = color,
             maxLines = 1
         )
         Text(
             pct,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp).tabular,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
         Text(
             avg,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp).tabular,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1212,13 +1314,16 @@ private fun ConsistencyStreakCard(
     loggedCount: Int
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
+    val isNothing = MaterialTheme.isNothingOs
+    val streakSuccessColor = MaterialTheme.macroColors.protein
+    val streakWarnColor = MaterialTheme.macroColors.calories
 
     AnalyticsCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(AppSpacing.Default),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1231,28 +1336,29 @@ private fun ConsistencyStreakCard(
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = if (isNeo) FontWeight.Black else FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         "$loggedCount su 7 giorni registrati",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Surface(
-                    color = if (loggedCount >= 5) Color(0xFF22C55E).copy(alpha = 0.15f) else AppleOrange.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(8.dp)
+                    color = (if (loggedCount >= 5) streakSuccessColor else streakWarnColor).copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(AppSpacing.Tight)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                     ) {
                         Text(
                             text = if (loggedCount >= 5) "🔥 In Costanza" else "⚡ Da Migliorare",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (loggedCount >= 5) Color(0xFF22C55E) else AppleOrange
+                            color = if (loggedCount >= 5) streakSuccessColor else streakWarnColor
                         )
                     }
                 }
@@ -1269,14 +1375,14 @@ private fun ConsistencyStreakCard(
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(AppSpacing.Section)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isLogged) Color(0xFF22C55E) else MaterialTheme.colorScheme.surfaceContainerHigh
+                                    if (isLogged) streakSuccessColor else MaterialTheme.colorScheme.surfaceContainerHigh
                                 )
                                 .then(
                                     if (isNeo) Modifier.border(1.5.dp, Color.Black, CircleShape) else Modifier
@@ -1284,12 +1390,21 @@ private fun ConsistencyStreakCard(
                             contentAlignment = Alignment.Center
                         ) {
                             if (isLogged) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = if (isNothing) NothingBlack else Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             } else {
                                 Text("-", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Text(dayLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            dayLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp).tabular,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -1304,50 +1419,56 @@ private fun AppleWeightProgressionCard(
     onLogWeightClick: () -> Unit
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val targetAccent = MaterialTheme.colorScheme.tertiary
+    val dotCenterColor = MaterialTheme.colorScheme.surface
 
     AnalyticsCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(AppSpacing.Default),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "Progressione Peso Corporeo",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = if (isNeo) FontWeight.Black else FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
                     sortedWeights.lastOrNull()?.let { last ->
                         val diff = last.weightKg - targetWeightKg
                         val diffStr = if (diff > 0) "+%.1f kg vs target".format(diff) else "%.1f kg vs target".format(diff)
                         Text(
                             text = "Ultimo: ${last.weightKg} kg ($diffStr)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AppleBlue
+                            style = MaterialTheme.typography.labelSmall.tabular,
+                            color = primaryAccent
                         )
                     }
                 }
 
                 Button(
                     onClick = onLogWeightClick,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(AppSpacing.Tight),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isNeo) NeoBrutalAmber else AppleBlue,
-                        contentColor = if (isNeo) Color.Black else Color.White
+                        containerColor = if (isNeo) NeoBrutalAmber else primaryAccent,
+                        contentColor = if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.height(34.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = AppSpacing.Macro)
+                        .applePressEffect(pressedScale = 0.97f),
+                    contentPadding = PaddingValues(horizontal = AppSpacing.Default, vertical = AppSpacing.Micro)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(AppSpacing.Micro))
                     Text("Registra", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                 }
             }
@@ -1357,7 +1478,7 @@ private fun AppleWeightProgressionCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(110.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(AppleCornerRadiusSmall))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1380,9 +1501,9 @@ private fun AppleWeightProgressionCard(
                         .drawWithCache {
                             val canvasWidth = size.width
                             val canvasHeight = size.height
-                            val paddingX = 24.dp.toPx()
-                            val paddingTop = 20.dp.toPx()
-                            val paddingBottom = 20.dp.toPx()
+                            val paddingX = AppSpacing.Medium.toPx()
+                            val paddingTop = AppSpacing.Medium.toPx()
+                            val paddingBottom = AppSpacing.Medium.toPx()
                             val chartHeight = canvasHeight - paddingTop - paddingBottom
                             val chartWidth = canvasWidth - 2 * paddingX
 
@@ -1398,15 +1519,15 @@ private fun AppleWeightProgressionCard(
                             val rangeW = (maxW - minW).coerceAtLeast(0.5f)
 
                             val targetY = paddingTop + chartHeight * (1f - (targetWeightKg - minW) / rangeW)
-                            val targetColor = AppleOrange.copy(alpha = 0.6f)
+                            val targetColor = targetAccent.copy(alpha = 0.6f)
                             val targetStrokeWidth = 1.5.dp.toPx()
                             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
                             val lineStroke = Stroke(width = 3.dp.toPx())
                             val outerRadius = 4.5.dp.toPx()
                             val innerRadius = 2.dp.toPx()
-                            val labelGap = 4.dp.toPx()
+                            val labelGap = AppSpacing.Micro.toPx()
                             val fillBrush = Brush.verticalGradient(
-                                colors = listOf(AppleBlue.copy(alpha = 0.35f), AppleBlue.copy(alpha = 0.03f)),
+                                colors = listOf(primaryAccent.copy(alpha = 0.35f), primaryAccent.copy(alpha = 0.03f)),
                                 startY = paddingTop,
                                 endY = paddingTop + chartHeight
                             )
@@ -1437,7 +1558,7 @@ private fun AppleWeightProgressionCard(
                                 }
                             }
 
-                            val labelStyle = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = onSurfaceVariant)
+                            val labelStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onSurfaceVariant).tabular
                             val labelLayouts = Array(count) { i ->
                                 if (i == 0 || i == count - 1 || count <= 5) {
                                     textMeasurer.measure("${sortedWeights[i].weightKg}", labelStyle)
@@ -1457,12 +1578,12 @@ private fun AppleWeightProgressionCard(
 
                                 if (points.isNotEmpty()) {
                                     drawPath(path = fillPath, brush = fillBrush)
-                                    drawPath(path = linePath, color = AppleBlue, style = lineStroke)
+                                    drawPath(path = linePath, color = primaryAccent, style = lineStroke)
 
                                     for (i in points.indices) {
                                         val pt = points[i]
-                                        drawCircle(color = AppleBlue, radius = outerRadius, center = pt)
-                                        drawCircle(color = Color.White, radius = innerRadius, center = pt)
+                                        drawCircle(color = primaryAccent, radius = outerRadius, center = pt)
+                                        drawCircle(color = dotCenterColor, radius = innerRadius, center = pt)
                                         val l = labelLayouts[i]
                                         if (l != null) {
                                             drawText(
@@ -1497,15 +1618,16 @@ private fun CustomizationBottomSheet(
     val isNothing = MaterialTheme.isNothingOs
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainer,
-        scrimColor = if (isNothing) Color(0xCC000000) else BottomSheetDefaults.ScrimColor,
-        shape = RoundedCornerShape(topStart = if (isNothing) NothingCornerRadiusModal else 24.dp, topEnd = if (isNothing) NothingCornerRadiusModal else 24.dp)
+        containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
+        scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor,
+        shape = RoundedCornerShape(topStart = if (isNothing) NothingCornerRadiusModal else AppleCornerRadiusCard, topEnd = if (isNothing) NothingCornerRadiusModal else AppleCornerRadiusCard)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {
             if (isNothing) {
                 NothingBottomSheetHeader(
@@ -1517,14 +1639,14 @@ private fun CustomizationBottomSheet(
                 Text(
                     "Personalizza Statistiche",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     "Attiva o disattiva i moduli visibili nella schermata.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
             }
 
             val items = listOf(
@@ -1538,11 +1660,12 @@ private fun CustomizationBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (isNothing) NothingCornerRadiusCompact else 10.dp))
-                        .background(if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .defaultMinSize(minHeight = AppSpacing.Macro)
+                        .clip(RoundedCornerShape(if (isNothing) NothingCornerRadiusCompact else AppleCornerRadiusSmall))
+                        .background(if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.surfaceContainerHighest)
                         .then(if (isNothing) Modifier.border(1.dp, NothingBorderVisible, RoundedCornerShape(NothingCornerRadiusCompact)) else Modifier)
-                        .clickable { prefsManager.setCardVisibility(key, !checked) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .applePressEffect(pressedScale = 0.97f) { prefsManager.setCardVisibility(key, !checked) }
+                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1559,12 +1682,12 @@ private fun CustomizationBottomSheet(
                         Switch(
                             checked = checked,
                             onCheckedChange = { prefsManager.setCardVisibility(key, it) },
-                            modifier = Modifier.scale(0.85f)
+                            modifier = Modifier.defaultMinSize(minWidth = AppSpacing.Macro, minHeight = AppSpacing.Macro)
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.Default))
         }
     }
 }

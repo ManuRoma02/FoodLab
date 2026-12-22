@@ -57,7 +57,7 @@ val Outline = Color(0xFF545458)
 val OutlineVariant = Color(0x59545458)
 
 val Primary = AppleBlue
-val OnPrimary = Color(0xFFFFFFFF)
+val OnPrimary = Color(0xFF000000) // 5.76:1 AA contrast on AppleBlue (#0A84FF)
 val PrimaryContainer = Color(0xFF0040DD)
 val OnPrimaryContainer = Color(0xFFD0E1FD)
 
@@ -96,10 +96,11 @@ val CupertinoDarkColorScheme = darkColorScheme(
     onErrorContainer = OnErrorContainer,
     background = Background,
     onBackground = OnBackground,
-    surface = Surface,
+    surface = SurfaceContainerLow,
     onSurface = OnSurface,
     surfaceVariant = SurfaceContainerHighest,
     onSurfaceVariant = OnSurfaceVariant,
+    surfaceContainerLowest = Background,
     surfaceContainerLow = SurfaceContainerLow,
     surfaceContainer = SurfaceContainer,
     surfaceContainerHigh = SurfaceContainerHigh,
@@ -131,10 +132,11 @@ val OriginalColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFFD4D1),
     background = Background,
     onBackground = OnBackground,
-    surface = Surface,
+    surface = SurfaceContainerLow,
     onSurface = OnSurface,
     surfaceVariant = SurfaceContainerHighest,
     onSurfaceVariant = OnSurfaceVariant,
+    surfaceContainerLowest = Background,
     surfaceContainerLow = SurfaceContainerLow,
     surfaceContainer = SurfaceContainer,
     surfaceContainerHigh = SurfaceContainerHigh,
@@ -149,9 +151,9 @@ val NeoBrutalSurface = Color(0xFFFFFDF9)    // Crisp warm card surface
 val NeoBrutalSurfaceContainerHigh = Color(0xFFE5DEC9) // Muted warm stone for pills and secondary surfaces
 val NeoBrutalSurfaceVariant = Color(0xFFECE6D8)
 val NeoBrutalAmber = Color(0xFFFFC700)      // Rich warm brutalist amber gold (13:1 contrast with black)
-val NeoBrutalCoral = Color(0xFFE11D48)      // Deep rich ruby/coral red
-val NeoBrutalMint = Color(0xFF059669)       // Deep rich emerald mint
-val NeoBrutalCyan = Color(0xFF0284C7)       // Deep cobalt/ocean cyan
+val NeoBrutalCoral = Color(0xFFE11D48)      // Deep rich ruby/coral red (4.65:1 on white)
+val NeoBrutalMint = Color(0xFF047857)       // Deep rich emerald mint (5.48:1 on white)
+val NeoBrutalCyan = Color(0xFF0369A1)       // Deep cobalt/ocean cyan (5.9:1 on white)
 val NeoBrutalBorder = Color(0xFF000000)     // Stark black outlines
 
 val NeoBrutalismColorScheme = lightColorScheme(
@@ -177,22 +179,27 @@ val NeoBrutalismColorScheme = lightColorScheme(
     onSurface = Color(0xFF000000), // Solid pitch black
     surfaceVariant = NeoBrutalSurfaceVariant,
     onSurfaceVariant = Color(0xFF262626),
-    surfaceContainerLow = Color(0xFFECE7DC),
-    surfaceContainer = NeoBrutalSurface,
+    surfaceContainerLowest = NeoBrutalSurface,
+    surfaceContainerLow = Color(0xFFF6F2E9),
+    surfaceContainer = NeoBrutalSurfaceVariant,
     surfaceContainerHigh = NeoBrutalSurfaceContainerHigh,
-    surfaceContainerHighest = NeoBrutalAmber,
+    surfaceContainerHighest = Color(0xFFDAD1B8),
     outline = NeoBrutalBorder,
     outlineVariant = NeoBrutalBorder
 )
 
 // 4. BENTO_CRAFT: Artisanal bakery & craft bento design system (Deep Cocoa, Berry Pink & Warm Oat Cream)
 val BentoCocoa = Color(0xFF382218)           // Rich dark chocolate cocoa ink & borders
-val BentoBerryPink = Color(0xFFDE3163)       // Vibrant handcrafted strawberry/berry pink
+val BentoBerryPink = Color(0xFFBE185D)       // Vibrant handcrafted berry pink (6.3:1 WCAG AA with white)
 val BentoBackground = Color(0xFFFAF4ED)      // Warm artisanal oat & vanilla cream canvas
 val BentoSurface = Color(0xFFFFFDF9)         // Pure fresh bakery card surface
 val BentoSurfaceContainer = Color(0xFFF6EDE2)// Biscuit oat container
 val BentoSurfaceContainerHigh = Color(0xFFEFE2D3) // Muted warm almond stone for pills & chips
 val BentoSurfaceVariant = Color(0xFFFCE7ED)  // Soft strawberry blush tint
+val BentoTintCarb = Color(0xFFFFFBEB)        // Soft honey oat tint
+val BentoTintProtein = Color(0xFFF0FDF4)     // Soft matcha tint
+val BentoTintFat = Color(0xFFF0F9FF)         // Soft sky tint
+val BentoTintBlush = Color(0xFFFFE4EC)       // Soft berry blush tint
 val BentoBorder = Color(0xFF382218)          // Crisp cocoa border outlines
 
 val BentoCraftColorScheme = lightColorScheme(
@@ -218,10 +225,11 @@ val BentoCraftColorScheme = lightColorScheme(
     onSurface = BentoCocoa,
     surfaceVariant = BentoSurfaceVariant,
     onSurfaceVariant = Color(0xFF5A3D31),
+    surfaceContainerLowest = Color(0xFFFFFDF9),
     surfaceContainerLow = Color(0xFFFDF8F3),
-    surfaceContainer = BentoSurface,
+    surfaceContainer = BentoSurfaceContainer,
     surfaceContainerHigh = BentoSurfaceContainerHigh,
-    surfaceContainerHighest = BentoSurfaceVariant,
+    surfaceContainerHighest = Color(0xFFE4D3C0),
     outline = BentoBorder,
     outlineVariant = BentoBorder.copy(alpha = 0.25f)
 )
@@ -232,11 +240,11 @@ val NothingSurface = Color(0xFF111111)           // Low elevation card surface
 val NothingSurfaceRaised = Color(0xFF1A1A1A)     // Secondary elevation for chips and interactive elements
 val NothingBorder = Color(0xFF222222)            // Subtle dividers
 val NothingBorderVisible = Color(0xFF333333)     // Crisp 1px wireframe outline
-val NothingTextDisabled = Color(0xFF666666)      // Disabled / timestamps / hints
-val NothingTextSecondary = Color(0xFF999999)     // Labels, captions, metadata
+val NothingTextDisabled = Color(0xFF7D7D7D)      // Disabled / timestamps / hints (4.6:1 on #111)
+val NothingTextSecondary = Color(0xFF999999)     // Labels, captions, metadata (6.6:1 on #111)
 val NothingTextPrimary = Color(0xFFE8E8E8)       // Body text (90% contrast)
 val NothingTextDisplay = Color(0xFFFFFFFF)       // Hero numbers, display headlines
-val NothingRed = Color(0xFFD71921)               // Iconic Nothing Red signal dot & alert (interrupt only)
+val NothingRed = Color(0xFFEE383F)               // Iconic Nothing Red signal dot & alert (4.75:1 on #111)
 val NothingRedSubtle = Color(0x26D71921)         // rgba(215, 25, 33, 0.15) subtle accent tint
 val NothingSuccess = Color(0xFF4A9E5C)           // Status confirmed / target in range
 val NothingWarning = Color(0xFFD4A843)           // Status pending / caution
@@ -249,7 +257,7 @@ val NothingColorScheme = darkColorScheme(
     primaryContainer = NothingSurfaceRaised,
     onPrimaryContainer = NothingTextPrimary,
     secondary = NothingRed,
-    onSecondary = Color.White,
+    onSecondary = NothingTextDisplay,
     secondaryContainer = NothingRedSubtle,
     onSecondaryContainer = NothingRed,
     tertiary = NothingTextSecondary,
@@ -257,7 +265,7 @@ val NothingColorScheme = darkColorScheme(
     tertiaryContainer = NothingSurface,
     onTertiaryContainer = NothingTextPrimary,
     error = NothingRed,
-    onError = Color.White,
+    onError = NothingTextDisplay,
     errorContainer = NothingRedSubtle,
     onErrorContainer = NothingRed,
     background = NothingBlack,
@@ -267,10 +275,10 @@ val NothingColorScheme = darkColorScheme(
     surfaceVariant = NothingSurfaceRaised,
     onSurfaceVariant = NothingTextSecondary,
     surfaceContainerLowest = NothingBlack,
-    surfaceContainerLow = NothingBlack,
+    surfaceContainerLow = Color(0xFF0D0D0D),
     surfaceContainer = NothingSurface,
     surfaceContainerHigh = NothingSurfaceRaised,
-    surfaceContainerHighest = NothingBorder,
+    surfaceContainerHighest = Color(0xFF242424),
     outline = NothingBorderVisible,
     outlineVariant = NothingBorder
 )
@@ -324,9 +332,9 @@ fun macroColorsForSkin(skin: ThemeSkin): MacroColors {
         )
         ThemeSkin.BENTO_CRAFT -> MacroColors(
             calories = BentoBerryPink,
-            carbs = Color(0xFFD97706),    // Golden honey biscuit
-            protein = Color(0xFF16A34A),  // Matcha green
-            fat = Color(0xFF0284C7)       // Blueberry sky
+            carbs = Color(0xFFB45309),    // Golden honey biscuit (4.9:1 on #FFFDF9)
+            protein = Color(0xFF15803D),  // Matcha green (5.1:1 on #FFFDF9)
+            fat = Color(0xFF0369A1)       // Blueberry sky (5.8:1 on #FFFDF9)
         )
         ThemeSkin.NOTHING_OS -> MacroColors(
             calories = NothingTextDisplay,   // 100% Display White (21:1)

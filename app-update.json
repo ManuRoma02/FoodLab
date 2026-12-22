@@ -1,9 +1,9 @@
 {
-  "versionCode": 56,
-  "versionName": "1.0.56",
+  "versionCode": 57,
+  "versionName": "1.0.57",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Widget Moderni (Apple & Nothing OS)**: riprogettati tutti e 4 i widget (**Calorie**, **Pet & Macro**, **Passi** Glyph/Ring, **Quick Add**) con barre a **16 segmenti**, sprite **Pocket Operator** e **resize dinamico**\n• **Zero Lag & Startup Ultra-Rapido**: avvio e **MainThread** alleggeriti (**SoundManager** lazy, **Room UNION** indicizzata, I/O asincrono) + **drawWithCache** su tutta l'app\n• **Ricerca, Ricette & Impostazioni Istantanee**: digita e scorri a **60–120fps** senza ricomposizioni su **Cerca**, **Database Alimenti**, **Analytics**, **Scanner AI** e **Settings**",
-  "releaseDate": "2026-11-30",
+  "changelog": "• **UI/UX & Contrasto WCAG AA**: raggi **concentrici**, scala **8dp** e **tnum** su tutta l'app, luminanza dark-mode corretta su **Scanner AI** e **Ricerca**, contrasti migliorati su **Bento** e **Nothing OS**\n• **Animazioni 120Hz & Tendine Swipe**: abilitato refresh rate massimo (**90/120/144Hz**), curve **ease-out** ovunque, **rubber-banding** asintotico e **CurtainModalOverlay** con **swipe-to-dismiss** 1:1 su tutti i dialog\n• **Resilienza & Accessibilità**: **target 48dp**, **Undo** su Svuota giornata, **skeleton** al posto degli spinner, fix blocco **INSTALLA ORA** OTA e semantiche **TalkBack**",
+  "releaseDate": "2026-12-22",
   "forceUpdate": false,
-  "sha256": "577612a99e1547cfc1543da38e88bfab745dafb5b8bcf48499431f736c4ac618"
+  "sha256": "6af8e79c9919732e60713b209677af488de6b7c85a48f7cc01711ea18e769492"
 }

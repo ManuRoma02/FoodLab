@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -58,15 +57,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.NothingBlack
 import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingRed
 import com.example.ui.theme.NothingTextDisplay
 import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.macroColors
 import com.example.ui.theme.nothingDotGridBackground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -76,52 +78,6 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val QuantumBgColor = Color(0xFF0C0E12)
-private val MacroProtein = Color(0xFF22C55E)
-private val MacroCarb = Color(0xFFF59E0B)
-private val MacroFat = Color(0xFF06B6D4)
-private val TextPrimary = Color(0xFFF8FAFC)
-private val TextSecondary = Color(0xFF94A3B8)
-private val ProgressBarBg = Color(0xFF1E293B)
-
-private val AmbientGlowColors = listOf(
-    MacroProtein.copy(alpha = 0.15f),
-    MacroFat.copy(alpha = 0.08f),
-    Color.Transparent
-)
-
-private val ProteinPhotonColors = listOf(
-    Color.White,
-    MacroProtein.copy(alpha = 0.85f),
-    Color.Transparent
-)
-
-private val CarbPhotonColors = listOf(
-    Color.White,
-    MacroCarb.copy(alpha = 0.85f),
-    Color.Transparent
-)
-
-private val FatPhotonColors = listOf(
-    Color.White,
-    MacroFat.copy(alpha = 0.85f),
-    Color.Transparent
-)
-
-private val BloomColors = listOf(
-    Color.White,
-    MacroProtein.copy(alpha = 0.70f),
-    MacroFat.copy(alpha = 0.30f),
-    Color.Transparent
-)
-
-private val ProgressBarColors = listOf(
-    MacroProtein,
-    MacroFat,
-    MacroCarb
-)
-
-private val ProgressBarBrush = Brush.horizontalGradient(ProgressBarColors)
 private const val DEG_TO_RAD = (PI / 180.0).toFloat()
 
 /**
@@ -213,7 +169,7 @@ fun AppLoadingScreen(
                 launch {
                     bloomAlpha.animateTo(
                         targetValue = 0.6f,
-                        animationSpec = tween(durationMillis = 35, easing = FastOutLinearInEasing)
+                        animationSpec = tween(durationMillis = 35, easing = LinearOutSlowInEasing)
                     )
                     bloomAlpha.animateTo(
                         targetValue = 0f,
@@ -227,12 +183,12 @@ fun AppLoadingScreen(
                 launch {
                     exitScale.animateTo(
                         targetValue = 1.04f,
-                        animationSpec = tween(durationMillis = 75, easing = FastOutLinearInEasing)
+                        animationSpec = tween(durationMillis = 75, easing = AppleSprings.EaseOut)
                     )
                 }
                 exitAlpha.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 75, easing = FastOutLinearInEasing)
+                    animationSpec = tween(durationMillis = 75, easing = AppleSprings.EaseOut)
                 )
             }
 
@@ -261,11 +217,11 @@ fun AppLoadingScreen(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 24.dp)
+                modifier = Modifier.padding(horizontal = AppSpacing.Medium)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     Box(
                         modifier = Modifier
@@ -275,31 +231,37 @@ fun AppLoadingScreen(
                     )
                     Text(
                         text = "FOODLAB",
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        letterSpacing = 3.sp,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            letterSpacing = 3.sp,
+                            lineBreak = LineBreak.Heading
+                        ),
                         color = NothingTextDisplay
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
                 Text(
                     text = "[BOOTING...]",
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    letterSpacing = 2.sp,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        letterSpacing = 2.sp,
+                        lineBreak = LineBreak.Heading
+                    ),
                     color = NothingTextSecondary
                 )
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(AppSpacing.Medium))
 
                 // Mechanical 16-segment progress bar rendered purely on Canvas
                 Canvas(
                     modifier = Modifier
-                        .width(196.dp)
+                        .width(192.dp)
                         .height(8.dp)
                 ) {
                     val segments = 16
@@ -327,7 +289,6 @@ fun AppLoadingScreen(
     // Continuous rotation animation: strictly disabled when exiting or reduced motion is active
     val runInfiniteOrbits = motionAllowed && !isExiting
     val tState: State<Float>
-    val glowPulseState: State<Float>
     val proteinOrbitAngleState: State<Float>
     val carbOrbitAngleState: State<Float>
     val fatOrbitAngleState: State<Float>
@@ -342,15 +303,6 @@ fun AppLoadingScreen(
                 repeatMode = RepeatMode.Restart
             ),
             label = "core_t"
-        )
-        glowPulseState = infiniteTransition.animateFloat(
-            initialValue = 0.70f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1400, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "glow_pulse"
         )
         proteinOrbitAngleState = infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -381,11 +333,19 @@ fun AppLoadingScreen(
         )
     } else {
         tState = remember { mutableFloatStateOf(0f) }
-        glowPulseState = remember { mutableFloatStateOf(0.85f) }
         proteinOrbitAngleState = remember { mutableFloatStateOf(0f) }
         carbOrbitAngleState = remember { mutableFloatStateOf(360f) }
         fatOrbitAngleState = remember { mutableFloatStateOf(0f) }
     }
+
+    val macroColors = MaterialTheme.macroColors
+    val macroProtein = macroColors.protein
+    val macroCarb = macroColors.carbs
+    val macroFat = macroColors.fat
+    val bgColor = MaterialTheme.colorScheme.background
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val progressBarBg = MaterialTheme.colorScheme.surfaceContainerHigh
 
     // Cached stroke and brush objects to eliminate draw allocations
     val orbitStroke = remember(density) {
@@ -409,44 +369,69 @@ fun AppLoadingScreen(
         )
     }
 
-    val ambientGlowBrush = remember(density) {
+    val ambientGlowBrush = remember(density, macroProtein, macroFat) {
         Brush.radialGradient(
-            colors = AmbientGlowColors,
+            colors = listOf(
+                macroProtein.copy(alpha = 0.15f),
+                macroFat.copy(alpha = 0.08f),
+                Color.Transparent
+            ),
             center = Offset.Zero,
             radius = density.run { 140.dp.toPx() }
         )
     }
 
-    val bloomBrush = remember(density) {
+    val bloomBrush = remember(density, macroProtein, macroFat) {
         Brush.radialGradient(
-            colors = BloomColors,
+            colors = listOf(
+                Color.White,
+                macroProtein.copy(alpha = 0.70f),
+                macroFat.copy(alpha = 0.30f),
+                Color.Transparent
+            ),
             center = Offset.Zero,
             radius = density.run { 130.dp.toPx() }
         )
     }
 
-    val proteinPhotonBrush = remember(density) {
+    val proteinPhotonBrush = remember(density, macroProtein) {
         Brush.radialGradient(
-            colors = ProteinPhotonColors,
+            colors = listOf(
+                Color.White,
+                macroProtein.copy(alpha = 0.85f),
+                Color.Transparent
+            ),
             center = Offset.Zero,
             radius = density.run { 8.5.dp.toPx() }
         )
     }
 
-    val carbPhotonBrush = remember(density) {
+    val carbPhotonBrush = remember(density, macroCarb) {
         Brush.radialGradient(
-            colors = CarbPhotonColors,
+            colors = listOf(
+                Color.White,
+                macroCarb.copy(alpha = 0.85f),
+                Color.Transparent
+            ),
             center = Offset.Zero,
             radius = density.run { 8.5.dp.toPx() }
         )
     }
 
-    val fatPhotonBrush = remember(density) {
+    val fatPhotonBrush = remember(density, macroFat) {
         Brush.radialGradient(
-            colors = FatPhotonColors,
+            colors = listOf(
+                Color.White,
+                macroFat.copy(alpha = 0.85f),
+                Color.Transparent
+            ),
             center = Offset.Zero,
             radius = density.run { 8.5.dp.toPx() }
         )
+    }
+
+    val progressBarBrush = remember(macroProtein, macroFat, macroCarb) {
+        Brush.horizontalGradient(listOf(macroProtein, macroFat, macroCarb))
     }
 
     // Root Container running GPU transforms
@@ -454,7 +439,7 @@ fun AppLoadingScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("quantum_loading_root")
-            .background(QuantumBgColor)
+            .background(bgColor)
             .graphicsLayer {
                 val scale = exitScale.value * entranceScale.value
                 scaleX = scale
@@ -466,7 +451,7 @@ fun AppLoadingScreen(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 24.dp)
+            modifier = Modifier.padding(horizontal = AppSpacing.Medium)
         ) {
             // Core & 3D Quantum Orbit System
             Box(
@@ -487,7 +472,7 @@ fun AppLoadingScreen(
                             brush = ambientGlowBrush,
                             radius = glowRadiusPx,
                             center = Offset.Zero,
-                            alpha = glowPulseState.value
+                            alpha = 0.85f
                         )
                     }
 
@@ -572,7 +557,7 @@ fun AppLoadingScreen(
                     // 2. Three 3D Quantum Nutrient Orbits
                     // Protein: +35°, rx 100.dp, ry 38.dp
                     drawQuantumOrbit(
-                        color = MacroProtein,
+                        color = macroProtein,
                         photonBrush = proteinPhotonBrush,
                         inclinationDeg = 35f,
                         rxBasePx = orbitRadiiPx[0],
@@ -582,7 +567,7 @@ fun AppLoadingScreen(
 
                     // Carb: -40°, rx 90.dp, ry 34.dp
                     drawQuantumOrbit(
-                        color = MacroCarb,
+                        color = macroCarb,
                         photonBrush = carbPhotonBrush,
                         inclinationDeg = -40f,
                         rxBasePx = orbitRadiiPx[2],
@@ -592,7 +577,7 @@ fun AppLoadingScreen(
 
                     // Fat: 0° equatorial, rx 110.dp, ry 30.dp
                     drawQuantumOrbit(
-                        color = MacroFat,
+                        color = macroFat,
                         photonBrush = fatPhotonBrush,
                         inclinationDeg = 0f,
                         rxBasePx = orbitRadiiPx[4],
@@ -628,36 +613,41 @@ fun AppLoadingScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.Medium))
 
             // Minimalist Apple-style Typography
             Text(
                 text = "FOODLAB",
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                letterSpacing = 2.sp,
-                color = TextPrimary
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    letterSpacing = 2.sp,
+                    lineBreak = LineBreak.Heading
+                ),
+                color = textPrimary
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
             Text(
                 text = "CARICAMENTO",
-                fontWeight = FontWeight.Medium,
-                fontSize = 11.sp,
-                letterSpacing = 3.sp,
-                color = TextSecondary
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.5.sp,
+                    lineBreak = LineBreak.Heading
+                ),
+                color = textSecondary
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.Medium))
 
             // Slim Gradient Progress Bar / Pill
             Box(
                 modifier = Modifier
                     .width(180.dp)
-                    .height(3.5.dp)
+                    .height(AppSpacing.Micro)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(ProgressBarBg.copy(alpha = 0.5f))
+                    .background(progressBarBg.copy(alpha = 0.5f))
             ) {
                 Box(
                     modifier = Modifier
@@ -666,7 +656,7 @@ fun AppLoadingScreen(
                             scaleX = progress.value.coerceIn(0f, 1f)
                             transformOrigin = TransformOrigin(0f, 0.5f)
                         }
-                        .background(ProgressBarBrush)
+                        .background(progressBarBrush)
                 )
             }
         }

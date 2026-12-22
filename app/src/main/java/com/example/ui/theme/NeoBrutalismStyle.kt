@@ -29,7 +29,7 @@ import com.example.ui.screens.applePressEffect
  */
 fun Modifier.neoHardShadow(
     offset: Dp = 4.dp,
-    color: Color = Color.Black,
+    color: Color = NeoBrutalBorder,
     cornerRadius: Dp = 12.dp
 ): Modifier = this.drawBehind {
     drawRoundRect(
@@ -45,7 +45,7 @@ fun Modifier.neoHardShadow(
  */
 fun Modifier.neoBorder(
     width: Dp = 2.dp,
-    color: Color = Color.Black,
+    color: Color = NeoBrutalBorder,
     cornerRadius: Dp = 12.dp
 ): Modifier = this.border(width, color, RoundedCornerShape(cornerRadius))
 
@@ -54,44 +54,45 @@ fun Modifier.neoBorder(
  */
 @Composable
 fun Modifier.foodLabCardModifier(
-    shape: Shape = RoundedCornerShape(22.dp),
-    neoCornerRadius: Dp = 12.dp,
+    shape: Shape = AppleCardShape,
+    neoCornerRadius: Dp = NeoBrutalCornerRadiusCard,
     elevation: Dp = 4.dp,
     neoOffset: Dp = 4.dp,
-    borderWidth: Dp = 1.dp,
+    borderWidth: Dp = 0.dp,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
 ): Modifier {
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
+    val outlineColor = MaterialTheme.colorScheme.outline
     return when {
         isNothing -> {
             this.border(1.dp, NothingBorderVisible, shape)
         }
         isNeo -> {
             this
-                .neoHardShadow(offset = neoOffset, color = Color.Black, cornerRadius = neoCornerRadius)
-                .border(2.dp, Color.Black, RoundedCornerShape(neoCornerRadius))
+                .neoHardShadow(offset = neoOffset, color = outlineColor, cornerRadius = neoCornerRadius)
+                .border(2.dp, outlineColor, RoundedCornerShape(neoCornerRadius))
         }
         isBento -> {
             this
                 .shadow(
                     elevation = 6.dp,
-                    shape = RoundedCornerShape(22.dp),
+                    shape = BentoCraftCardShape,
                     spotColor = BentoCocoa.copy(alpha = 0.12f),
                     ambientColor = BentoCocoa.copy(alpha = 0.08f)
                 )
-                .border(2.dp, BentoBorder, RoundedCornerShape(22.dp))
+                .border(2.dp, BentoBorder, BentoCraftCardShape)
         }
         else -> {
             this
                 .shadow(
                     elevation = elevation,
                     shape = shape,
-                    spotColor = Color.Black.copy(alpha = 0.18f),
-                    ambientColor = Color.Black.copy(alpha = 0.10f)
+                    spotColor = outlineColor.copy(alpha = 0.18f),
+                    ambientColor = outlineColor.copy(alpha = 0.10f)
                 )
-                .border(borderWidth, borderColor, shape)
+                .then(if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier)
         }
     }
 }
@@ -140,23 +141,23 @@ fun Modifier.foodLabPressEffect(
 
 @Composable
 fun foodLabCardShape(
-    defaultShape: Shape = RoundedCornerShape(22.dp),
-    neoCornerRadius: Dp = 12.dp
+    defaultShape: Shape = AppleCardShape,
+    neoCornerRadius: Dp = NeoBrutalCornerRadiusCard
 ): Shape {
     return when {
-        MaterialTheme.isNothingOs -> RoundedCornerShape(14.dp)
+        MaterialTheme.isNothingOs -> NothingCardShape
         MaterialTheme.isNeoBrutalist -> RoundedCornerShape(neoCornerRadius)
-        MaterialTheme.isBentoCraft -> RoundedCornerShape(22.dp)
+        MaterialTheme.isBentoCraft -> BentoCraftCardShape
         else -> defaultShape
     }
 }
 
 @Composable
 fun foodLabCardBorder(
-    defaultBorder: BorderStroke = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+    defaultBorder: BorderStroke? = null,
     neoWidth: Dp = 2.dp,
-    neoColor: Color = Color.Black
-): BorderStroke {
+    neoColor: Color = MaterialTheme.colorScheme.outline
+): BorderStroke? {
     return when {
         MaterialTheme.isNothingOs -> BorderStroke(1.dp, NothingBorderVisible)
         MaterialTheme.isNeoBrutalist -> BorderStroke(neoWidth, neoColor)

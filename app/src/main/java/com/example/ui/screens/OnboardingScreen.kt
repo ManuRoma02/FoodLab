@@ -1,41 +1,129 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Female
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.HorizontalRule
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Male
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.room.withTransaction
+import com.example.data.AppDatabase
+import com.example.data.DailyTarget
+import com.example.data.WeightLog
+import com.example.ui.SessionManager
+import com.example.ui.foundation.animatorDurationScale
+import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.AppleCornerRadiusCard
+import com.example.ui.theme.BentoBerryPink
+import com.example.ui.theme.BentoBorder
+import com.example.ui.theme.BentoCocoa
+import com.example.ui.theme.BentoCraftCornerRadiusCard
+import com.example.ui.theme.BentoCraftCornerRadiusMedium
+import com.example.ui.theme.BentoSurface
+import com.example.ui.theme.BentoSurfaceContainer
+import com.example.ui.theme.BentoSurfaceContainerHigh
+import com.example.ui.theme.BentoSurfaceVariant
+import com.example.ui.theme.NeoBrutalCornerRadiusCard
+import com.example.ui.theme.NeoBrutalCornerRadiusMedium
+import com.example.ui.theme.NeoBrutalSurface
 import com.example.ui.theme.NothingBlack
-import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingBorderVisible
-import com.example.ui.theme.NothingCornerRadiusCard
 import com.example.ui.theme.NothingCornerRadiusCompact
 import com.example.ui.theme.NothingDisplayFontFamily
 import com.example.ui.theme.NothingDotMatrixText
@@ -49,18 +137,19 @@ import com.example.ui.theme.NothingStatRow
 import com.example.ui.theme.NothingSurface
 import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.NothingTextField
 import com.example.ui.theme.NothingTextPrimary
 import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.concentricCornerRadius
+import com.example.ui.theme.foodLabCardBorder
+import com.example.ui.theme.foodLabCardShape
+import com.example.ui.theme.isBentoCraft
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.macroColors
 import com.example.ui.theme.neoHardShadow
 import com.example.ui.theme.nothingDotGridBackground
-import androidx.room.withTransaction
-import com.example.data.AppDatabase
-import com.example.data.DailyTarget
-import com.example.data.WeightLog
-import com.example.ui.SessionManager
+import com.example.ui.theme.tabular
 import com.example.util.LocalPreferencesManager
 import com.example.util.LocalSoundManager
 import com.example.util.WidgetUpdater
@@ -70,11 +159,161 @@ import kotlinx.coroutines.withContext
 import java.util.Date
 import kotlin.math.roundToInt
 
+private const val STEP_GOAL = 0
+private const val STEP_BIOMETRICS = 1
+private const val STEP_SUMMARY = 2
+private const val TOTAL_STEPS = 3
+
+internal data class OnboardingTargets(
+    val calories: Int,
+    val protein: Int,
+    val carbs: Int,
+    val fat: Int
+)
+
+internal data class BiometricValidationResult(
+    val ageError: String?,
+    val heightError: String?,
+    val weightError: String?
+) {
+    val isValid: Boolean
+        get() = ageError == null && heightError == null && weightError == null
+}
+
+internal object OnboardingCalculator {
+    val STANDARD_TARGETS = OnboardingTargets(
+        calories = 2000,
+        protein = 150,
+        carbs = 220,
+        fat = 65
+    )
+
+    fun parseDecimal(raw: String): Float? {
+        val normalized = raw.trim().replace(',', '.')
+        if (normalized.isEmpty()) return null
+        return normalized.toFloatOrNull()?.takeIf { it.isFinite() }
+    }
+
+    fun validateAge(raw: String): String? {
+        val age = raw.trim().toIntOrNull()
+        return if (age == null || age !in 13..120) {
+            "Inserisci un'età tra 13 e 120 anni"
+        } else {
+            null
+        }
+    }
+
+    fun validateHeight(raw: String): String? {
+        val height = parseDecimal(raw)
+        return if (height == null || height !in 90f..250f) {
+            "Altezza tra 90 e 250 cm"
+        } else {
+            null
+        }
+    }
+
+    fun validateWeight(raw: String): String? {
+        val weight = parseDecimal(raw)
+        return if (weight == null || weight !in 20f..400f) {
+            "Peso tra 20 e 400 kg"
+        } else {
+            null
+        }
+    }
+
+    fun validateBiometrics(
+        ageText: String,
+        heightText: String,
+        weightText: String
+    ): BiometricValidationResult = BiometricValidationResult(
+        ageError = validateAge(ageText),
+        heightError = validateHeight(heightText),
+        weightError = validateWeight(weightText)
+    )
+
+    fun shouldShowFieldError(
+        error: String?,
+        isFocused: Boolean,
+        hasBlurred: Boolean,
+        submitAttempted: Boolean
+    ): Boolean {
+        if (error == null) return false
+        return submitAttempted || (hasBlurred && !isFocused)
+    }
+
+    fun calculateTargets(
+        gender: String,
+        age: Int,
+        heightCm: Float,
+        weightKg: Float,
+        activityLevel: String,
+        goal: String
+    ): OnboardingTargets {
+        val safeAge = age.coerceIn(13, 120)
+        val safeHeight = heightCm.takeIf { it.isFinite() }?.coerceIn(90f, 250f) ?: 175f
+        val safeWeight = weightKg.takeIf { it.isFinite() }?.coerceIn(20f, 400f) ?: 75f
+
+        val bmr = if (gender == "MALE") {
+            (10f * safeWeight) + (6.25f * safeHeight) - (5f * safeAge) + 5f
+        } else {
+            (10f * safeWeight) + (6.25f * safeHeight) - (5f * safeAge) - 161f
+        }
+
+        val activityMultiplier = when (activityLevel) {
+            "SEDENTARY" -> 1.2f
+            "LIGHT" -> 1.375f
+            "MODERATE" -> 1.55f
+            "VERY_ACTIVE" -> 1.725f
+            else -> 1.2f
+        }
+
+        val tdee = bmr * activityMultiplier
+        val targetCalories = when (goal) {
+            "LOSE_WEIGHT" -> (tdee * 0.82f).roundToInt().coerceAtLeast(1200)
+            "MAINTAIN" -> tdee.roundToInt().coerceAtLeast(1200)
+            "GAIN_MUSCLE" -> (tdee * 1.10f).roundToInt().coerceAtLeast(1200)
+            else -> tdee.roundToInt().coerceAtLeast(1200)
+        }
+
+        val targetProtein = (safeWeight * 2.0f).roundToInt().coerceIn(60, 320)
+        val fatCalories = targetCalories * 0.25f
+        val targetFat = (fatCalories / 9f).roundToInt().coerceIn(30, 160)
+        val remainingCaloriesForCarbs = (targetCalories - (targetProtein * 4) - (targetFat * 9)).coerceAtLeast(200)
+        val targetCarbs = (remainingCaloriesForCarbs / 4f).roundToInt().coerceAtLeast(50)
+
+        return OnboardingTargets(
+            calories = targetCalories,
+            protein = targetProtein,
+            carbs = targetCarbs,
+            fat = targetFat
+        )
+    }
+
+    fun nextStep(currentStep: Int, useStandardPreset: Boolean): Int = when (currentStep) {
+        STEP_GOAL -> if (useStandardPreset) STEP_SUMMARY else STEP_BIOMETRICS
+        STEP_BIOMETRICS -> STEP_SUMMARY
+        else -> STEP_SUMMARY
+    }
+
+    fun previousStep(currentStep: Int, useStandardPreset: Boolean): Int = when (currentStep) {
+        STEP_SUMMARY -> if (useStandardPreset) STEP_GOAL else STEP_BIOMETRICS
+        STEP_BIOMETRICS -> STEP_GOAL
+        else -> STEP_GOAL
+    }
+
+    fun canCompleteOnboarding(privacyAccepted: Boolean, isSaving: Boolean): Boolean {
+        return privacyAccepted && !isSaving
+    }
+}
+
+private enum class GoalColorRole { FAT, PROTEIN, CARBS }
+
 private data class OnboardingGoalOption(
     val key: String,
     val title: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val color: Color
+    val subtitle: String,
+    val icon: ImageVector,
+    val colorRole: GoalColorRole
 )
 
 private val SEX_OPTIONS = listOf(
@@ -83,10 +322,10 @@ private val SEX_OPTIONS = listOf(
 )
 
 private val ACTIVITY_OPTIONS_NOTHING = listOf(
-    "SEDENTARY" to "SEDENTARIO // POCO MOVIMENTO",
-    "LIGHT" to "LEGGERO // 1-2 WORKOUT",
-    "MODERATE" to "MODERATO // 3-5 WORKOUT",
-    "VERY_ACTIVE" to "INTENSO // QUOTIDIANO"
+    "SEDENTARY" to "SEDENTARIO: POCO MOVIMENTO",
+    "LIGHT" to "LEGGERO: 1-2 WORKOUT",
+    "MODERATE" to "MODERATO: 3-5 WORKOUT",
+    "VERY_ACTIVE" to "INTENSO: QUOTIDIANO"
 )
 
 private val ACTIVITY_OPTIONS_DEFAULT = listOf(
@@ -97,10 +336,69 @@ private val ACTIVITY_OPTIONS_DEFAULT = listOf(
 )
 
 private val GOAL_OPTIONS = listOf(
-    OnboardingGoalOption("LOSE_WEIGHT", "Perdita Peso (Deficit ~18%)", Icons.AutoMirrored.Filled.TrendingDown, Color(0xFF38BDF8)),
-    OnboardingGoalOption("MAINTAIN", "Mantenimento Peso (Pareggio)", Icons.Default.HorizontalRule, Color(0xFF22C55E)),
-    OnboardingGoalOption("GAIN_MUSCLE", "Massa Muscolare (Surplus +10%)", Icons.AutoMirrored.Filled.TrendingUp, Color(0xFFF59E0B))
+    OnboardingGoalOption(
+        key = "LOSE_WEIGHT",
+        title = "Perdita Peso",
+        subtitle = "Deficit calibrato (~18%) preservando la massa magra",
+        icon = Icons.AutoMirrored.Filled.TrendingDown,
+        colorRole = GoalColorRole.FAT
+    ),
+    OnboardingGoalOption(
+        key = "MAINTAIN",
+        title = "Mantenimento Peso",
+        subtitle = "Pareggio energetico per stabilità e composizione",
+        icon = Icons.Default.HorizontalRule,
+        colorRole = GoalColorRole.PROTEIN
+    ),
+    OnboardingGoalOption(
+        key = "GAIN_MUSCLE",
+        title = "Massa Muscolare",
+        subtitle = "Surplus controllato (+10%) per supporto ipertrofico",
+        icon = Icons.AutoMirrored.Filled.TrendingUp,
+        colorRole = GoalColorRole.CARBS
+    )
 )
+
+@Composable
+private fun GoalColorRole.resolveColor(): Color {
+    val macro = MaterialTheme.macroColors
+    return when (this) {
+        GoalColorRole.FAT -> macro.fat
+        GoalColorRole.PROTEIN -> macro.protein
+        GoalColorRole.CARBS -> macro.carbs
+    }
+}
+
+@Composable
+private fun rememberErrorShakeOffsetDp(
+    trigger: Int,
+    motionAllowed: Boolean
+): State<Float> {
+    val offsetDp = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        if (trigger > 0) {
+            if (!motionAllowed) {
+                offsetDp.snapTo(0f)
+            } else {
+                offsetDp.snapTo(0f)
+                offsetDp.animateTo(
+                    targetValue = 0f,
+                    animationSpec = keyframes {
+                        durationMillis = 360
+                        0f at 0
+                        -10f at 60
+                        10f at 120
+                        -6f at 180
+                        6f at 240
+                        -3f at 300
+                        0f at 360
+                    }
+                )
+            }
+        }
+    }
+    return offsetDp.asState()
+}
 
 @Composable
 private fun OnboardingCard(
@@ -108,20 +406,14 @@ private fun OnboardingCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
-    val cardShape = when {
-        isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
-        isNeo -> RoundedCornerShape(12.dp)
-        else -> RoundedCornerShape(20.dp)
-    }
-    val cardBorder = when {
-        isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(2.dp, Color.Black)
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-    }
+    val cardShape = foodLabCardShape()
+    val cardBorder = foodLabCardBorder()
     val cardBg = when {
         isNothing -> NothingSurface
-        isNeo -> Color.White
+        isNeo -> NeoBrutalSurface
+        isBento -> BentoSurface
         else -> MaterialTheme.colorScheme.surfaceContainer
     }
 
@@ -132,89 +424,137 @@ private fun OnboardingCard(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (isNeo) Modifier.neoHardShadow(offset = 4.dp, color = Color.Black, cornerRadius = 12.dp)
-                else Modifier
+                when {
+                    isNeo -> Modifier.neoHardShadow(
+                        offset = 4.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        cornerRadius = NeoBrutalCornerRadiusCard
+                    )
+                    isBento -> Modifier.shadow(
+                        elevation = 4.dp,
+                        shape = cardShape,
+                        spotColor = BentoCocoa.copy(alpha = 0.12f),
+                        ambientColor = BentoCocoa.copy(alpha = 0.08f)
+                    )
+                    else -> Modifier
+                }
             ),
         content = content
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
     onFinishOnboarding: () -> Unit
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val preferencesManager = LocalPreferencesManager.current
     val soundManager = LocalSoundManager.current
 
-    var gender by remember { mutableStateOf("MALE") }
-    var ageText by remember { mutableStateOf("28") }
-    var heightText by remember { mutableStateOf("175") }
-    var weightText by remember { mutableStateOf("75.0") }
-    var activityLevel by remember { mutableStateOf("MODERATE") }
-    var goal by remember { mutableStateOf("LOSE_WEIGHT") }
+    val isNothing = MaterialTheme.isNothingOs
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+    val motionAllowed = animatorDurationScale() > 0f
 
-    val weightKg = weightText.replace(',', '.').toFloatOrNull() ?: 75f
-    val heightCm = heightText.replace(',', '.').toFloatOrNull() ?: 175f
-    val age = ageText.toIntOrNull() ?: 28
+    var currentStep by rememberSaveable { mutableIntStateOf(STEP_GOAL) }
+    var useStandardPreset by rememberSaveable { mutableStateOf(false) }
 
-    // Mifflin-St Jeor Formula
-    val bmr = if (gender == "MALE") {
-        (10f * weightKg) + (6.25f * heightCm) - (5f * age) + 5f
+    var goal by rememberSaveable { mutableStateOf("LOSE_WEIGHT") }
+    var gender by rememberSaveable { mutableStateOf("MALE") }
+    var ageText by rememberSaveable { mutableStateOf("28") }
+    var heightText by rememberSaveable { mutableStateOf("175") }
+    var weightText by rememberSaveable { mutableStateOf("75.0") }
+    var activityLevel by rememberSaveable { mutableStateOf("MODERATE") }
+    var privacyAccepted by rememberSaveable { mutableStateOf(false) }
+
+    var ageBlurred by rememberSaveable { mutableStateOf(false) }
+    var heightBlurred by rememberSaveable { mutableStateOf(false) }
+    var weightBlurred by rememberSaveable { mutableStateOf(false) }
+    var biometricsSubmitAttempted by rememberSaveable { mutableStateOf(false) }
+
+    var ageFocused by remember { mutableStateOf(false) }
+    var heightFocused by remember { mutableStateOf(false) }
+    var weightFocused by remember { mutableStateOf(false) }
+
+    var ageShakeTrigger by remember { mutableIntStateOf(0) }
+    var heightShakeTrigger by remember { mutableIntStateOf(0) }
+    var weightShakeTrigger by remember { mutableIntStateOf(0) }
+
+    var isSaving by remember { mutableStateOf(false) }
+    var saveErrorMessage by remember { mutableStateOf<String?>(null) }
+
+    val validation = remember(ageText, heightText, weightText) {
+        OnboardingCalculator.validateBiometrics(ageText, heightText, weightText)
+    }
+
+    val showAgeError = OnboardingCalculator.shouldShowFieldError(
+        error = validation.ageError,
+        isFocused = ageFocused,
+        hasBlurred = ageBlurred,
+        submitAttempted = biometricsSubmitAttempted
+    )
+    val showHeightError = OnboardingCalculator.shouldShowFieldError(
+        error = validation.heightError,
+        isFocused = heightFocused,
+        hasBlurred = heightBlurred,
+        submitAttempted = biometricsSubmitAttempted
+    )
+    val showWeightError = OnboardingCalculator.shouldShowFieldError(
+        error = validation.weightError,
+        isFocused = weightFocused,
+        hasBlurred = weightBlurred,
+        submitAttempted = biometricsSubmitAttempted
+    )
+
+    val parsedWeight = OnboardingCalculator.parseDecimal(weightText) ?: 75f
+    val parsedHeight = OnboardingCalculator.parseDecimal(heightText) ?: 175f
+    val parsedAge = ageText.trim().toIntOrNull() ?: 28
+
+    val calculatedTargets = remember(gender, parsedAge, parsedHeight, parsedWeight, activityLevel, goal) {
+        OnboardingCalculator.calculateTargets(
+            gender = gender,
+            age = parsedAge,
+            heightCm = parsedHeight,
+            weightKg = parsedWeight,
+            activityLevel = activityLevel,
+            goal = goal
+        )
+    }
+
+    val displayedTargets = if (useStandardPreset) {
+        OnboardingCalculator.STANDARD_TARGETS
     } else {
-        (10f * weightKg) + (6.25f * heightCm) - (5f * age) - 161f
+        calculatedTargets
     }
-
-    val activityMultiplier = when (activityLevel) {
-        "SEDENTARY" -> 1.2f
-        "LIGHT" -> 1.375f
-        "MODERATE" -> 1.55f
-        "VERY_ACTIVE" -> 1.725f
-        else -> 1.2f
-    }
-
-    val tdee = bmr * activityMultiplier
-
-    val targetCalories = when (goal) {
-        "LOSE_WEIGHT" -> (tdee * 0.82f).roundToInt().coerceAtLeast(1200)
-        "MAINTAIN" -> tdee.roundToInt().coerceAtLeast(1200)
-        "GAIN_MUSCLE" -> (tdee * 1.10f).roundToInt().coerceAtLeast(1200)
-        else -> tdee.roundToInt()
-    }
-
-    val targetProtein = (weightKg * 2.0f).roundToInt().coerceIn(60, 320)
-    val fatCalories = targetCalories * 0.25f
-    val targetFat = (fatCalories / 9f).roundToInt().coerceIn(30, 160)
-    val remainingCaloriesForCarbs = (targetCalories - (targetProtein * 4) - (targetFat * 9)).coerceAtLeast(200)
-    val targetCarbs = (remainingCaloriesForCarbs / 4f).roundToInt().coerceAtLeast(50)
 
     val todayStr = remember { SessionManager.formatDate(Date()) }
 
     fun saveAndFinish(useCustom: Boolean) {
+        if (!OnboardingCalculator.canCompleteOnboarding(privacyAccepted, isSaving)) return
+        isSaving = true
+        saveErrorMessage = null
         soundManager.playSound("coin")
         val appContext = context.applicationContext
-        val targetWeight = weightKg
-        val customTargetCalories = targetCalories
-        val customTargetProtein = targetProtein
-        val customTargetCarbs = targetCarbs
-        val customTargetFat = targetFat
+        val targetsToSave = if (useCustom) calculatedTargets else OnboardingCalculator.STANDARD_TARGETS
+        val targetWeight = parsedWeight
+
         scope.launch {
-            withContext(Dispatchers.IO) {
-                val db = AppDatabase.getDatabase(appContext)
-                db.withTransaction {
-                    if (useCustom) {
+            try {
+                withContext(Dispatchers.IO) {
+                    val db = AppDatabase.getDatabase(appContext)
+                    db.withTransaction {
                         db.dailyTargetDao().insertTarget(
                             DailyTarget(
                                 dateString = "FIXED",
-                                targetCalories = customTargetCalories,
-                                targetProtein = customTargetProtein,
-                                targetCarbs = customTargetCarbs,
-                                targetFat = customTargetFat
+                                targetCalories = targetsToSave.calories,
+                                targetProtein = targetsToSave.protein,
+                                targetCarbs = targetsToSave.carbs,
+                                targetFat = targetsToSave.fat
                             )
                         )
-                        if (targetWeight in 20f..400f) {
+                        if (useCustom && targetWeight in 20f..400f) {
                             db.weightLogDao().insertWeight(
                                 WeightLog(
                                     dateString = todayStr,
@@ -223,493 +563,1336 @@ fun OnboardingScreen(
                                 )
                             )
                         }
-                    } else {
-                        db.dailyTargetDao().insertTarget(
-                            DailyTarget(
-                                dateString = "FIXED",
-                                targetCalories = 2000,
-                                targetProtein = 150,
-                                targetCarbs = 220,
-                                targetFat = 65
-                            )
-                        )
                     }
+                    preferencesManager.completeOnboarding()
+                    WidgetUpdater.updateAllWidgets(appContext)
                 }
-                preferencesManager.completeOnboarding()
-                WidgetUpdater.updateAllWidgets(appContext)
+                onFinishOnboarding()
+            } catch (_: Throwable) {
+                isSaving = false
+                saveErrorMessage = "Impossibile salvare il profilo. Riprova."
             }
-            onFinishOnboarding()
         }
     }
 
-    val isNothing = MaterialTheme.isNothingOs
-    if (isNothing) {
-        Scaffold(containerColor = NothingBlack) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(NothingBlack)
-                    .nothingDotGridBackground(dotColor = NothingBorderVisible.copy(alpha = 0.22f))
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(NothingRed)
-                        )
-                        Text(
-                            text = "FOODLAB // SETUP INIZIALE",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = NothingMonoFontFamily,
-                                letterSpacing = 1.2.sp
-                            ),
-                            color = NothingTextSecondary
-                        )
-                    }
-                    Text(
-                        text = "BENVENUTO IN FOODLAB",
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontFamily = NothingDisplayFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = NothingTextDisplay
-                    )
-                    Text(
-                        text = "Calibra fabbisogno calorico e macronutrienti.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NothingTextSecondary
-                    )
-                }
-
-                OnboardingCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        NothingSectionHeader(title = "AVVIO RAPIDO", trailingText = "2000 KCAL")
-                        NothingPillButton(
-                            text = "INIZIA SUBITO (STANDARD)",
-                            onClick = { saveAndFinish(useCustom = false) },
-                            isPrimary = false,
-                            modifier = Modifier.fillMaxWidth(),
-                            minHeight = 42.dp
-                        )
-                    }
-                }
-
-                OnboardingCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        NothingSectionHeader(title = "SESSO BIOLOGICO")
-                        NothingSegmentedControl(
-                            options = listOf("UOMO", "DONNA"),
-                            selectedIndex = if (gender == "MALE") 0 else 1,
-                            onSelect = { gender = if (it == 0) "MALE" else "FEMALE" }
-                        )
-                        NothingSectionHeader(title = "PARAMETRI CORPOREI")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            com.example.ui.theme.NothingTextField(
-                                value = ageText,
-                                onValueChange = { if (it.length <= 3 && it.all { c -> c.isDigit() }) ageText = it },
-                                label = "ETÀ (ANNI)",
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                                modifier = Modifier.weight(1f)
-                            )
-                            com.example.ui.theme.NothingTextField(
-                                value = heightText,
-                                onValueChange = { if (it.length <= 3 && it.all { c -> c.isDigit() }) heightText = it },
-                                label = "ALTEZZA (CM)",
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        com.example.ui.theme.NothingTextField(
-                            value = weightText,
-                            onValueChange = { if (it.length <= 6) weightText = it },
-                            label = "PESO ATTUALE (KG)",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-
-                OnboardingCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        NothingSectionHeader(title = "LIVELLO ATTIVITÀ")
-                        ACTIVITY_OPTIONS_NOTHING.forEach { (key, title) ->
-                            val isSelected = activityLevel == key
-                            Surface(
-                                onClick = { activityLevel = key },
-                                shape = RoundedCornerShape(NothingCornerRadiusCompact),
-                                color = if (isSelected) NothingTextDisplay else NothingSurfaceRaised,
-                                border = BorderStroke(1.dp, if (isSelected) NothingTextDisplay else NothingBorderVisible),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = if (isSelected) "[•] $title" else "[ ] $title",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = NothingMonoFontFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = if (isSelected) NothingBlack else NothingTextPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-                        NothingSectionHeader(title = "OBIETTIVO")
-                        NothingSegmentedControl(
-                            options = listOf("DEFICIT", "PAREGGIO", "SURPLUS"),
-                            selectedIndex = when (goal) {
-                                "LOSE_WEIGHT" -> 0
-                                "MAINTAIN" -> 1
-                                else -> 2
-                            },
-                            onSelect = { idx ->
-                                goal = when (idx) {
-                                    0 -> "LOSE_WEIGHT"
-                                    1 -> "MAINTAIN"
-                                    else -> "GAIN_MUSCLE"
-                                }
-                            }
-                        )
-                    }
-                }
-
-                OnboardingCard {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        NothingSectionHeader(title = "PIANO CALCOLATO", showAccentDot = true)
-                        NothingDotMatrixText(
-                            text = "$targetCalories",
-                            dotSize = 4.dp,
-                            dotSpacing = 1.5.dp,
-                            charSpacing = 6.dp
-                        )
-                        Text(
-                            text = "KCAL / GIORNO",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = NothingMonoFontFamily),
-                            color = NothingTextSecondary
-                        )
-                        NothingStatRow(label = "PROTEINE", value = "$targetProtein", unit = "G", valueColor = MaterialTheme.macroColors.protein)
-                        NothingStatRow(label = "CARBOIDRATI", value = "$targetCarbs", unit = "G", valueColor = MaterialTheme.macroColors.carbs)
-                        NothingStatRow(label = "GRASSI", value = "$targetFat", unit = "G", valueColor = MaterialTheme.macroColors.fat, showDivider = false)
-                    }
-                }
-
-                NothingPillButton(
-                    text = "INIZIA CON QUESTO OBIETTIVO",
-                    onClick = { saveAndFinish(useCustom = true) },
-                    isPrimary = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    minHeight = 50.dp
-                )
-            }
+    fun submitBiometricsStep() {
+        biometricsSubmitAttempted = true
+        ageBlurred = true
+        heightBlurred = true
+        weightBlurred = true
+        if (validation.isValid) {
+            focusManager.clearFocus()
+            currentStep = OnboardingCalculator.nextStep(STEP_BIOMETRICS, useStandardPreset = false)
+        } else {
+            if (validation.ageError != null) ageShakeTrigger++
+            if (validation.heightError != null) heightShakeTrigger++
+            if (validation.weightError != null) weightShakeTrigger++
         }
-        return
+    }
+
+    BackHandler(enabled = currentStep > STEP_GOAL && !isSaving) {
+        focusManager.clearFocus()
+        currentStep = OnboardingCalculator.previousStep(currentStep, useStandardPreset)
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = if (isNothing) NothingBlack else MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (isNothing) {
+                        Modifier
+                            .background(NothingBlack)
+                            .nothingDotGridBackground(dotColor = NothingBorderVisible.copy(alpha = 0.22f))
+                    } else {
+                        Modifier
+                    }
+                )
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Default)
         ) {
-            // Apple-style Header
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            OnboardingHeader(
+                currentStep = currentStep,
+                motionAllowed = motionAllowed
+            )
+
+            Spacer(modifier = Modifier.height(AppSpacing.Medium))
+
+            AnimatedContent(
+                targetState = currentStep,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                transitionSpec = {
+                    if (!motionAllowed) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val forward = targetState >= initialState
+                        val enter = slideInHorizontally(
+                            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                            initialOffsetX = { fullWidth -> if (forward) fullWidth else -fullWidth }
+                        ) + fadeIn(animationSpec = tween(durationMillis = 220))
+                        val exit = slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                            targetOffsetX = { fullWidth -> if (forward) -fullWidth else fullWidth }
+                        ) + fadeOut(animationSpec = tween(durationMillis = 180))
+                        enter togetherWith exit
+                    }
+                },
+                label = "onboarding_stepper"
+            ) { step ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+                ) {
+                    when (step) {
+                        STEP_GOAL -> OnboardingGoalStep(
+                            selectedGoal = goal,
+                            onSelectGoal = { selectedKey ->
+                                useStandardPreset = false
+                                goal = selectedKey
+                            },
+                            onUseStandardQuickStart = {
+                                useStandardPreset = true
+                                currentStep = OnboardingCalculator.nextStep(
+                                    currentStep = STEP_GOAL,
+                                    useStandardPreset = true
+                                )
+                            }
+                        )
+
+                        STEP_BIOMETRICS -> OnboardingBiometricsStep(
+                            gender = gender,
+                            onSelectGender = { gender = it },
+                            ageText = ageText,
+                            onAgeChange = { input ->
+                                if (input.length <= 3 && input.all { it.isDigit() }) {
+                                    ageText = input
+                                    biometricsSubmitAttempted = false
+                                }
+                            },
+                            ageError = if (showAgeError) validation.ageError else null,
+                            ageShakeTrigger = ageShakeTrigger,
+                            onAgeFocusChanged = { focused ->
+                                if (ageFocused && !focused) {
+                                    ageBlurred = true
+                                    if (validation.ageError != null) ageShakeTrigger++
+                                }
+                                ageFocused = focused
+                            },
+                            heightText = heightText,
+                            onHeightChange = { input ->
+                                if (input.length <= 6 && input.all { it.isDigit() || it == '.' || it == ',' }) {
+                                    heightText = input
+                                    biometricsSubmitAttempted = false
+                                }
+                            },
+                            heightError = if (showHeightError) validation.heightError else null,
+                            heightShakeTrigger = heightShakeTrigger,
+                            onHeightFocusChanged = { focused ->
+                                if (heightFocused && !focused) {
+                                    heightBlurred = true
+                                    if (validation.heightError != null) heightShakeTrigger++
+                                }
+                                heightFocused = focused
+                            },
+                            weightText = weightText,
+                            onWeightChange = { input ->
+                                if (input.length <= 6 && input.all { it.isDigit() || it == '.' || it == ',' }) {
+                                    weightText = input
+                                    biometricsSubmitAttempted = false
+                                }
+                            },
+                            weightError = if (showWeightError) validation.weightError else null,
+                            weightShakeTrigger = weightShakeTrigger,
+                            onWeightFocusChanged = { focused ->
+                                if (weightFocused && !focused) {
+                                    weightBlurred = true
+                                    if (validation.weightError != null) weightShakeTrigger++
+                                }
+                                weightFocused = focused
+                            },
+                            onDoneWeight = { submitBiometricsStep() },
+                            activityLevel = activityLevel,
+                            onSelectActivity = { activityLevel = it },
+                            motionAllowed = motionAllowed
+                        )
+
+                        else -> OnboardingSummaryStep(
+                            targets = displayedTargets,
+                            useStandardPreset = useStandardPreset,
+                            privacyAccepted = privacyAccepted,
+                            onTogglePrivacy = { privacyAccepted = it },
+                            saveErrorMessage = saveErrorMessage,
+                            onSwitchToCustom = {
+                                useStandardPreset = false
+                                currentStep = STEP_BIOMETRICS
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(AppSpacing.Tight))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(AppSpacing.Default))
+
+            OnboardingBottomBar(
+                currentStep = currentStep,
+                isSaving = isSaving,
+                canComplete = OnboardingCalculator.canCompleteOnboarding(privacyAccepted, isSaving),
+                isNothing = isNothing,
+                isNeo = isNeo,
+                isBento = isBento,
+                onBack = {
+                    focusManager.clearFocus()
+                    currentStep = OnboardingCalculator.previousStep(currentStep, useStandardPreset)
+                },
+                onNext = {
+                    when (currentStep) {
+                        STEP_GOAL -> {
+                            useStandardPreset = false
+                            currentStep = OnboardingCalculator.nextStep(STEP_GOAL, useStandardPreset = false)
+                        }
+                        STEP_BIOMETRICS -> submitBiometricsStep()
+                        else -> saveAndFinish(useCustom = !useStandardPreset)
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingHeader(
+    currentStep: Int,
+    motionAllowed: Boolean
+) {
+    val isNothing = MaterialTheme.isNothingOs
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+
+    val (stepLabel, title, subtitle) = when (currentStep) {
+        STEP_GOAL -> Triple(
+            "PASSO 1 DI 3",
+            "Scegli il tuo obiettivo",
+            "Imposta la direzione del tuo piano nutrizionale o parti subito con il profilo standard."
+        )
+        STEP_BIOMETRICS -> Triple(
+            "PASSO 2 DI 3",
+            "Profilo & Biometria",
+            "Inserisci i parametri corporei e il livello di attività per stimare BMR e TDEE."
+        )
+        else -> Triple(
+            "PASSO 3 DI 3",
+            "Riepilogo & Consenso",
+            "Verifica i target calcolati, l'avviso informativo e le preferenze sui dati locali."
+        )
+    }
+
+    val targetProgress = (currentStep + 1) / TOTAL_STEPS.toFloat()
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = if (motionAllowed) tween(durationMillis = 260, easing = FastOutSlowInEasing) else snap(),
+        label = "onboarding_progress"
+    )
+
+    if (isNothing) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(AppSpacing.Tight)
+                            .clip(CircleShape)
+                            .background(NothingRed)
+                    )
+                    Text(
+                        text = "FOODLAB SETUP",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = NothingMonoFontFamily,
+                            letterSpacing = 1.2.sp
+                        ),
+                        color = NothingTextSecondary
+                    )
+                }
+                Text(
+                    text = "0${currentStep + 1}/0$TOTAL_STEPS",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = NothingMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ).tabular,
+                    color = NothingTextDisplay
+                )
+            }
+
+            NothingSegmentedProgressBar(
+                progress = animatedProgress,
+                segments = 3,
+                segmentHeight = AppSpacing.Tight
+            )
+
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = NothingDisplayFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    lineBreak = LineBreak.Heading
+                ),
+                color = NothingTextDisplay
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = NothingTextSecondary
+            )
+        }
+        return
+    }
+
+    val accentColor = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+    val titleColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onBackground
+
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    modifier = Modifier.size(56.dp)
+                    color = accentColor.copy(alpha = 0.14f),
+                    modifier = Modifier.size(AppSpacing.Section)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Default.FitnessCenter,
+                            imageVector = Icons.Default.FitnessCenter,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
+                            tint = accentColor,
+                            modifier = Modifier.size(AppSpacing.Default)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Benvenuto in FoodLab",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center
+                    text = stepLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.Bold
+                    ).tabular,
+                    color = accentColor
                 )
-                Text(
-                    text = "Personalizziamo il tuo fabbisogno calorico e i macronutrienti per i tuoi obiettivi fisici.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
+            }
+            Text(
+                text = "${currentStep + 1}/$TOTAL_STEPS",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-                // Quick start for users in a rush
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AppSpacing.Tight)
+                .clip(CircleShape)
+                .background(
+                    when {
+                        isNeo -> NeoBrutalSurface
+                        isBento -> BentoSurfaceContainerHigh
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                )
+                .then(
+                    if (isNeo) Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+        }
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.Bold,
+                lineBreak = LineBreak.Heading
+            ),
+            color = titleColor
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun OnboardingGoalStep(
+    selectedGoal: String,
+    onSelectGoal: (String) -> Unit,
+    onUseStandardQuickStart: () -> Unit
+) {
+    val isNothing = MaterialTheme.isNothingOs
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+
+    OnboardingCard {
+        Column(
+            modifier = Modifier.padding(AppSpacing.Default),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+        ) {
+            if (isNothing) {
+                NothingSectionHeader(title = "OBIETTIVO PRINCIPALE")
+            } else {
+                Text(
+                    text = "OBIETTIVO PRINCIPALE",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+                )
+            }
+
+            GOAL_OPTIONS.forEach { item ->
+                val isSelected = selectedGoal == item.key
+                val itemColor = item.colorRole.resolveColor()
+                val optionShape = when {
+                    isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
+                    isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusMedium)
+                    isBento -> RoundedCornerShape(BentoCraftCornerRadiusMedium)
+                    else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default))
+                }
+                val optionBg = when {
+                    isNothing -> if (isSelected) NothingTextDisplay else NothingSurfaceRaised
+                    isNeo -> if (isSelected) itemColor.copy(alpha = 0.24f) else NeoBrutalSurface
+                    isBento -> if (isSelected) BentoBerryPink.copy(alpha = 0.14f) else BentoSurfaceContainer
+                    else -> if (isSelected) itemColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+                val optionBorder = when {
+                    isNothing -> BorderStroke(1.dp, if (isSelected) NothingTextDisplay else NothingBorderVisible)
+                    isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                    else -> null
+                }
+
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth().clickable { saveAndFinish(useCustom = false) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Hai fretta?", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                            Text("Inizia subito con 2.000 kcal standard", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Button(
-                            onClick = { saveAndFinish(useCustom = false) },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                        ) {
-                            Text("Inizia Subito", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                        }
-                    }
-                }
-            }
-
-            // 1. Biological Sex Selection
-            OnboardingCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("SESSO BIOLOGICO", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SEX_OPTIONS.forEach { (key, label, icon) ->
-                            val isSelected = gender == key
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { gender = key }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = label,
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Physical Attributes (Age, Height, Weight)
-            OnboardingCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("PARAMETRI CORPOREI", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = ageText,
-                            onValueChange = { if (it.length <= 3 && it.all { c -> c.isDigit() }) ageText = it },
-                            label = { Text("Età") },
-                            suffix = { Text("anni") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = heightText,
-                            onValueChange = { if (it.length <= 3 && it.all { c -> c.isDigit() }) heightText = it },
-                            label = { Text("Altezza") },
-                            suffix = { Text("cm") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    OutlinedTextField(
-                        value = weightText,
-                        onValueChange = { if (it.length <= 6) weightText = it },
-                        label = { Text("Peso Attuale") },
-                        suffix = { Text("kg") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            // 3. Activity Level
-            OnboardingCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("LIVELLO DI ATTIVITÀ", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                    ACTIVITY_OPTIONS_DEFAULT.forEach { (key, info) ->
-                        val isSelected = activityLevel == key
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { activityLevel = key }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = { activityLevel = key },
-                                    colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(info.first, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
-                                    Text(info.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 4. Goal
-            OnboardingCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("OBIETTIVO", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                    GOAL_OPTIONS.forEach { item ->
-                        val isSelected = goal == item.key
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) item.color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (isSelected) BorderStroke(1.dp, item.color) else null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { goal = item.key }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(item.icon, contentDescription = null, tint = item.color)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(item.title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 5. Live Target Projection Card
-            OnboardingCard {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        "IL TUO PIANO NUTRIZIONALE CALCOLATO",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = "$targetCalories",
-                            style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "KCAL / GIORNO",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 6.dp)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
-                    ) {
-                        OnboardingMacroBadge("CARBO", "${targetCarbs}g", MaterialTheme.macroColors.carbs)
-                        OnboardingMacroBadge("PROTEINE", "${targetProtein}g", MaterialTheme.macroColors.protein)
-                        OnboardingMacroBadge("GRASSI", "${targetFat}g", MaterialTheme.macroColors.fat)
-                    }
-                }
-            }
-
-            // 6. Action Buttons
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Button(
-                    onClick = { saveAndFinish(useCustom = true) },
+                    shape = optionShape,
+                    color = optionBg,
+                    border = optionBorder,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .applePressEffect(pressedScale = 0.97f) {
+                            onSelectGoal(item.key)
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(AppSpacing.Default),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = when {
+                                isNothing -> if (isSelected) NothingBlack else itemColor
+                                isNeo -> MaterialTheme.colorScheme.onSurface
+                                else -> itemColor
+                            }
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                        ) {
+                            Text(
+                                text = if (isNothing) item.title.uppercase() else item.title,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = if (isNothing) NothingMonoFontFamily else MaterialTheme.typography.titleSmall.fontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    lineBreak = LineBreak.Heading
+                                ),
+                                color = when {
+                                    isNothing -> if (isSelected) NothingBlack else NothingTextPrimary
+                                    isBento -> BentoCocoa
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            Text(
+                                text = item.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when {
+                                    isNothing -> if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else NothingTextSecondary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        Icon(
+                            imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = when {
+                                isNothing -> if (isSelected) NothingBlack else NothingTextSecondary
+                                isSelected && isBento -> BentoBerryPink
+                                isSelected -> itemColor
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    OnboardingCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppSpacing.Default),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Bolt,
+                contentDescription = null,
+                tint = when {
+                    isNothing -> NothingRed
+                    isBento -> BentoBerryPink
+                    else -> MaterialTheme.colorScheme.primary
+                }
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            ) {
+                Text(
+                    text = "Hai fretta?",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Salta i dati corporei e usa 2.000 kcal standard.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (isNothing) {
+                NothingPillButton(
+                    text = "2000 KCAL",
+                    onClick = onUseStandardQuickStart,
+                    isPrimary = false,
+                    minHeight = 48.dp
+                )
+            } else {
+                val quickStartRadius = concentricCornerRadius(
+                    outerRadius = when {
+                        isNeo -> NeoBrutalCornerRadiusCard
+                        isBento -> BentoCraftCornerRadiusCard
+                        else -> AppleCornerRadiusCard
+                    },
+                    padding = AppSpacing.Default,
+                    borderWidth = if (isNeo || isBento) 2.dp else 0.dp
+                )
+                OutlinedButton(
+                    onClick = onUseStandardQuickStart,
+                    shape = RoundedCornerShape(quickStartRadius),
+                    border = if (isNeo || isBento) BorderStroke(2.dp, if (isBento) BentoBorder else MaterialTheme.colorScheme.outline) else null,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isBento) BentoSurfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.primary
+                    ),
+                    contentPadding = PaddingValues(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .applePressEffect(pressedScale = 0.97f)
                 ) {
                     Text(
-                        "INIZIA CON QUESTO OBIETTIVO",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimary
+                        text = "Standard",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingBiometricsStep(
+    gender: String,
+    onSelectGender: (String) -> Unit,
+    ageText: String,
+    onAgeChange: (String) -> Unit,
+    ageError: String?,
+    ageShakeTrigger: Int,
+    onAgeFocusChanged: (Boolean) -> Unit,
+    heightText: String,
+    onHeightChange: (String) -> Unit,
+    heightError: String?,
+    heightShakeTrigger: Int,
+    onHeightFocusChanged: (Boolean) -> Unit,
+    weightText: String,
+    onWeightChange: (String) -> Unit,
+    weightError: String?,
+    weightShakeTrigger: Int,
+    onWeightFocusChanged: (Boolean) -> Unit,
+    onDoneWeight: () -> Unit,
+    activityLevel: String,
+    onSelectActivity: (String) -> Unit,
+    motionAllowed: Boolean
+) {
+    val isNothing = MaterialTheme.isNothingOs
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+    val density = LocalDensity.current
+
+    val ageShakeDp = rememberErrorShakeOffsetDp(ageShakeTrigger, motionAllowed)
+    val heightShakeDp = rememberErrorShakeOffsetDp(heightShakeTrigger, motionAllowed)
+    val weightShakeDp = rememberErrorShakeOffsetDp(weightShakeTrigger, motionAllowed)
+
+    OnboardingCard {
+        Column(
+            modifier = Modifier.padding(AppSpacing.Default),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+        ) {
+            if (isNothing) {
+                NothingSectionHeader(title = "SESSO BIOLOGICO")
+                NothingSegmentedControl(
+                    options = listOf("UOMO", "DONNA"),
+                    selectedIndex = if (gender == "MALE") 0 else 1,
+                    onSelect = { onSelectGender(if (it == 0) "MALE" else "FEMALE") }
+                )
+            } else {
+                Text(
+                    text = "SESSO BIOLOGICO",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    SEX_OPTIONS.forEach { (key, label, icon) ->
+                        val isSelected = gender == key
+                        val pillShape = when {
+                            isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusMedium)
+                            isBento -> RoundedCornerShape(BentoCraftCornerRadiusMedium)
+                            else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default))
+                        }
+                        val bgColor = when {
+                            isNeo -> if (isSelected) MaterialTheme.colorScheme.primary else NeoBrutalSurface
+                            isBento -> if (isSelected) BentoBerryPink else BentoSurfaceContainerHigh
+                            else -> if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                        }
+                        val fgColor = when {
+                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                            isBento -> BentoCocoa
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                        Surface(
+                            shape = pillShape,
+                            color = bgColor,
+                            border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .applePressEffect(pressedScale = 0.97f) {
+                                    onSelectGender(key)
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = AppSpacing.Default,
+                                    vertical = AppSpacing.Tight
+                                ),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = fgColor
+                                )
+                                Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = fgColor
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isNothing) {
+                NothingSectionHeader(title = "PARAMETRI CORPOREI")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    NothingTextField(
+                        value = ageText,
+                        onValueChange = onAgeChange,
+                        label = "ETÀ (ANNI)",
+                        errorMessage = ageError,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer { translationX = with(density) { ageShakeDp.value.dp.toPx() } }
+                            .onFocusChanged { onAgeFocusChanged(it.hasFocus) }
+                    )
+                    NothingTextField(
+                        value = heightText,
+                        onValueChange = onHeightChange,
+                        label = "ALTEZZA (CM)",
+                        errorMessage = heightError,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer { translationX = with(density) { heightShakeDp.value.dp.toPx() } }
+                            .onFocusChanged { onHeightFocusChanged(it.hasFocus) }
+                    )
+                }
+                NothingTextField(
+                    value = weightText,
+                    onValueChange = onWeightChange,
+                    label = "PESO ATTUALE (KG)",
+                    errorMessage = weightError,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onDoneWeight() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { translationX = with(density) { weightShakeDp.value.dp.toPx() } }
+                        .onFocusChanged { onWeightFocusChanged(it.hasFocus) }
+                )
+            } else {
+                Text(
+                    text = "PARAMETRI CORPOREI",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    OutlinedTextField(
+                        value = ageText,
+                        onValueChange = onAgeChange,
+                        label = { Text("Età") },
+                        suffix = { Text("anni") },
+                        isError = ageError != null,
+                        supportingText = ageError?.let { err -> { Text(err) } },
+                        singleLine = true,
+                        textStyle = LocalTextStyle.current.tabular,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
+                        shape = RoundedCornerShape(
+                            concentricCornerRadius(
+                                outerRadius = when {
+                                    isNeo -> NeoBrutalCornerRadiusCard
+                                    isBento -> BentoCraftCornerRadiusCard
+                                    else -> AppleCornerRadiusCard
+                                },
+                                padding = AppSpacing.Default
+                            )
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer { translationX = with(density) { ageShakeDp.value.dp.toPx() } }
+                            .onFocusChanged { onAgeFocusChanged(it.hasFocus) }
+                    )
+                    OutlinedTextField(
+                        value = heightText,
+                        onValueChange = onHeightChange,
+                        label = { Text("Altezza") },
+                        suffix = { Text("cm") },
+                        isError = heightError != null,
+                        supportingText = heightError?.let { err -> { Text(err) } },
+                        singleLine = true,
+                        textStyle = LocalTextStyle.current.tabular,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next
+                        ),
+                        shape = RoundedCornerShape(
+                            concentricCornerRadius(
+                                outerRadius = when {
+                                    isNeo -> NeoBrutalCornerRadiusCard
+                                    isBento -> BentoCraftCornerRadiusCard
+                                    else -> AppleCornerRadiusCard
+                                },
+                                padding = AppSpacing.Default
+                            )
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer { translationX = with(density) { heightShakeDp.value.dp.toPx() } }
+                            .onFocusChanged { onHeightFocusChanged(it.hasFocus) }
+                    )
+                }
+                OutlinedTextField(
+                    value = weightText,
+                    onValueChange = onWeightChange,
+                    label = { Text("Peso Attuale") },
+                    suffix = { Text("kg") },
+                    isError = weightError != null,
+                    supportingText = weightError?.let { err -> { Text(err) } },
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.tabular,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onDoneWeight() }),
+                    shape = RoundedCornerShape(
+                        concentricCornerRadius(
+                            outerRadius = when {
+                                isNeo -> NeoBrutalCornerRadiusCard
+                                isBento -> BentoCraftCornerRadiusCard
+                                else -> AppleCornerRadiusCard
+                            },
+                            padding = AppSpacing.Default
+                        )
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { translationX = with(density) { weightShakeDp.value.dp.toPx() } }
+                        .onFocusChanged { onWeightFocusChanged(it.hasFocus) }
+                )
+            }
+        }
+    }
+
+    OnboardingCard {
+        Column(
+            modifier = Modifier.padding(AppSpacing.Default),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+        ) {
+            if (isNothing) {
+                NothingSectionHeader(title = "LIVELLO ATTIVITÀ")
+                ACTIVITY_OPTIONS_NOTHING.forEach { (key, title) ->
+                    val isSelected = activityLevel == key
+                    Surface(
+                        shape = RoundedCornerShape(NothingCornerRadiusCompact),
+                        color = if (isSelected) NothingTextDisplay else NothingSurfaceRaised,
+                        border = BorderStroke(1.dp, if (isSelected) NothingTextDisplay else NothingBorderVisible),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .applePressEffect(pressedScale = 0.97f) {
+                                onSelectActivity(key)
+                            }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                text = if (isSelected) "[•] $title" else "[ ] $title",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = NothingMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (isSelected) NothingBlack else NothingTextPrimary
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = "LIVELLO DI ATTIVITÀ",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+                )
+                ACTIVITY_OPTIONS_DEFAULT.forEach { (key, info) ->
+                    val isSelected = activityLevel == key
+                    val optionShape = when {
+                        isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusMedium)
+                        isBento -> RoundedCornerShape(BentoCraftCornerRadiusMedium)
+                        else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default))
+                    }
+                    val optionBg = when {
+                        isNeo -> if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else NeoBrutalSurface
+                        isBento -> if (isSelected) BentoBerryPink.copy(alpha = 0.14f) else BentoSurfaceContainer
+                        else -> if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                    val optionBorder = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
+
+                    Surface(
+                        shape = optionShape,
+                        color = optionBg,
+                        border = optionBorder,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .applePressEffect(pressedScale = 0.97f) {
+                                onSelectActivity(key)
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = AppSpacing.Default,
+                                vertical = AppSpacing.Tight
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = when {
+                                    isSelected && isBento -> BentoBerryPink
+                                    isSelected -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = info.first,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = info.second,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingSummaryStep(
+    targets: OnboardingTargets,
+    useStandardPreset: Boolean,
+    privacyAccepted: Boolean,
+    onTogglePrivacy: (Boolean) -> Unit,
+    saveErrorMessage: String?,
+    onSwitchToCustom: () -> Unit
+) {
+    val isNothing = MaterialTheme.isNothingOs
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+
+    OnboardingCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppSpacing.Default),
+            horizontalAlignment = if (isNothing) Alignment.Start else Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+        ) {
+            if (isNothing) {
+                NothingSectionHeader(
+                    title = if (useStandardPreset) "PIANO STANDARD" else "PIANO CALCOLATO",
+                    showAccentDot = true
+                )
+                NothingDotMatrixText(
+                    text = "${targets.calories}",
+                    dotSize = 4.dp,
+                    dotSpacing = 1.5.dp,
+                    charSpacing = 6.dp
+                )
+                Text(
+                    text = "KCAL / GIORNO",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = NothingMonoFontFamily),
+                    color = NothingTextSecondary
+                )
+                NothingStatRow(
+                    label = "PROTEINE",
+                    value = "${targets.protein}",
+                    unit = "G",
+                    valueColor = MaterialTheme.macroColors.protein
+                )
+                NothingStatRow(
+                    label = "CARBOIDRATI",
+                    value = "${targets.carbs}",
+                    unit = "G",
+                    valueColor = MaterialTheme.macroColors.carbs
+                )
+                NothingStatRow(
+                    label = "GRASSI",
+                    value = "${targets.fat}",
+                    unit = "G",
+                    valueColor = MaterialTheme.macroColors.fat,
+                    showDivider = false
+                )
+            } else {
+                Text(
+                    text = if (useStandardPreset) "PIANO NUTRIZIONALE STANDARD" else "IL TUO PIANO NUTRIZIONALE",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    Text(
+                        text = "${targets.calories}",
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontWeight = FontWeight.ExtraBold
+                        ).tabular,
+                        color = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "KCAL / GIORNO",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = AppSpacing.Tight)
                     )
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ) {
+                    OnboardingMacroBadge("CARBO", "${targets.carbs}g", MaterialTheme.macroColors.carbs)
+                    OnboardingMacroBadge("PROTEINE", "${targets.protein}g", MaterialTheme.macroColors.protein)
+                    OnboardingMacroBadge("GRASSI", "${targets.fat}g", MaterialTheme.macroColors.fat)
+                }
+            }
+
+            if (useStandardPreset) {
                 TextButton(
-                    onClick = { saveAndFinish(useCustom = false) }
+                    onClick = onSwitchToCustom,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .applePressEffect(pressedScale = 0.97f)
                 ) {
                     Text(
-                        "Salta per ora (usa 2.000 kcal standard)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Vuoi calcolare con età, peso e altezza?",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = when {
+                            isNothing -> NothingTextDisplay
+                            isBento -> BentoBerryPink
+                            else -> MaterialTheme.colorScheme.primary
+                        }
                     )
+                }
+            }
+        }
+    }
+
+    // P7: Medical / Nutritional Disclaimer
+    OnboardingCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppSpacing.Default),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Default),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = when {
+                    isNothing -> NothingRed
+                    isBento -> BentoBerryPink
+                    else -> MaterialTheme.colorScheme.primary
+                }
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                Text(
+                    text = if (isNothing) "AVVISO MEDICO-NUTRIZIONALE" else "Avviso Medico-Nutrizionale",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = if (isNothing) NothingMonoFontFamily else MaterialTheme.typography.titleSmall.fontFamily,
+                        fontWeight = FontWeight.Bold,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = when {
+                        isNothing -> NothingTextDisplay
+                        isBento -> BentoCocoa
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
+                )
+                Text(
+                    text = "I fabbisogni stimati tramite le formule BMR/TDEE di Mifflin-St Jeor hanno scopo esclusivamente informativo e non costituiscono consulenza medica o nutrizionale. Consulta un professionista sanitario prima di intraprendere regimi restrittivi o in caso di patologie.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    // P7: Mandatory Unchecked Privacy & Local/AI Consent
+    val consentContainerBg = when {
+        isNothing -> NothingSurface
+        isNeo -> NeoBrutalSurface
+        isBento -> if (privacyAccepted) BentoSurfaceVariant else BentoSurface
+        else -> if (privacyAccepted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainer
+    }
+    Surface(
+        shape = foodLabCardShape(),
+        color = consentContainerBg,
+        border = foodLabCardBorder(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isNeo) {
+                    Modifier.neoHardShadow(
+                        offset = 4.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        cornerRadius = NeoBrutalCornerRadiusCard
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .defaultMinSize(minHeight = 48.dp)
+            .toggleable(
+                value = privacyAccepted,
+                role = Role.Checkbox,
+                onValueChange = onTogglePrivacy
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(AppSpacing.Default),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+        ) {
+            Checkbox(
+                checked = privacyAccepted,
+                onCheckedChange = null,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = when {
+                        isNothing -> NothingTextDisplay
+                        isBento -> BentoBerryPink
+                        else -> MaterialTheme.colorScheme.primary
+                    },
+                    checkmarkColor = when {
+                        isNothing -> NothingBlack
+                        else -> MaterialTheme.colorScheme.onPrimary
+                    },
+                    uncheckedColor = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            ) {
+                Text(
+                    text = "Ho preso visione dell'avviso e acconsento al trattamento dei dati",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = when {
+                        isNothing -> NothingTextDisplay
+                        isBento -> BentoCocoa
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
+                )
+                Text(
+                    text = "Profilo, target e diario restano salvati localmente sul dispositivo. Le funzioni AI opzionali inviano solo le immagini o richieste da te avviate.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    if (saveErrorMessage != null) {
+        Text(
+            text = saveErrorMessage,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+            color = if (isNothing) NothingRed else MaterialTheme.colorScheme.error
+        )
+    }
+}
+
+@Composable
+private fun OnboardingBottomBar(
+    currentStep: Int,
+    isSaving: Boolean,
+    canComplete: Boolean,
+    isNothing: Boolean,
+    isNeo: Boolean,
+    isBento: Boolean,
+    onBack: () -> Unit,
+    onNext: () -> Unit
+) {
+    val ctaText = when (currentStep) {
+        STEP_SUMMARY -> if (isSaving) "Salvataggio..." else "Completa e Inizia"
+        else -> "Avanti"
+    }
+    val nextEnabled = when (currentStep) {
+        STEP_SUMMARY -> canComplete
+        else -> !isSaving
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+    ) {
+        if (currentStep == STEP_SUMMARY && !canComplete && !isSaving) {
+            Text(
+                text = "Spunta la presa visione Privacy per completare la configurazione.",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Default),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (currentStep > STEP_GOAL) {
+                if (isNothing) {
+                    NothingPillButton(
+                        text = "INDIETRO",
+                        onClick = onBack,
+                        isPrimary = false,
+                        enabled = !isSaving,
+                        minHeight = 52.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onBack,
+                        enabled = !isSaving,
+                        shape = RoundedCornerShape(
+                            when {
+                                isNeo -> NeoBrutalCornerRadiusMedium
+                                isBento -> BentoCraftCornerRadiusMedium
+                                else -> concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default)
+                            }
+                        ),
+                        contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                        border = when {
+                            isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                            isBento -> BorderStroke(2.dp, BentoBorder)
+                            else -> null
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (isBento) BentoSurfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 52.dp)
+                            .then(if (!isSaving) Modifier.applePressEffect(pressedScale = 0.97f) else Modifier)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppSpacing.Default).offset(x = (-1).dp)
+                        )
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                        Text(
+                            text = "Indietro",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+            }
+
+            if (isNothing) {
+                NothingPillButton(
+                    text = ctaText.uppercase(),
+                    onClick = onNext,
+                    isPrimary = true,
+                    enabled = nextEnabled,
+                    minHeight = 52.dp,
+                    modifier = Modifier.weight(if (currentStep > STEP_GOAL) 1.4f else 1f)
+                )
+            } else {
+                Button(
+                    onClick = onNext,
+                    enabled = nextEnabled,
+                    shape = RoundedCornerShape(
+                        when {
+                            isNeo -> NeoBrutalCornerRadiusMedium
+                            isBento -> BentoCraftCornerRadiusMedium
+                            else -> concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default)
+                        }
+                    ),
+                    contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                    modifier = Modifier
+                        .weight(if (currentStep > STEP_GOAL) 1.4f else 1f)
+                        .defaultMinSize(minHeight = 52.dp)
+                        .then(if (nextEnabled) Modifier.applePressEffect(pressedScale = 0.97f) else Modifier)
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(AppSpacing.Default),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                    }
+                    Text(
+                        text = ctaText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                    if (currentStep < STEP_SUMMARY && !isSaving) {
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppSpacing.Default).offset(x = 1.dp)
+                        )
+                    }
                 }
             }
         }
@@ -719,26 +1902,36 @@ fun OnboardingScreen(
 @Composable
 private fun OnboardingMacroBadge(label: String, value: String, color: Color) {
     val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
     ) {
         Surface(
             shape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp),
-            color = if (isNeo) color.copy(alpha = 0.22f) else color.copy(alpha = 0.15f),
-            border = if (isNeo) BorderStroke(1.5.dp, Color.Black) else BorderStroke(1.dp, color.copy(alpha = 0.35f))
+            color = when {
+                isNeo -> color.copy(alpha = 0.22f)
+                isBento -> BentoSurfaceContainer
+                else -> color.copy(alpha = 0.15f)
+            },
+            border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (isNeo) FontWeight.Black else FontWeight.Bold),
-                color = if (isNeo) Color.Black else color,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.Bold
+                ).tabular,
+                color = if (isNeo) MaterialTheme.colorScheme.onSurface else color,
+                modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
             )
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isNeo) FontWeight.Bold else FontWeight.SemiBold),
-            color = if (isNeo) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (isNeo || isBento) FontWeight.Bold else FontWeight.SemiBold
+            ),
+            color = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

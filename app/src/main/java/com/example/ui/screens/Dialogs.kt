@@ -1,38 +1,72 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
-import androidx.compose.ui.focus.onFocusChanged
-import android.util.Log
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.activity.compose.BackHandler
-import com.example.R
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.shadow
-import kotlin.math.roundToInt
-import com.example.util.MealTypes
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LocalCafe
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EggAlt
-import androidx.compose.material.icons.filled.LunchDining
-import androidx.compose.material.icons.filled.BakeryDining
-import androidx.compose.material.icons.filled.DinnerDining
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.MealEntry
+import com.example.ui.DashboardViewModel
+import com.example.ui.SessionManager
+import com.example.ui.foundation.CurtainModalOverlay
+import com.example.ui.foundation.animatorDurationScale
+import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.AppleCornerRadiusCard
+import com.example.ui.theme.NeoBrutalCornerRadiusCard
+import com.example.ui.theme.concentricCornerRadius
+import com.example.ui.theme.BentoBorder
+import com.example.ui.theme.BentoCocoa
+import com.example.ui.theme.BentoSurface
+import com.example.ui.theme.BentoSurfaceContainerHigh
+import com.example.ui.theme.NeoBrutalSurface
+import com.example.ui.theme.NeoBrutalSurfaceContainerHigh
 import com.example.ui.theme.NothingBlack
 import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingBorderVisible
@@ -45,84 +79,149 @@ import com.example.ui.theme.NothingPillButton
 import com.example.ui.theme.NothingRed
 import com.example.ui.theme.NothingRedSubtle
 import com.example.ui.theme.NothingStatRow
-import com.example.ui.theme.NothingSuccess
-import com.example.ui.theme.NothingSurface
 import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingTextDisplay
-import com.example.ui.theme.NothingTextPrimary
-import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.NothingTextField
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.isBentoCraft
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.macroColors
 import com.example.ui.theme.neoHardShadow
-import androidx.compose.material.icons.filled.Cookie
-import androidx.compose.material.icons.filled.Icecream
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.DailyTarget
-import com.example.data.MealEntry
-import com.example.ui.DashboardViewModel
-import com.example.ui.FoodSearchViewModel
-import com.example.ui.SettingsViewModel
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.drawText
+import com.example.ui.theme.tabular
+import com.example.util.LocalSoundManager
+import com.example.util.MealTypes
+import com.example.util.NutritionCalculator
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
-import java.util.Calendar
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.ImeAction
-import com.example.data.FoodItem
-import kotlinx.coroutines.launch
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
+
+private val DialogEnterEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+private val ErrorShakeKeyframesDp = floatArrayOf(-10f, 10f, -6f, 6f, -3f, 0f)
+
+@Composable
+private fun DialogMotionSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val motionAllowed = animatorDurationScale() > 0f
+    val enterProgress = remember { Animatable(if (motionAllowed) 0f else 1f) }
+    LaunchedEffect(motionAllowed) {
+        if (motionAllowed) {
+            enterProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 250, easing = DialogEnterEasing)
+            )
+        } else {
+            enterProgress.snapTo(1f)
+        }
+    }
+    Box(
+        modifier = modifier.graphicsLayer {
+            val p = enterProgress.value
+            val s = 0.97f + (0.03f * p)
+            scaleX = s
+            scaleY = s
+            alpha = p
+        }
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun rememberErrorShakeOffset(triggerCount: Int): State<Float> {
+    val motionAllowed = animatorDurationScale() > 0f
+    val shakeOffset = remember { Animatable(0f) }
+    LaunchedEffect(triggerCount) {
+        if (triggerCount > 0 && motionAllowed) {
+            val stepMs = 360 / ErrorShakeKeyframesDp.size
+            for (target in ErrorShakeKeyframesDp) {
+                shakeOffset.animateTo(
+                    targetValue = target,
+                    animationSpec = tween(durationMillis = stepMs)
+                )
+            }
+        } else {
+            shakeOffset.snapTo(0f)
+        }
+    }
+    return shakeOffset.asState()
+}
+
+@Composable
+private fun DialogCardSurface(
+    modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable () -> Unit
+) {
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+    val shape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(24.dp)
+    val border = when {
+        isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+        isBento -> BorderStroke(2.dp, BentoBorder)
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    }
+    val containerColor = when {
+        isNeo -> NeoBrutalSurface
+        isBento -> BentoSurface
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val elevationModifier = when {
+        isNeo -> Modifier.neoHardShadow(offset = 5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 12.dp)
+        isBento -> Modifier.shadow(
+            elevation = 8.dp,
+            shape = shape,
+            spotColor = BentoCocoa.copy(alpha = 0.14f),
+            ambientColor = BentoCocoa.copy(alpha = 0.08f)
+        )
+        else -> Modifier.shadow(
+            elevation = 16.dp,
+            shape = shape,
+            spotColor = accentColor.copy(alpha = 0.22f),
+            ambientColor = Color.Black.copy(alpha = 0.35f)
+        )
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(elevationModifier),
+        shape = shape,
+        color = containerColor,
+        border = border,
+        content = content
+    )
+}
+
+@Composable
+private fun dialogInnerRadius(): Dp {
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val outer = if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard
+    val border = if (isNeo) 2.dp else 1.dp
+    return concentricCornerRadius(outer, AppSpacing.Medium, border)
+}
+
+@Composable
+private fun dialogInnerSurfaceColor(): Color = when {
+    MaterialTheme.isNeoBrutalist -> NeoBrutalSurfaceContainerHigh
+    MaterialTheme.isBentoCraft -> BentoSurfaceContainerHigh
+    else -> MaterialTheme.colorScheme.surfaceContainerHighest
+}
+
+@Composable
+private fun dialogTextPrimaryColor(): Color = when {
+    MaterialTheme.isBentoCraft -> BentoCocoa
+    else -> MaterialTheme.colorScheme.onSurface
+}
+
+@Composable
+private fun dialogTextSecondaryColor(): Color = when {
+    MaterialTheme.isBentoCraft -> BentoCocoa.copy(alpha = 0.72f)
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
 
 
 @Composable
@@ -133,97 +232,100 @@ fun RetroScannerDialog(
     isLoading: Boolean,
     errorMessage: String?
 ) {
-    var rawInput by remember { mutableStateOf("") }
-    val soundManager = com.example.util.LocalSoundManager.current
+    var rawInput by rememberSaveable { mutableStateOf("") }
+    var showBlankError by remember { mutableStateOf(false) }
+    var shakeTrigger by remember { mutableIntStateOf(0) }
+    val shakeOffsetDp = rememberErrorShakeOffset(shakeTrigger)
+    val soundManager = LocalSoundManager.current
+    val haptic = LocalHapticFeedback.current
 
-    var loadingSoundId by remember { mutableStateOf<Int?>(null) }
-    // Removed laser sound effect as requested
+    fun submitBarcode() {
+        val trimmed = rawInput.trim()
+        if (trimmed.isNotEmpty()) {
+            showBlankError = false
+            soundManager.playSound("click")
+            onSimulateScan(trimmed)
+        } else {
+            showBlankError = true
+            shakeTrigger++
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false)
-    ) {
-        if (MaterialTheme.isNothingOs) {
-            NothingDialogContainer(
-                onDismissRequest = onDismiss,
-                title = "SCANNER PRODOTTO",
-                subtitle = "BARCODE // EAN // UPC",
-                modifier = Modifier.padding(16.dp).imePadding()
-            ) {
-                if (isLoading) {
-                    NothingLoadingIndicator(
-                        label = "RICERCA CODICE...",
-                        segments = 16,
-                        modifier = Modifier.padding(vertical = 20.dp)
-                    )
-                } else {
-                    if (errorMessage != null) {
-                        Text(
-                            text = "[ERROR] $errorMessage",
-                            color = NothingRed,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = NothingMonoFontFamily)
-                        )
-                    }
-                    NothingPillButton(
-                        text = "SCANSIONA CON FOTOCAMERA",
-                        onClick = {
-                            soundManager.playSound("click")
-                            onLaunchCamera()
-                        },
-                        isPrimary = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        minHeight = 46.dp
-                    )
-                    NothingTextField(
-                        value = rawInput,
-                        onValueChange = { rawInput = it },
-                        label = "CODICE A BARRE",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done)
-                    )
-                    NothingPillButton(
-                        text = "CERCA CODICE",
-                        onClick = {
-                            if (rawInput.isNotBlank()) {
-                                soundManager.playSound("click")
-                                onSimulateScan(rawInput.trim())
-                            }
-                        },
-                        enabled = rawInput.isNotBlank(),
-                        isPrimary = false,
-                        modifier = Modifier.fillMaxWidth(),
-                        minHeight = 44.dp
+    if (MaterialTheme.isNothingOs) {
+        NothingDialogContainer(
+            onDismissRequest = onDismiss,
+            title = "SCANNER PRODOTTO",
+            subtitle = "BARCODE · EAN · UPC",
+            modifier = Modifier
+                .padding(AppSpacing.Default)
+                .imePadding()
+        ) {
+            if (isLoading) {
+                NothingLoadingIndicator(
+                    label = "RICERCA CODICE...",
+                    segments = 16,
+                    modifier = Modifier.padding(vertical = AppSpacing.Medium)
+                )
+            } else {
+                if (errorMessage != null) {
+                    Text(
+                        text = "[ERROR] $errorMessage",
+                        color = NothingRed,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = NothingMonoFontFamily)
                     )
                 }
+                NothingPillButton(
+                    text = "SCANSIONA CON FOTOCAMERA",
+                    onClick = {
+                        soundManager.playSound("click")
+                        onLaunchCamera()
+                    },
+                    isPrimary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 48.dp
+                )
+                NothingTextField(
+                    value = rawInput,
+                    onValueChange = {
+                        rawInput = it
+                        if (it.isNotBlank()) showBlankError = false
+                    },
+                    label = "CODICE A BARRE",
+                    errorMessage = if (showBlankError) "Inserisci un codice a barre" else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitBarcode() }),
+                    modifier = Modifier.graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
+                )
+                NothingPillButton(
+                    text = "CERCA CODICE",
+                    onClick = { submitBarcode() },
+                    isPrimary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 48.dp
+                )
             }
-            return@Dialog
         }
+        return
+    }
 
-        val isNeo = MaterialTheme.isNeoBrutalist
-        val dialogShape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(20.dp)
-        val dialogBorder = if (isNeo) BorderStroke(2.dp, androidx.compose.ui.graphics.Color.Black) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        val dialogBg = if (isNeo) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.surfaceContainer
-
-        Card(
+    val innerRadius = dialogInnerRadius()
+    CurtainModalOverlay(
+        onDismissRequest = onDismiss,
+        fromBottom = true
+    ) { dismissWithAnimation ->
+        DialogCardSurface(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
+                .padding(AppSpacing.Default)
                 .imePadding()
-                .then(
-                    if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = androidx.compose.ui.graphics.Color.Black, cornerRadius = 12.dp)
-                    else Modifier
-                ),
-            shape = dialogShape,
-            colors = CardDefaults.cardColors(containerColor = dialogBg),
-            border = dialogBorder
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(AppSpacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header
                 Text(
                     text = "SCANNER PRODOTTO",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -235,19 +337,31 @@ fun RetroScannerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(160.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(16.dp),
+                            .clip(RoundedCornerShape(innerRadius))
+                            .background(dialogInnerSurfaceColor())
+                            .padding(AppSpacing.Default),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 3.dp,
+                                modifier = Modifier.size(36.dp)
+                            )
                             Text(
                                 text = "RICERCA IN CORSO...",
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.bodyMedium
+                                color = dialogTextPrimaryColor(),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = "Consultazione database prodotti",
+                                color = dialogTextSecondaryColor(),
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 } else {
@@ -264,45 +378,55 @@ fun RetroScannerDialog(
                             soundManager.playSound("click")
                             onLaunchCamera()
                         },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = RoundedCornerShape(innerRadius),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
                         Text("SCANSIONA CON FOTOCAMERA", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Text(" OPPURE INSERISCI CODICE ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    }
+                    Text(
+                        text = "OPPURE INSERISCI CODICE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = dialogTextSecondaryColor(),
+                        textAlign = TextAlign.Center
+                    )
 
                     OutlinedTextField(
                         value = rawInput,
-                        onValueChange = { rawInput = it },
+                        onValueChange = {
+                            rawInput = it
+                            if (it.isNotBlank()) showBlankError = false
+                        },
                         label = { Text("CODICE A BARRE") },
+                        textStyle = LocalTextStyle.current.tabular,
+                        isError = showBlankError,
+                        supportingText = if (showBlankError) {
+                            { Text("Inserisci un codice a barre") }
+                        } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        keyboardActions = KeyboardActions(onDone = { submitBarcode() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() },
+                        shape = RoundedCornerShape(innerRadius)
                     )
 
                     Button(
-                        onClick = {
-                            if (rawInput.isNotBlank()) {
-                                soundManager.playSound("click")
-                                onSimulateScan(rawInput.trim())
-                            }
-                        },
-                        enabled = rawInput.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface)
+                        onClick = { submitBarcode() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = RoundedCornerShape(innerRadius),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = dialogInnerSurfaceColor(),
+                            contentColor = dialogTextPrimaryColor()
+                        )
                     ) {
                         Text("CERCA CODICE", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                     }
@@ -311,14 +435,16 @@ fun RetroScannerDialog(
                 TextButton(
                     onClick = {
                         soundManager.playSound("click")
-                        onDismiss()
+                        dismissWithAnimation()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(
                         text = "ANNULLA",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = dialogTextSecondaryColor()
                     )
                 }
             }
@@ -346,108 +472,121 @@ fun LogWeightDialog(
     onSave: (Float) -> Unit,
     onTypingChanged: (Boolean) -> Unit = {}
 ) {
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         onDispose {
             onTypingChanged(false)
         }
     }
-    val soundManager = com.example.util.LocalSoundManager.current
-    var newWeight by remember { mutableStateOf(initialWeight) }
+    val soundManager = LocalSoundManager.current
+    val haptic = LocalHapticFeedback.current
+    var newWeight by rememberSaveable(initialWeight) { mutableStateOf(initialWeight) }
     var isFocused by remember { mutableStateOf(false) }
+    var wasEverFocused by remember { mutableStateOf(false) }
+    var hasBlurred by rememberSaveable { mutableStateOf(false) }
+    var hasSubmitted by rememberSaveable { mutableStateOf(false) }
+    var shakeTrigger by remember { mutableIntStateOf(0) }
+    val shakeOffsetDp = rememberErrorShakeOffset(shakeTrigger)
+
     val parsedWeight = newWeight.replace(',', '.').toFloatOrNull()
     val isWeightValid = parsedWeight != null && parsedWeight.isFinite() && parsedWeight in 20f..400f
+    val showWeightError = (hasBlurred || hasSubmitted) && !isWeightValid
+
     LaunchedEffect(isFocused) {
         onTypingChanged(isFocused)
     }
 
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false)
-    ) {
-        if (MaterialTheme.isNothingOs) {
-            NothingDialogContainer(
-                onDismissRequest = onDismiss,
-                title = "REGISTRA PESO",
-                subtitle = "RANGE // 20-400 KG",
-                modifier = Modifier.padding(16.dp).imePadding()
-            ) {
-                NothingTextField(
-                    value = newWeight,
-                    onValueChange = { newValue ->
-                        val normalized = newValue.replace(',', '.').take(6)
-                        if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
-                            newWeight = normalized
-                        }
-                    },
-                    label = "PESO (KG)",
-                    errorMessage = if (newWeight.isNotEmpty() && !isWeightValid) "Valore tra 20 e 400 kg" else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                        onDone = {
-                            if (isWeightValid) {
-                                parsedWeight?.let {
-                                    soundManager.playSound("coin")
-                                    onSave(it)
-                                }
-                            }
-                        }
-                    ),
-                    modifier = Modifier.onFocusChanged { isFocused = it.isFocused }
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NothingPillButton(
-                        text = "ANNULLA",
-                        onClick = {
-                            soundManager.playSound("click")
-                            onDismiss()
-                        },
-                        isPrimary = false,
-                        modifier = Modifier.weight(1f),
-                        minHeight = 44.dp
-                    )
-                    NothingPillButton(
-                        text = "SALVA",
-                        onClick = {
-                            if (isWeightValid) {
-                                parsedWeight?.let {
-                                    soundManager.playSound("coin")
-                                    onSave(it)
-                                }
-                            }
-                        },
-                        enabled = isWeightValid,
-                        isPrimary = true,
-                        modifier = Modifier.weight(1f),
-                        minHeight = 44.dp
-                    )
-                }
+    fun submitWeight() {
+        if (isWeightValid) {
+            parsedWeight?.let {
+                soundManager.playSound("coin")
+                onSave(it)
             }
-            return@Dialog
+        } else {
+            hasSubmitted = true
+            shakeTrigger++
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
+    }
 
-        val isNeo = MaterialTheme.isNeoBrutalist
-        val dialogShape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(20.dp)
-        val dialogBorder = if (isNeo) BorderStroke(2.dp, androidx.compose.ui.graphics.Color.Black) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        val dialogBg = if (isNeo) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.surfaceContainer
+    fun handleFocusChange(focused: Boolean) {
+        isFocused = focused
+        if (focused) {
+            wasEverFocused = true
+        } else if (wasEverFocused) {
+            hasBlurred = true
+        }
+    }
 
-        Card(
+    if (MaterialTheme.isNothingOs) {
+        NothingDialogContainer(
+            onDismissRequest = onDismiss,
+            title = "REGISTRA PESO",
+            subtitle = "RANGE 20–400 KG",
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
+                .padding(AppSpacing.Default)
                 .imePadding()
-                .then(
-                    if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = androidx.compose.ui.graphics.Color.Black, cornerRadius = 12.dp)
-                    else Modifier
-                ),
-            shape = dialogShape,
-            colors = CardDefaults.cardColors(containerColor = dialogBg),
-            border = dialogBorder
+        ) {
+            NothingTextField(
+                value = newWeight,
+                onValueChange = { newValue ->
+                    val normalized = newValue.replace(',', '.').take(6)
+                    if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
+                        newWeight = normalized
+                    }
+                },
+                label = "PESO (KG)",
+                errorMessage = if (showWeightError) "Valore tra 20 e 400 kg" else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submitWeight() }),
+                modifier = Modifier
+                    .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
+                    .onFocusChanged { handleFocusChange(it.isFocused) }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            ) {
+                NothingPillButton(
+                    text = "ANNULLA",
+                    onClick = {
+                        soundManager.playSound("click")
+                        onDismiss()
+                    },
+                    isPrimary = false,
+                    modifier = Modifier.weight(1f),
+                    minHeight = 48.dp
+                )
+                NothingPillButton(
+                    text = "SALVA",
+                    onClick = { submitWeight() },
+                    isPrimary = true,
+                    modifier = Modifier.weight(1f),
+                    minHeight = 48.dp
+                )
+            }
+        }
+        return
+    }
+
+    val innerRadius = dialogInnerRadius()
+    CurtainModalOverlay(
+        onDismissRequest = onDismiss,
+        fromBottom = true
+    ) { dismissWithAnimation ->
+        DialogCardSurface(
+            modifier = Modifier
+                .padding(AppSpacing.Default)
+                .imePadding()
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.padding(AppSpacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
-                Text("REGISTRA PESO", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
+                Text(
+                    "REGISTRA PESO",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
                 OutlinedTextField(
                     value = newWeight,
                     onValueChange = { newValue ->
@@ -457,51 +596,51 @@ fun LogWeightDialog(
                         }
                     },
                     label = { Text("PESO") },
-                    suffix = { Text("kg") },
-                    isError = newWeight.isNotEmpty() && !isWeightValid,
+                    suffix = { Text("kg", style = LocalTextStyle.current.tabular) },
+                    textStyle = LocalTextStyle.current.tabular,
+                    isError = showWeightError,
                     supportingText = {
-                        Text(if (newWeight.isNotEmpty() && !isWeightValid) "Inserisci un valore tra 20 e 400 kg" else "Intervallo consentito: 20–400 kg")
+                        Text(if (showWeightError) "Inserisci un valore tra 20 e 400 kg" else "Intervallo consentito: 20–400 kg")
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                        onDone = {
-                            if (isWeightValid) {
-                                parsedWeight?.let {
-                                    soundManager.playSound("coin")
-                                    onSave(it)
-                                }
-                            }
-                        }
-                    ),
+                    keyboardActions = KeyboardActions(onDone = { submitWeight() }),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { isFocused = it.isFocused }
+                    shape = RoundedCornerShape(innerRadius),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
+                        .onFocusChanged { handleFocusChange(it.isFocused) }
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
                     Button(
                         onClick = {
                             soundManager.playSound("click")
-                            onDismiss()
+                            dismissWithAnimation()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = dialogInnerSurfaceColor(),
+                            contentColor = dialogTextSecondaryColor()
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = RoundedCornerShape(innerRadius)
                     ) {
                         Text("ANNULLA")
                     }
                     Button(
-                        onClick = {
-                            if (isWeightValid) {
-                                parsedWeight?.let {
-                                    soundManager.playSound("coin")
-                                    onSave(it)
-                                }
-                            }
-                        },
-                        enabled = isWeightValid,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        onClick = { submitWeight() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = RoundedCornerShape(innerRadius)
                     ) {
                         Text("SALVA", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
@@ -519,15 +658,20 @@ fun EditMealEntryDialog(
     onDelete: () -> Unit,
     onTypingChanged: (Boolean) -> Unit = {}
 ) {
-    androidx.compose.runtime.DisposableEffect(Unit) {
+    DisposableEffect(Unit) {
         onDispose {
             onTypingChanged(false)
         }
     }
-    val soundManager = com.example.util.LocalSoundManager.current
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var quantityText by remember { mutableStateOf(meal.quantityGrams.toString()) }
+    val soundManager = LocalSoundManager.current
+    val haptic = LocalHapticFeedback.current
+    var quantityText by rememberSaveable(meal.foodName, meal.quantityGrams) {
+        mutableStateOf(meal.quantityGrams.toString())
+    }
     var isFocused by remember { mutableStateOf(false) }
+    var shakeTrigger by remember { mutableIntStateOf(0) }
+    val shakeOffsetDp = rememberErrorShakeOffset(shakeTrigger)
+
     LaunchedEffect(isFocused) {
         onTypingChanged(isFocused)
     }
@@ -536,7 +680,7 @@ fun EditMealEntryDialog(
     val editedQuantity = currentQty?.coerceAtLeast(0) ?: 0
     val nutrition = remember(editedQuantity, meal) {
         if (meal.caloriesPer100g > 0 || meal.proteinPer100g > 0f || meal.carbsPer100g > 0f || meal.fatPer100g > 0f) {
-            com.example.util.NutritionCalculator.fromPer100g(
+            NutritionCalculator.fromPer100g(
                 quantityGrams = editedQuantity,
                 caloriesPer100g = meal.caloriesPer100g,
                 proteinPer100g = meal.proteinPer100g,
@@ -544,7 +688,7 @@ fun EditMealEntryDialog(
                 fatPer100g = meal.fatPer100g
             )
         } else {
-            com.example.util.NutritionCalculator.rescaleExisting(
+            NutritionCalculator.rescaleExisting(
                 oldQuantityGrams = meal.quantityGrams,
                 newQuantityGrams = editedQuantity,
                 calories = meal.calories,
@@ -563,189 +707,195 @@ fun EditMealEntryDialog(
     fun updateGrams(newVal: Int) {
         val clamped = newVal.coerceIn(1, 5000)
         quantityText = clamped.toString()
-        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false)
-    ) {
-        if (MaterialTheme.isNothingOs) {
-            NothingDialogContainer(
-                onDismissRequest = onDismiss,
-                title = meal.foodName.uppercase(),
-                subtitle = "PASTO // ${MealTypes.displayName(meal.mealType).uppercase()}",
-                modifier = Modifier
-                    .padding(horizontal = 4.dp, vertical = 12.dp)
-                    .imePadding()
+    fun submitEdit() {
+        val newQty = quantityText.toIntOrNull() ?: 0
+        if (newQty > 0) {
+            soundManager.playSound("coin")
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onSave(newQty)
+        } else {
+            shakeTrigger++
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    if (MaterialTheme.isNothingOs) {
+        NothingDialogContainer(
+            onDismissRequest = onDismiss,
+            title = meal.foodName.uppercase(),
+            subtitle = "PASTO · ${MealTypes.displayName(meal.mealType).uppercase()}",
+            modifier = Modifier
+                .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight)
+                .imePadding()
+        ) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Surface(
+                    shape = RoundedCornerShape(NothingCornerRadiusCompact),
+                    color = NothingSurfaceRaised,
+                    border = BorderStroke(1.dp, NothingBorderVisible),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(NothingCornerRadiusCompact),
-                        color = NothingBlack,
-                        border = BorderStroke(1.dp, NothingBorderVisible),
-                        modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier.padding(AppSpacing.Default),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                NothingPillButton(
-                                    text = "-10G",
-                                    onClick = { updateGrams(editedQuantity - 10) },
-                                    isPrimary = false,
-                                    minHeight = 36.dp
+                            NothingPillButton(
+                                text = "-10G",
+                                onClick = { updateGrams(editedQuantity - 10) },
+                                isPrimary = false,
+                                minHeight = 48.dp
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "$editedQuantity G",
+                                    style = MaterialTheme.typography.headlineLarge.copy(
+                                        fontFamily = NothingDisplayFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ).tabular,
+                                    color = NothingTextDisplay
                                 )
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "$editedQuantity G",
-                                        style = MaterialTheme.typography.headlineLarge.copy(
-                                            fontFamily = NothingDisplayFontFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = NothingTextDisplay
-                                    )
-                                    Text(
-                                        text = "$editedCalories KCAL",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = NothingMonoFontFamily),
-                                        color = NothingTextSecondary
-                                    )
-                                }
-                                NothingPillButton(
-                                    text = "+10G",
-                                    onClick = { updateGrams(editedQuantity + 10) },
-                                    isPrimary = false,
-                                    minHeight = 36.dp
+                                Text(
+                                    text = "$editedCalories KCAL",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = NothingMonoFontFamily
+                                    ).tabular,
+                                    color = NothingTextSecondary
                                 )
                             }
-                            val maxSlider = maxOf(500f, meal.quantityGrams * 2.5f).coerceAtMost(3000f)
-                            Slider(
-                                value = editedQuantity.toFloat().coerceIn(1f, maxSlider),
-                                onValueChange = { raw ->
-                                    val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(1, maxSlider.toInt())
-                                    updateGrams(snapped)
-                                },
-                                valueRange = 1f..maxSlider,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = NothingTextDisplay,
-                                    activeTrackColor = NothingTextDisplay,
-                                    inactiveTrackColor = NothingBorder
-                                ),
-                                modifier = Modifier.fillMaxWidth()
+                            NothingPillButton(
+                                text = "+10G",
+                                onClick = { updateGrams(editedQuantity + 10) },
+                                isPrimary = false,
+                                minHeight = 48.dp
                             )
                         }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        QUICK_PILLS_NOTHING.forEach { (lbl, delta) ->
-                            Surface(
-                                onClick = { updateGrams(editedQuantity + delta) },
-                                shape = RoundedCornerShape(NothingCornerRadiusCompact),
-                                color = NothingSurfaceRaised,
-                                border = BorderStroke(1.dp, NothingBorderVisible),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = lbl,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = NothingMonoFontFamily, fontWeight = FontWeight.Bold),
-                                    color = NothingTextDisplay,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    NothingStatRow(label = "PROTEINE", value = String.format(Locale.US, "%.1f", editedProtein), unit = "G", valueColor = MaterialTheme.macroColors.protein)
-                    NothingStatRow(label = "CARBOIDRATI", value = String.format(Locale.US, "%.1f", editedCarbs), unit = "G", valueColor = MaterialTheme.macroColors.carbs)
-                    NothingStatRow(label = "GRASSI", value = String.format(Locale.US, "%.1f", editedFat), unit = "G", valueColor = MaterialTheme.macroColors.fat, showDivider = false)
-
-                    NothingTextField(
-                        value = quantityText,
-                        onValueChange = { input -> quantityText = input.filter { it.isDigit() }.take(5) },
-                        label = "GRAMMI ESATTI",
-                        errorMessage = if (isNegativeOrInvalid) "Inserisci un valore > 0" else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        modifier = Modifier.onFocusChanged { isFocused = it.isFocused }
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        NothingPillButton(
-                            text = "RIMUOVI",
-                            onClick = {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                soundManager.playSound("click")
-                                onDelete()
+                        val maxSlider = maxOf(500f, meal.quantityGrams * 2.5f).coerceAtMost(3000f)
+                        Slider(
+                            value = editedQuantity.toFloat().coerceIn(1f, maxSlider),
+                            onValueChange = { raw ->
+                                val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(1, maxSlider.toInt())
+                                updateGrams(snapped)
                             },
-                            isDestructive = true,
-                            modifier = Modifier.weight(0.44f),
-                            minHeight = 46.dp
-                        )
-                        NothingPillButton(
-                            text = "SALVA",
-                            onClick = {
-                                val newQty = quantityText.toIntOrNull() ?: 0
-                                if (newQty > 0) {
-                                    soundManager.playSound("coin")
-                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    onSave(newQty)
-                                }
-                            },
-                            enabled = !isNegativeOrInvalid,
-                            isPrimary = true,
-                            modifier = Modifier.weight(0.56f),
-                            minHeight = 46.dp
+                            valueRange = 1f..maxSlider,
+                            colors = SliderDefaults.colors(
+                                thumbColor = NothingTextDisplay,
+                                activeTrackColor = NothingTextDisplay,
+                                inactiveTrackColor = NothingBorder
+                            ),
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
-            }
-            return@Dialog
-        }
 
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 12.dp)
-                .imePadding()
-                .shadow(
-                    elevation = 16.dp,
-                    shape = RoundedCornerShape(28.dp),
-                    spotColor = accent.copy(alpha = 0.25f),
-                    ambientColor = Color.Black.copy(alpha = 0.35f)
-                ),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(
-                width = 1.dp,
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    QUICK_PILLS_NOTHING.forEach { (lbl, delta) ->
+                        Surface(
+                            onClick = { updateGrams(editedQuantity + delta) },
+                            shape = RoundedCornerShape(NothingCornerRadiusCompact),
+                            color = NothingSurfaceRaised,
+                            border = BorderStroke(1.dp, NothingBorderVisible),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Micro)
+                            ) {
+                                Text(
+                                    text = lbl,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = NothingMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ).tabular,
+                                    color = NothingTextDisplay,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+
+                NothingStatRow(label = "PROTEINE", value = String.format(Locale.US, "%.1f", editedProtein), unit = "G", valueColor = MaterialTheme.macroColors.protein)
+                NothingStatRow(label = "CARBOIDRATI", value = String.format(Locale.US, "%.1f", editedCarbs), unit = "G", valueColor = MaterialTheme.macroColors.carbs)
+                NothingStatRow(label = "GRASSI", value = String.format(Locale.US, "%.1f", editedFat), unit = "G", valueColor = MaterialTheme.macroColors.fat, showDivider = false)
+
+                NothingTextField(
+                    value = quantityText,
+                    onValueChange = { input -> quantityText = input.filter { it.isDigit() }.take(5) },
+                    label = "GRAMMI ESATTI",
+                    errorMessage = if (isNegativeOrInvalid) "Inserisci un valore > 0" else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitEdit() }),
+                    modifier = Modifier
+                        .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
+                        .onFocusChanged { isFocused = it.isFocused }
                 )
-            )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    NothingPillButton(
+                        text = "RIMUOVI",
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            soundManager.playSound("click")
+                            onDelete()
+                        },
+                        isDestructive = true,
+                        modifier = Modifier.weight(0.44f),
+                        minHeight = 50.dp
+                    )
+                    NothingPillButton(
+                        text = "SALVA",
+                        onClick = { submitEdit() },
+                        isPrimary = true,
+                        modifier = Modifier.weight(0.56f),
+                        minHeight = 50.dp
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+    val innerSurface = dialogInnerSurfaceColor()
+
+    val innerRadius = dialogInnerRadius()
+    CurtainModalOverlay(
+        onDismissRequest = onDismiss,
+        fromBottom = true
+    ) { dismissWithAnimation ->
+        DialogCardSurface(
+            modifier = Modifier
+                .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight)
+                .imePadding(),
+            accentColor = accent
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(AppSpacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
                 // 1. Header with Meal Pill & Close
                 Row(
@@ -757,7 +907,7 @@ fun EditMealEntryDialog(
                         modifier = Modifier
                             .background(accent.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
                             .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -766,7 +916,7 @@ fun EditMealEntryDialog(
                             tint = accent,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
                         Text(
                             MealTypes.displayName(meal.mealType).uppercase(Locale.getDefault()),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -776,63 +926,66 @@ fun EditMealEntryDialog(
 
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                        color = innerSurface,
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .applePressEffect(onClick = onDismiss)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.Close,
                                 contentDescription = "Chiudi",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                                tint = dialogTextSecondaryColor(),
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
 
                 // 2. Food Name
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
                     Text(
                         text = meal.foodName,
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = dialogTextPrimaryColor()
                     )
                     Text(
                         text = "Regola la porzione consumata",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = dialogTextSecondaryColor()
                     )
                 }
 
-                // 3. Apple-style Hero Stepper & Quantity Display
+                // 3. Hero Stepper & Quantity Display
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.25f)),
+                    shape = RoundedCornerShape(innerRadius),
+                    color = innerSurface,
+                    border = when {
+                        isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                        isBento -> BorderStroke(1.5.dp, BentoBorder.copy(alpha = 0.3f))
+                        else -> null
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(AppSpacing.Default),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Decrement button
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                color = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(48.dp)
                                     .applePressEffect {
                                         updateGrams(editedQuantity - 10)
                                     }
@@ -846,30 +999,28 @@ fun EditMealEntryDialog(
                                 }
                             }
 
-                            // Center hero display
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     text = "$editedQuantity g",
                                     style = MaterialTheme.typography.headlineLarge.copy(
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = (-1).sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    ).tabular,
+                                    color = dialogTextPrimaryColor()
                                 )
                                 Text(
                                     text = "$editedCalories kcal",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold).tabular,
                                     color = accent
                                 )
                             }
 
-                            // Increment button
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                color = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(48.dp)
                                     .applePressEffect {
                                         updateGrams(editedQuantity + 10)
                                     }
@@ -884,7 +1035,6 @@ fun EditMealEntryDialog(
                             }
                         }
 
-                        // Direct manipulation slider
                         val maxSlider = maxOf(500f, meal.quantityGrams * 2.5f).coerceAtMost(3000f)
                         Slider(
                             value = editedQuantity.toFloat().coerceIn(1f, maxSlider),
@@ -906,26 +1056,31 @@ fun EditMealEntryDialog(
                 // 4. Quick adjustment chips
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     QUICK_PILLS_APPLE.forEach { (label, delta) ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)),
+                            color = innerSurface,
+                            border = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .applePressEffect {
                                     updateGrams(editedQuantity + delta)
                                 }
                         ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (delta > 0) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Micro)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                    color = if (delta > 0) accent else dialogTextSecondaryColor(),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
@@ -933,34 +1088,34 @@ fun EditMealEntryDialog(
                 // 5. Macro Breakdown Capsules
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     val macroPills = listOf(
-                        Triple("PROTEINE", "${String.format(Locale.US, "%.1f", editedProtein)}g", Color(0xFF22C55E)),
-                        Triple("CARBO", "${String.format(Locale.US, "%.1f", editedCarbs)}g", Color(0xFFF59E0B)),
-                        Triple("GRASSI", "${String.format(Locale.US, "%.1f", editedFat)}g", Color(0xFF06B6D4))
+                        Triple("PROTEINE", "${String.format(Locale.US, "%.1f", editedProtein)}g", MaterialTheme.macroColors.protein),
+                        Triple("CARBO", "${String.format(Locale.US, "%.1f", editedCarbs)}g", MaterialTheme.macroColors.carbs),
+                        Triple("GRASSI", "${String.format(Locale.US, "%.1f", editedFat)}g", MaterialTheme.macroColors.fat)
                     )
                     macroPills.forEach { (name, value, color) ->
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)),
                             color = color.copy(alpha = 0.12f),
                             border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(
-                                modifier = Modifier.padding(vertical = 8.dp),
+                                modifier = Modifier.padding(vertical = AppSpacing.Tight),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                             ) {
                                 Text(
                                     text = name,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                                     color = color
                                 )
                                 Text(
                                     text = value,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular,
+                                    color = dialogTextPrimaryColor()
                                 )
                             }
                         }
@@ -971,37 +1126,39 @@ fun EditMealEntryDialog(
                 OutlinedTextField(
                     value = quantityText,
                     onValueChange = { input ->
-                        val digitsOnly = input.filter { it.isDigit() }.take(5)
-                        quantityText = digitsOnly
+                        quantityText = input.filter { it.isDigit() }.take(5)
                     },
                     label = { Text("Oppure digita i grammi esatti", style = MaterialTheme.typography.labelSmall) },
-                    suffix = { Text("g", style = MaterialTheme.typography.labelSmall) },
+                    suffix = { Text("g", style = MaterialTheme.typography.labelSmall.tabular) },
+                    textStyle = LocalTextStyle.current.tabular,
                     isError = isNegativeOrInvalid,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitEdit() }),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = accent,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.2f),
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                        focusedContainerColor = innerSurface.copy(alpha = 0.6f),
+                        unfocusedContainerColor = innerSurface.copy(alpha = 0.35f),
+                        focusedTextColor = dialogTextPrimaryColor(),
+                        unfocusedTextColor = dialogTextPrimaryColor()
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
                         .onFocusChanged { isFocused = it.isFocused },
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp))
                 )
 
                 // 7. Actions Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             soundManager.playSound("click")
                             onDelete()
                         },
@@ -1010,14 +1167,14 @@ fun EditMealEntryDialog(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)),
                         modifier = Modifier
                             .weight(0.42f)
-                            .height(50.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .applePressEffect()
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = "Rimuovi", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(AppSpacing.Micro))
                         Text(
                             "Rimuovi",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
@@ -1025,27 +1182,19 @@ fun EditMealEntryDialog(
                     }
 
                     Button(
-                        onClick = {
-                            val newQty = quantityText.toIntOrNull() ?: 0
-                            if (newQty > 0) {
-                                soundManager.playSound("coin")
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                onSave(newQty)
-                            }
-                        },
-                        enabled = !isNegativeOrInvalid,
+                        onClick = { submitEdit() },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(innerRadius),
                         modifier = Modifier
                             .weight(0.58f)
-                            .height(50.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .applePressEffect()
                     ) {
                         Icon(Icons.Default.Check, contentDescription = "Salva", modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
                         Text(
                             "Salva modifiche",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
@@ -1064,64 +1213,51 @@ fun StepOptionsDialog(
     onResetTodaySteps: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        if (MaterialTheme.isNothingOs) {
-            val soundManager = com.example.util.LocalSoundManager.current
-            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-            NothingDialogContainer(
-                onDismissRequest = onDismiss,
-                title = "PASSI GIORNALIERI",
-                subtitle = "OBIETTIVO // $stepGoal"
-            ) {
-                Text(
-                    text = "$currentSteps",
-                    style = MaterialTheme.typography.displayMedium.copy(
-                        fontFamily = NothingDisplayFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = NothingTextDisplay
-                )
-                NothingStatRow(label = "TARGET GIORNALIERO", value = "$stepGoal", unit = "PASSI", showDivider = false)
-                NothingPillButton(
-                    text = "AZZERA PASSI DI OGGI",
-                    onClick = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        soundManager.playSound("click")
-                        onResetTodaySteps()
-                        onDismiss()
-                    },
-                    isDestructive = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    minHeight = 46.dp
-                )
-            }
-            return@Dialog
-        }
+    val soundManager = LocalSoundManager.current
+    val haptic = LocalHapticFeedback.current
 
-        val soundManager = com.example.util.LocalSoundManager.current
-        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-        val isNeo = MaterialTheme.isNeoBrutalist
-        val dialogShape = if (isNeo) RoundedCornerShape(12.dp) else RoundedCornerShape(24.dp)
-        val dialogBorder = if (isNeo) BorderStroke(2.dp, androidx.compose.ui.graphics.Color.Black) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-        val dialogBg = if (isNeo) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.surfaceContainer
-
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .then(
-                    if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = androidx.compose.ui.graphics.Color.Black, cornerRadius = 12.dp)
-                    else Modifier
-                ),
-            shape = dialogShape,
-            colors = CardDefaults.cardColors(containerColor = dialogBg),
-            border = dialogBorder
+    if (MaterialTheme.isNothingOs) {
+        NothingDialogContainer(
+            onDismissRequest = onDismiss,
+            title = "PASSI GIORNALIERI",
+            subtitle = "OBIETTIVO $stepGoal"
         ) {
+            Text(
+                text = "$currentSteps",
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontFamily = NothingDisplayFontFamily,
+                    fontWeight = FontWeight.Bold
+                ).tabular,
+                color = NothingTextDisplay
+            )
+            NothingStatRow(label = "TARGET GIORNALIERO", value = "$stepGoal", unit = "PASSI", showDivider = false)
+            NothingPillButton(
+                text = "AZZERA PASSI DI OGGI",
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    soundManager.playSound("click")
+                    onResetTodaySteps()
+                    onDismiss()
+                },
+                isDestructive = true,
+                modifier = Modifier.fillMaxWidth(),
+                minHeight = 48.dp
+            )
+        }
+        return
+    }
+
+    val innerRadius = dialogInnerRadius()
+    CurtainModalOverlay(
+        onDismissRequest = onDismiss,
+        fromBottom = true
+    ) { dismissWithAnimation ->
+        DialogCardSurface(modifier = Modifier.padding(AppSpacing.Default)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(AppSpacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
@@ -1134,62 +1270,64 @@ fun StepOptionsDialog(
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
                         color = MaterialTheme.colorScheme.primary
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Chiudi", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(onClick = dismissWithAnimation, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Chiudi", tint = dialogTextSecondaryColor())
                     }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(innerRadius),
+                    color = dialogInnerSurfaceColor(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(AppSpacing.Default),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                     ) {
                         Text(
                             text = "$currentSteps",
-                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold).tabular,
+                            color = dialogTextPrimaryColor()
                         )
                         Text(
                             text = "Obiettivo: $stepGoal passi",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodyMedium.tabular,
+                            color = dialogTextSecondaryColor()
                         )
                     }
                 }
 
                 Button(
                     onClick = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         soundManager.playSound("click")
                         onResetTodaySteps()
-                        onDismiss()
+                        dismissWithAnimation()
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.15f),
                         contentColor = MaterialTheme.colorScheme.error
                     ),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(innerRadius),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .applePressEffect()
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(AppSpacing.Tight))
                     Text("AZZERA PASSI DI OGGI", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
 
                 TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
+                    onClick = dismissWithAnimation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("Chiudi", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Chiudi", color = dialogTextSecondaryColor())
                 }
             }
         }
@@ -1197,21 +1335,21 @@ fun StepOptionsDialog(
 }
 
 private val CalendarDayFormatter = ThreadLocal.withInitial {
-    java.text.SimpleDateFormat("d", java.util.Locale.ITALIAN)
+    SimpleDateFormat("d", Locale.ITALIAN)
 }
 
 @Composable
 fun CalendarDialog(
-    viewModel: com.example.ui.DashboardViewModel,
+    viewModel: DashboardViewModel,
     onDismiss: () -> Unit,
     onDateSelected: (String) -> Unit
 ) {
     val allHistory by viewModel.allMealsHistory.collectAsStateWithLifecycle()
     val dailyTarget by viewModel.dailyTarget.collectAsStateWithLifecycle()
-    val todayStr = remember { com.example.ui.SessionManager.formatDate(java.util.Date()) }
+    val todayStr = remember { SessionManager.formatDate(Date()) }
     val daysList = remember(todayStr) {
         (0..27).map {
-            com.example.ui.SessionManager.getPreviousDay(todayStr, it)
+            SessionManager.getPreviousDay(todayStr, it)
         }.reversed()
     }
     val dailyCaloriesByDate = remember(allHistory) {
@@ -1220,89 +1358,21 @@ fun CalendarDialog(
     val dayLabelsByDate = remember(daysList) {
         val dayFormat = CalendarDayFormatter.get()!!
         daysList.associateWith { dayStr ->
-            dayFormat.format(com.example.ui.SessionManager.parseDateString(dayStr))
+            dayFormat.format(SessionManager.parseDateString(dayStr))
         }
     }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        val isNothing = MaterialTheme.isNothingOs
-        if (isNothing) {
-            NothingDialogContainer(
-                onDismissRequest = onDismiss,
-                title = "CRONOLOGIA CALENDARIO",
-                subtitle = "ULTIMI 28 GIORNI"
-            ) {
-                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(7),
-                    modifier = Modifier.fillMaxWidth().height(250.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(
-                        count = daysList.size,
-                        key = { index -> daysList[index] },
-                        contentType = { "calendar_day" }
-                    ) { index ->
-                        val dayStr = daysList[index]
-                        val cals = dailyCaloriesByDate[dayStr] ?: 0
-                        val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
-                        val isOverTarget = cals > dailyTarget.targetCalories
-                        val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
-                        Box(
-                            modifier = Modifier
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    when {
-                                        isReachedFixed -> NothingTextDisplay
-                                        isOverTarget -> NothingRedSubtle
-                                        else -> NothingSurfaceRaised
-                                    }
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isOverTarget) NothingRed else if (isReachedFixed) NothingTextDisplay else NothingBorder,
-                                    RoundedCornerShape(4.dp)
-                                )
-                                .clickable { onDateSelected(dayStr) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                dayLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = NothingMonoFontFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = when {
-                                    isReachedFixed -> NothingBlack
-                                    isOverTarget -> NothingRed
-                                    else -> NothingTextSecondary
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-            return@Dialog
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    if (MaterialTheme.isNothingOs) {
+        NothingDialogContainer(
+            onDismissRequest = onDismiss,
+            title = "CRONOLOGIA CALENDARIO",
+            subtitle = "ULTIMI 28 GIORNI"
         ) {
-            Text("CRONOLOGIA CALENDARIO", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(7),
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(7),
                 modifier = Modifier.fillMaxWidth().height(250.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
             ) {
                 items(
                     count = daysList.size,
@@ -1312,28 +1382,110 @@ fun CalendarDialog(
                     val dayStr = daysList[index]
                     val cals = dailyCaloriesByDate[dayStr] ?: 0
                     val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
+                    val isOverTarget = cals > dailyTarget.targetCalories
                     val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
                     Box(
                         modifier = Modifier
                             .aspectRatio(1f)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (isReachedFixed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(
+                                when {
+                                    isReachedFixed -> NothingTextDisplay
+                                    isOverTarget -> NothingRedSubtle
+                                    else -> NothingSurfaceRaised
+                                }
+                            )
+                            .border(
+                                1.dp,
+                                if (isOverTarget) NothingRed else if (isReachedFixed) NothingTextDisplay else NothingBorder,
+                                RoundedCornerShape(4.dp)
+                            )
                             .clickable { onDateSelected(dayStr) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(dayLabel, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = if(isReachedFixed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            dayLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = NothingMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ).tabular,
+                            color = when {
+                                isReachedFixed -> NothingBlack
+                                isOverTarget -> NothingRed
+                                else -> NothingTextSecondary
+                            }
+                        )
                     }
                 }
             }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface)
+        }
+        return
+    }
+
+    val innerRadius = dialogInnerRadius()
+    CurtainModalOverlay(
+        onDismissRequest = onDismiss,
+        fromBottom = true
+    ) { dismissWithAnimation ->
+        DialogCardSurface(modifier = Modifier.padding(AppSpacing.Default)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(AppSpacing.Medium),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
-                Text("CHIUDI", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "CRONOLOGIA CALENDARIO",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(7),
+                    modifier = Modifier.fillMaxWidth().height(250.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+                ) {
+                    items(
+                        count = daysList.size,
+                        key = { index -> daysList[index] },
+                        contentType = { "calendar_day" }
+                    ) { index ->
+                        val dayStr = daysList[index]
+                        val cals = dailyCaloriesByDate[dayStr] ?: 0
+                        val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
+                        val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
+                        Box(
+                            modifier = Modifier
+                                .aspectRatio(1f)
+                                .clip(CircleShape)
+                                .background(if (isReachedFixed) MaterialTheme.colorScheme.primary else dialogInnerSurfaceColor())
+                                .clickable { onDateSelected(dayStr) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                dayLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                color = if (isReachedFixed) MaterialTheme.colorScheme.onPrimary else dialogTextSecondaryColor()
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = dismissWithAnimation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
+                    shape = RoundedCornerShape(innerRadius),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = dialogInnerSurfaceColor(),
+                        contentColor = dialogTextPrimaryColor()
+                    )
+                ) {
+                    Text("CHIUDI", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

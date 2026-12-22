@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -43,11 +44,15 @@ import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateSemantics
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -67,7 +72,6 @@ import com.example.ui.theme.NothingSurface
 import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingBorderVisible
-import com.example.ui.theme.NothingTextDisabled
 import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.NothingTextPrimary
 import com.example.ui.theme.NothingTextDisplay
@@ -83,10 +87,14 @@ import com.example.ui.theme.BentoCocoa
 import com.example.ui.theme.BentoBerryPink
 import com.example.ui.theme.BentoSurface
 import com.example.ui.theme.BentoBorder
+import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.concentricCornerRadius
 import com.example.ui.theme.NeoBrutalAmber
+import com.example.ui.theme.NeoBrutalSurface
 import com.example.ui.theme.neoHardShadow
 import com.example.ui.theme.neoBorder
 import com.example.ui.theme.foodLabCardModifier
+import com.example.ui.theme.tabular
 
 @Composable
 fun BottomNavBar(
@@ -161,30 +169,22 @@ fun BottomNavBar(
     }
     val navColor = when {
         isNothing -> NothingSurface
-        isNeo -> Color.White
+        isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val navBorder = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(2.5.dp, Color.Black)
+        isNeo -> BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(2.dp, BentoBorder)
-        else -> BorderStroke(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.28f),
-                    Color.White.copy(alpha = 0.05f)
-                )
-            )
-        )
+        else -> null
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -192,7 +192,7 @@ fun BottomNavBar(
                 .fillMaxWidth()
                 .then(
                     if (isNothing) Modifier
-                    else if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = Color.Black, cornerRadius = 14.dp)
+                    else if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 14.dp)
                     else if (isBento) Modifier.shadow(
                         elevation = 8.dp,
                         shape = navShape,
@@ -202,8 +202,8 @@ fun BottomNavBar(
                     else Modifier.shadow(
                         elevation = 16.dp,
                         shape = navShape,
-                        spotColor = Color.Black.copy(alpha = 0.40f),
-                        ambientColor = Color.Black.copy(alpha = 0.25f)
+                        spotColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.40f),
+                        ambientColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.25f)
                     )
                 ),
             shape = navShape,
@@ -225,7 +225,7 @@ fun BottomNavBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
                     .onSizeChanged { containerWidthPx = it.width }
             ) {
                 // Sliding active pill behind the navigation items on GPU RenderThread
@@ -236,7 +236,7 @@ fun BottomNavBar(
                         .graphicsLayer {
                             translationX = animatedIndexState.value * (containerWidthPx / 4f)
                         }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Micro),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isNothing) {
@@ -248,27 +248,30 @@ fun BottomNavBar(
                                 .border(1.dp, NothingBorderVisible, RoundedCornerShape(999.dp))
                         )
                     } else if (isNeo) {
+                        val pillRadius = concentricCornerRadius(14.dp, AppSpacing.Tight, 2.5.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(pillRadius))
                                 .background(NeoBrutalAmber)
-                                .border(2.dp, Color.Black, RoundedCornerShape(10.dp))
+                                .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(pillRadius))
                         )
                     } else if (isBento) {
+                        val pillRadius = concentricCornerRadius(26.dp, AppSpacing.Tight, 2.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(pillRadius))
                                 .background(BentoBerryPink)
-                                .border(1.5.dp, BentoBorder, RoundedCornerShape(20.dp))
+                                .border(1.5.dp, BentoBorder, RoundedCornerShape(pillRadius))
                         )
                     } else {
                         // Pill container background
+                        val pillRadius = concentricCornerRadius(32.dp, AppSpacing.Tight)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(pillRadius))
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
@@ -277,18 +280,13 @@ fun BottomNavBar(
                                         )
                                     )
                                 )
-                                .border(
-                                    width = 1.dp,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                    shape = RoundedCornerShape(20.dp)
-                                )
                         )
                         // Sliding active bar at bottom of the active tab
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 3.dp)
-                                .width(22.dp)
+                                .padding(bottom = AppSpacing.Micro)
+                                .width(24.dp)
                                 .height(3.dp)
                                 .background(
                                     color = MaterialTheme.colorScheme.primary,
@@ -398,9 +396,9 @@ fun FoodLabNavigationRail(
                     .fillMaxHeight()
                     .background(NothingBlack)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
-                    .padding(vertical = 20.dp, horizontal = 8.dp),
+                    .padding(vertical = AppSpacing.Medium, horizontal = AppSpacing.Tight),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 items.forEachIndexed { idx, (label, route) ->
                     val selected = idx == selectedIndex
@@ -423,14 +421,14 @@ fun FoodLabNavigationRail(
                                     restoreState = true
                                 }
                             }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                            .padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Micro),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                     ) {
                         Text(
                             text = if (selected) "[$label]" else label,
-                            style = NothingTypeScale.Label.copy(fontSize = 10.sp),
-                            color = if (selected) NothingTextDisplay else NothingTextDisabled,
+                            style = NothingTypeScale.Label.copy(fontSize = 11.sp),
+                            color = if (selected) NothingTextDisplay else NothingTextSecondary,
                             maxLines = 1
                         )
                         Box(
@@ -457,7 +455,7 @@ fun FoodLabNavigationRail(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.Default))
         NavigationRailItem(
             icon = { Icon(Icons.Default.DateRange, contentDescription = "Diario") },
             label = { Text("Diario", style = MaterialTheme.typography.labelSmall) },
@@ -471,7 +469,7 @@ fun FoodLabNavigationRail(
                 }
             }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.Restaurant, contentDescription = "Alimenti") },
             label = { Text("Alimenti", style = MaterialTheme.typography.labelSmall) },
@@ -485,7 +483,7 @@ fun FoodLabNavigationRail(
                 }
             }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.BarChart, contentDescription = "Progressi") },
             label = { Text("Progressi", style = MaterialTheme.typography.labelSmall) },
@@ -499,7 +497,7 @@ fun FoodLabNavigationRail(
                 }
             }
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.Settings, contentDescription = "Impostazioni") },
             label = { Text("Impostazioni", style = MaterialTheme.typography.labelSmall) },
@@ -534,10 +532,10 @@ fun NavBarItem(
         else -> MaterialTheme.colorScheme.primary
     }
     val unselectedColor = when {
-        isNothing -> NothingTextDisabled
-        isNeo -> Color(0xFF333333)
-        isBento -> BentoCocoa.copy(alpha = 0.70f)
-        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
+        isNothing -> NothingTextSecondary
+        isNeo -> MaterialTheme.colorScheme.onSurfaceVariant
+        isBento -> BentoCocoa.copy(alpha = 0.85f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
     }
 
     val motionAllowed = animatorDurationScale() > 0f
@@ -557,14 +555,14 @@ fun NavBarItem(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 56.dp, minHeight = 44.dp)
+            .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
             .clip(if (isNeo) RoundedCornerShape(10.dp) else RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Micro),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -583,19 +581,37 @@ fun NavBarItem(
                         scaleY = s
                     }
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (isSelected) (if (isNothing || isNeo) FontWeight.Black else FontWeight.SemiBold) else (if (isNeo) FontWeight.Bold else FontWeight.Normal),
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    letterSpacing = if (isNothing) 1.0.sp else 0.2.sp,
-                    fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
-                ),
-                color = contentColor,
-                maxLines = 1
+            Spacer(modifier = Modifier.height(AppSpacing.Micro))
+            val labelBaseStyle = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                letterSpacing = if (isNothing) 1.0.sp else 0.2.sp,
+                fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
             )
+            val activeFontWeight = if (isNothing || isNeo) FontWeight.Black else FontWeight.SemiBold
+            val inactiveFontWeight = if (isNeo) FontWeight.Bold else FontWeight.Normal
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = label,
+                    style = labelBaseStyle.copy(
+                        fontWeight = if (isNothing || isNeo) FontWeight.Black else FontWeight.Bold
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .alpha(0f)
+                        .clearAndSetSemantics { }
+                )
+                Text(
+                    text = label,
+                    style = labelBaseStyle.copy(
+                        fontWeight = if (isSelected) activeFontWeight else inactiveFontWeight
+                    ),
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (isNothing && isSelected) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Box(
@@ -620,7 +636,7 @@ private val ApplePressUpSpring = spring<Float>(
 )
 
 fun Modifier.applePressEffect(
-    pressedScale: Float = 0.96f,
+    pressedScale: Float = 0.97f,
     onClick: (() -> Unit)? = null
 ): Modifier = this then ApplePressElement(pressedScale = pressedScale, onClick = onClick)
 
@@ -689,14 +705,28 @@ private class ApplePressNode(
         }
     )
 
+    private fun isMotionAllowed(): Boolean {
+        if (!isAttached) return false
+        return try {
+            com.example.ui.foundation.MotionGateCache.currentScale(currentValueOf(LocalContext)) > 0f
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
     private fun setPressed(pressed: Boolean) {
         if (lastPressed == pressed) return
         lastPressed = pressed
         if (!isAttached) return
         animJob?.cancel()
+        val motionAllowed = isMotionAllowed()
         animJob = coroutineScope.launch {
             val target = if (pressed) pressedScale else 1.0f
-            val spec = if (pressed) ApplePressDownSpring else ApplePressUpSpring
+            val spec = when {
+                !motionAllowed -> snap()
+                pressed -> ApplePressDownSpring
+                else -> ApplePressUpSpring
+            }
             scale.animateTo(targetValue = target, animationSpec = spec)
         }
     }
@@ -760,7 +790,7 @@ fun ImprovedTagButton(
         val bgColor = if (isSelected) NothingSurfaceRaised else Color.Transparent
         Box(
             modifier = Modifier
-                .defaultMinSize(minHeight = 36.dp)
+                .defaultMinSize(minHeight = 48.dp)
                 .clip(NothingPillShape)
                 .background(bgColor)
                 .border(1.dp, borderColor, NothingPillShape)
@@ -805,12 +835,13 @@ fun ImprovedTagButton(
 
     Box(
         modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
             .then(
                 if (isNeo) Modifier.neoHardShadow(offset = 3.dp, color = Color.Black, cornerRadius = 8.dp)
                 else if (isBento) Modifier.shadow(elevation = 2.dp, shape = tagShape, spotColor = BentoCocoa.copy(alpha = 0.12f))
                 else Modifier
             )
-            .applePressEffect(pressedScale = 0.93f, onClick = onClick)
+            .applePressEffect(pressedScale = 0.97f, onClick = onClick)
             .clip(tagShape)
             .background(targetBg)
             .border(borderWidth, targetBorder, tagShape)
@@ -856,8 +887,7 @@ fun MacroBadge(
         borderColor != null -> BorderStroke(1.2.dp, borderColor)
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
         isNeo -> BorderStroke(1.5.dp, Color.Black)
-        isBento -> BorderStroke(1.2.dp, BentoBorder)
-        else -> BorderStroke(0.5.dp, color.copy(alpha = 0.3f))
+        else -> null
     }
 
     Surface(
@@ -866,12 +896,12 @@ fun MacroBadge(
         border = borderStroke
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "${label.uppercase()} ",
-                style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 10.sp) else MaterialTheme.typography.labelSmall.copy(
+                style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 11.sp) else MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Black
                 ),
                 color = contentColor ?: when {
@@ -883,15 +913,17 @@ fun MacroBadge(
             )
             Text(
                 text = if (isNothing) value.uppercase() else value,
-                style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 10.sp) else MaterialTheme.typography.labelSmall.copy(
+                style = (if (isNothing) NothingTypeScale.Label.copy(fontSize = 11.sp) else MaterialTheme.typography.labelSmall.copy(
                     fontWeight = if (isNeo || isBento) FontWeight.ExtraBold else FontWeight.SemiBold
-                ),
+                )).tabular,
                 color = contentColor ?: when {
                     isNothing -> NothingTextDisplay
                     isNeo -> Color.Black
                     isBento -> BentoCocoa
                     else -> MaterialTheme.colorScheme.onSurface
-                }
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -917,16 +949,12 @@ fun SearchResultCard(
     }
     val cardBorder = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(2.dp, Color.Black)
-        isBento -> BorderStroke(1.8.dp, BentoBorder)
-        else -> BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-        )
+        isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+        else -> null
     }
     val cardBg = when {
         isNothing -> NothingSurface
-        isNeo -> Color.White
+        isNeo -> MaterialTheme.colorScheme.surface
         isBento -> BentoSurface
         else -> MaterialTheme.colorScheme.surfaceContainer
     }
@@ -936,7 +964,7 @@ fun SearchResultCard(
             .fillMaxWidth()
             .then(
                 if (isNothing) Modifier
-                else if (isNeo) Modifier.neoHardShadow(offset = 4.dp, color = Color.Black, cornerRadius = 12.dp)
+                else if (isNeo) Modifier.neoHardShadow(offset = 4.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 12.dp)
                 else if (isBento) Modifier.shadow(
                     elevation = 4.dp,
                     shape = cardShape,
@@ -959,14 +987,18 @@ fun SearchResultCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
                     text = food.name,
                     style = when {
-                        isNothing -> NothingTypeScale.Body.copy(fontWeight = FontWeight.Medium)
+                        isNothing -> NothingTypeScale.Body.copy(
+                            fontWeight = FontWeight.Medium,
+                            lineBreak = LineBreak.Heading
+                        )
                         else -> MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = if (isBento) FontWeight.Bold else FontWeight.SemiBold,
-                            letterSpacing = (-0.2).sp
+                            letterSpacing = (-0.2).sp,
+                            lineBreak = LineBreak.Heading
                         )
                     },
                     color = when {
@@ -974,18 +1006,20 @@ fun SearchResultCard(
                         isBento -> BentoCocoa
                         else -> MaterialTheme.colorScheme.onSurface
                     },
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (food.brand.isNotBlank()) {
                     Text(
                         text = if (isNothing) food.brand.uppercase() else food.brand,
-                        style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 10.sp) else MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
+                        style = if (isNothing) NothingTypeScale.Label.copy(fontSize = 11.sp) else MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
                         color = when {
                             isNothing -> NothingTextSecondary
                             isBento -> BentoCocoa.copy(alpha = 0.7f)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1006,8 +1040,7 @@ fun SearchResultCard(
                     val calBorder = when {
                         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
                         isNeo -> BorderStroke(1.5.dp, Color.Black)
-                        isBento -> BorderStroke(1.2.dp, BentoBerryPink.copy(alpha = 0.45f))
-                        else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                        else -> null
                     }
                     val calTextColor = when {
                         isNothing -> NothingTextDisplay
@@ -1027,11 +1060,13 @@ fun SearchResultCard(
                         ) {
                             Text(
                                 text = if (isNothing) "${food.caloriesPer100g} KCAL/100G" else "${food.caloriesPer100g} kcal/100g",
-                                style = if (isNothing) NothingTypeScale.Label else MaterialTheme.typography.labelMedium.copy(
+                                style = (if (isNothing) NothingTypeScale.Label else MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.ExtraBold,
                                     letterSpacing = (-0.1).sp
-                                ),
+                                )).tabular,
                                 color = calTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -1066,7 +1101,7 @@ fun SearchResultCard(
                             contentDescription = "Favorite",
                             tint = when {
                                 isNothing -> if (food.isFavorite) NothingRed else NothingTextSecondary
-                                food.isFavorite -> if (isBento) BentoBerryPink else Color(0xFFEF4444)
+                                food.isFavorite -> if (isBento) BentoBerryPink else MaterialTheme.colorScheme.error
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             modifier = Modifier.graphicsLayer {

@@ -1,8 +1,7 @@
 package com.example.ui.foundation
 
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
@@ -47,9 +46,20 @@ object AppleSprings {
     val SheetFloat: SpringSpec<Float> = appleSpring(dampingRatio = 0.88f, stiffness = 600f)
     val SheetOffset: SpringSpec<IntOffset> = appleSpring(dampingRatio = 0.88f, stiffness = 600f)
 
-    // Nothing OS mechanical / percussive specs (no bouncy springs)
-    val NothingEnterEasing: Easing = FastOutSlowInEasing
-    val NothingExitEasing: Easing = FastOutLinearInEasing
+    // Nothing OS mechanical / percussive specs (ease-out on both enter & exit, never ease-in)
+    val NothingEnterEasing: Easing = LinearOutSlowInEasing
+    val NothingExitEasing: Easing = LinearOutSlowInEasing
+
+    // Shared UI ease-out curve for entrances & exits
+    val EaseOut: Easing = LinearOutSlowInEasing
+
+    // Shared asymptotic rubber-band resistance helper (caps stretch smoothly)
+    fun rubberBand(overscroll: Float, maxStretch: Float = 64f, resistance: Float = 150f): Float {
+        if (overscroll == 0f) return 0f
+        val abs = kotlin.math.abs(overscroll)
+        val sign = if (overscroll > 0f) 1f else -1f
+        return sign * maxStretch * (abs / (abs + resistance))
+    }
 
     fun <T> nothingEnterTween(durationMillis: Int = 140): TweenSpec<T> =
         tween(durationMillis = durationMillis, easing = NothingEnterEasing)

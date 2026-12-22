@@ -1,136 +1,79 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
-import android.util.Log
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.activity.compose.BackHandler
-import com.example.R
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LocalCafe
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EggAlt
-import androidx.compose.material.icons.filled.LunchDining
-import androidx.compose.material.icons.filled.BakeryDining
-import androidx.compose.material.icons.filled.DinnerDining
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Cookie
-import androidx.compose.material.icons.filled.Icecream
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Fastfood
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.DailyTarget
-import com.example.data.MealEntry
-import com.example.ui.DashboardViewModel
-import com.example.ui.FoodSearchViewModel
-import com.example.ui.SettingsViewModel
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.drawText
-import java.util.Locale
-import java.util.Calendar
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.ImeAction
 import com.example.data.FoodItem
-import kotlinx.coroutines.launch
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.input.pointer.pointerInput
-import com.example.ui.theme.isNeoBrutalist
-import com.example.ui.theme.isBentoCraft
-import com.example.ui.theme.isNothingOs
+import com.example.ui.FoodSearchViewModel
+import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.BentoBerryPink
+import com.example.ui.theme.BentoBorder
+import com.example.ui.theme.BentoCocoa
+import com.example.ui.theme.BentoSurface
+import com.example.ui.theme.BentoSurfaceContainerHigh
+import com.example.ui.theme.NeoBrutalAmber
+import com.example.ui.theme.NeoBrutalSurface
 import com.example.ui.theme.NothingBlack
-import com.example.ui.theme.NothingSurface
-import com.example.ui.theme.NothingSurfaceRaised
-import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingBorderVisible
-import com.example.ui.theme.NothingDivider
 import com.example.ui.theme.NothingEmptyState
 import com.example.ui.theme.NothingLoadingIndicator
-import com.example.ui.theme.NothingMonoFontFamily
 import com.example.ui.theme.NothingPillButton
+import com.example.ui.theme.NothingRed
 import com.example.ui.theme.NothingScreenTopBar
 import com.example.ui.theme.NothingSectionHeader
 import com.example.ui.theme.NothingSegmentedControl
+import com.example.ui.theme.NothingSurface
 import com.example.ui.theme.NothingSurfaceCard
-import com.example.ui.theme.NothingTextField
-import com.example.ui.theme.NothingTextDisabled
-import com.example.ui.theme.NothingTextSecondary
-import com.example.ui.theme.NothingTextPrimary
 import com.example.ui.theme.NothingTextDisplay
-import com.example.ui.theme.NothingRed
-import com.example.ui.theme.BentoCocoa
-import com.example.ui.theme.BentoBerryPink
-import com.example.ui.theme.BentoSurface
-import com.example.ui.theme.BentoSurfaceContainerHigh
-import com.example.ui.theme.BentoBorder
-import com.example.ui.theme.NeoBrutalAmber
-import androidx.compose.foundation.BorderStroke
+import com.example.ui.theme.NothingTextField
+import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.NothingTypeScale
+import com.example.ui.theme.isBentoCraft
+import com.example.ui.theme.isNeoBrutalist
+import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.tabular
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -161,11 +104,11 @@ fun FoodsDatabaseScreen(
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val isSearchLoading by viewModel.isSearchLoading.collectAsStateWithLifecycle()
     val promotedFoodIds by viewModel.promotedFoodIds.collectAsStateWithLifecycle()
-    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val screenWidth = LocalConfiguration.current.screenWidthDp
     val isWideScreen = screenWidth >= 600
 
-    var selectedFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("TUTTI") }
-    var selectedFoodId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedFilter by rememberSaveable { mutableStateOf("TUTTI") }
+    var selectedFoodId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(selectedFoodId, promotedFoodIds) {
         val currentId = selectedFoodId
@@ -216,7 +159,7 @@ fun FoodsDatabaseScreen(
                 modifier = Modifier
                     .weight(0.42f)
                     .fillMaxHeight()
-                    .then(if (isNothing) Modifier else Modifier.padding(16.dp))
+                    .then(if (isNothing) Modifier else Modifier.padding(AppSpacing.Default))
             ) {
                 if (isNothing) {
                     NothingScreenTopBar(
@@ -224,8 +167,8 @@ fun FoodsDatabaseScreen(
                         subtitle = "Database e Ricerca",
                         showLiveDot = true
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Box(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    Spacer(modifier = Modifier.height(AppSpacing.Tight))
+                    Box(modifier = Modifier.weight(1f).padding(horizontal = AppSpacing.Default)) {
                         FoodsListContent(
                             searchQueryFlow = viewModel.searchQuery,
                             onSearchQueryChange = viewModel::updateSearchQuery,
@@ -247,7 +190,7 @@ fun FoodsDatabaseScreen(
                         title = "Alimenti",
                         subtitle = "Database e Ricerca"
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(AppSpacing.Default))
 
                     FoodsListContent(
                         searchQueryFlow = viewModel.searchQuery,
@@ -284,7 +227,7 @@ fun FoodsDatabaseScreen(
                         if (isNothing) {
                             NothingScreenTopBar(
                                 title = currentDetailFood.name,
-                                subtitle = currentDetailFood.brand.ifEmpty { "Valori nutrizionali // 100g" },
+                                subtitle = currentDetailFood.brand.ifEmpty { "Valori nutrizionali · 100g" },
                                 trailingAction = {
                                     IconButton(onClick = { viewModel.toggleFavorite(currentDetailFood) }) {
                                         Icon(
@@ -299,13 +242,13 @@ fun FoodsDatabaseScreen(
                             FoodLabScreenHeader(
                                 title = currentDetailFood.name,
                                 subtitle = currentDetailFood.brand.ifEmpty { "Valori nutrizionali per porzione" },
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(AppSpacing.Default),
                                 trailing = {
                                     IconButton(onClick = { viewModel.toggleFavorite(currentDetailFood) }) {
                                         Icon(
                                             imageVector = if (currentDetailFood.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                             contentDescription = "Preferito",
-                                            tint = if (currentDetailFood.isFavorite) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = if (currentDetailFood.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -320,7 +263,7 @@ fun FoodsDatabaseScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(AppSpacing.Medium),
                         contentAlignment = Alignment.Center
                     ) {
                         NothingEmptyState(
@@ -332,12 +275,12 @@ fun FoodsDatabaseScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(32.dp),
+                            .padding(AppSpacing.Section),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             Icon(
                                 Icons.Default.Fastfood,
@@ -348,13 +291,14 @@ fun FoodsDatabaseScreen(
                             Text(
                                 "SELEZIONA UN ALIMENTO",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.semantics { heading() }
                             )
                             Text(
                                 "Seleziona un elemento dalla lista a sinistra per visualizzare macronutrienti, calorie e porzioni.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -373,12 +317,12 @@ fun FoodsDatabaseScreen(
             if (isNothing) {
                 NothingScreenTopBar(
                     title = "Alimenti",
-                    subtitle = "Database // Preferiti // Ricette",
+                    subtitle = "Database · Preferiti · Ricette",
                     showLiveDot = true
                 )
                 Column(
                     modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                        .padding(start = AppSpacing.Default, end = AppSpacing.Default, top = AppSpacing.Default)
                         .weight(1f)
                 ) {
                     FoodsListContent(
@@ -400,14 +344,14 @@ fun FoodsDatabaseScreen(
             } else {
                 Column(
                     modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .padding(start = AppSpacing.Default, end = AppSpacing.Default, top = AppSpacing.Default)
                         .weight(1f)
                 ) {
                     FoodLabScreenHeader(
                         title = "Alimenti",
                         subtitle = "Cerca, preferiti e piatti personalizzati"
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(AppSpacing.Default))
 
                     FoodsListContent(
                         searchQueryFlow = viewModel.searchQuery,
@@ -461,7 +405,7 @@ private fun FoodsListContent(
                 isBento = false
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
             val selectedIndex = remember(selectedFilter) {
                 DB_FILTER_KEYS.indexOf(selectedFilter).coerceAtLeast(0)
@@ -472,13 +416,13 @@ private fun FoodsListContent(
                 onSelect = { idx -> onFilterChange(DB_FILTER_KEYS[idx]) }
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.Default))
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 140.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(bottom = 144.dp),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 item(key = "database_header", contentType = "database_header") {
                     NothingSurfaceCard {
@@ -486,10 +430,10 @@ private fun FoodsListContent(
                             title = "Alimenti e ricette",
                             trailingText = "${displayedResults.size} ELEMENTI"
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(AppSpacing.Tight))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             NothingPillButton(
                                 text = "+ Alimento",
@@ -546,7 +490,7 @@ private fun FoodsListContent(
             isBento = isBento
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
         val containerShape = when {
             isNothing -> RoundedCornerShape(12.dp)
@@ -556,13 +500,13 @@ private fun FoodsListContent(
         }
         val containerBg = when {
             isNothing -> NothingSurface
-            isNeo -> Color.White
+            isNeo -> NeoBrutalSurface
             isBento -> BentoSurfaceContainerHigh
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         }
         val containerBorder = when {
             isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-            isNeo -> BorderStroke(2.dp, Color.Black)
+            isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
             isBento -> BorderStroke(1.2.dp, BentoBorder)
             else -> null
         }
@@ -576,8 +520,8 @@ private fun FoodsListContent(
                     if (containerBorder != null) Modifier.border(containerBorder.width, containerBorder.brush, containerShape)
                     else Modifier
                 )
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                .padding(AppSpacing.Micro),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
         ) {
             DB_FILTER_OPTIONS.forEach { (key, label) ->
                 val isSelected = selectedFilter == key
@@ -598,8 +542,8 @@ private fun FoodsListContent(
                 val fg = if (isSelected) {
                     when {
                         isNothing -> NothingBlack
-                        isNeo -> Color.Black
-                        isBento -> Color.White
+                        isNeo -> MaterialTheme.colorScheme.outline
+                        isBento -> MaterialTheme.colorScheme.onPrimary
                         else -> MaterialTheme.colorScheme.onPrimary
                     }
                 } else if (isNothing) NothingTextSecondary else if (isBento) BentoCocoa.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -607,26 +551,26 @@ private fun FoodsListContent(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(pillShape)
                         .background(bg)
-                        .then(
-                            if (isSelected && isNothing) Modifier.border(1.dp, NothingBorderVisible, pillShape)
-                            else if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, pillShape)
-                            else Modifier
-                        )
-                        .clickable {
+                        .applePressEffect(pressedScale = 0.97f) {
                             onFilterChange(key)
                         }
-                        .padding(vertical = 7.dp),
+                        .padding(vertical = AppSpacing.Tight),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp,
-                            fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
-                        ),
+                        style = if (isNothing) {
+                            NothingTypeScale.Label.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        } else {
+                            MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
                         color = fg,
                         maxLines = 1
                     )
@@ -634,15 +578,20 @@ private fun FoodsListContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.Default))
 
         val primaryColor = MaterialTheme.colorScheme.primary
+        val statusBoxBg = when {
+            isNeo -> NeoBrutalSurface
+            isBento -> BentoSurface
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        }
         // Main List
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 140.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(bottom = 144.dp),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
         ) {
             item(key = "database_header", contentType = "database_header") {
                 FoodLabSectionCard {
@@ -651,10 +600,15 @@ private fun FoodsListContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("ALIMENTI E RICETTE", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp), color = MaterialTheme.colorScheme.onSurface)
-                        Text("${displayedResults.size}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "ALIMENTI E RICETTE",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text("${displayedResults.size}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.colorScheme.primary)
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
                         FoodLabActionButton("+ Alimento", Icons.Default.Restaurant, onNavigateToCreateFood, Modifier.weight(1f))
                         FoodLabActionButton("Ricette", Icons.AutoMirrored.Filled.MenuBook, onNavigateToRecipes, Modifier.weight(1f))
                     }
@@ -663,15 +617,47 @@ private fun FoodsListContent(
 
             if (isSearchLoading) {
                 item(key = "database_loading", contentType = "database_loading") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(18.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        repeat(3) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(statusBoxBg)
+                                    .padding(AppSpacing.Default),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f))
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.6f)
+                                            .height(14.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.35f)
+                                            .height(12.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f))
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             } else if (displayedResults.isEmpty()) {
@@ -679,9 +665,9 @@ private fun FoodsListContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(18.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                            .padding(32.dp),
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(statusBoxBg)
+                            .padding(AppSpacing.Section),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("NESSUN ALIMENTO TROVATO", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -736,6 +722,22 @@ private fun FoodsSearchInputBar(
     isBento: Boolean
 ) {
     val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val searchKeyboardOptions = remember {
+        KeyboardOptions(
+            keyboardType = KeyboardType.Text,
+            imeAction = ImeAction.Search
+        )
+    }
+    val searchKeyboardActions = remember(focusManager, keyboardController) {
+        KeyboardActions(
+            onSearch = {
+                keyboardController?.hide()
+                focusManager.clearFocus()
+            }
+        )
+    }
 
     if (isNothing) {
         NothingTextField(
@@ -743,6 +745,8 @@ private fun FoodsSearchInputBar(
             onValueChange = onSearchQueryChange,
             placeholder = "Cerca alimento, marca, barcode...",
             isUnderlineStyle = false,
+            keyboardOptions = searchKeyboardOptions,
+            keyboardActions = searchKeyboardActions,
             leadingContent = {
                 Icon(
                     imageVector = Icons.Default.Search,
@@ -755,8 +759,8 @@ private fun FoodsSearchInputBar(
                 {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .clickable { onSearchQueryChange("") },
+                            .size(48.dp)
+                            .applePressEffect(pressedScale = 0.97f) { onSearchQueryChange("") },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -811,7 +815,9 @@ private fun FoodsSearchInputBar(
             {
                 IconButton(
                     onClick = { onSearchQueryChange("") },
-                    modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                    modifier = Modifier
+                        .size(48.dp)
+                        .applePressEffect(pressedScale = 0.97f)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -821,6 +827,8 @@ private fun FoodsSearchInputBar(
                 }
             }
         } else null,
+        keyboardOptions = searchKeyboardOptions,
+        keyboardActions = searchKeyboardActions,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(
@@ -835,8 +843,6 @@ private fun FoodsSearchInputBar(
     )
 }
 
-private val SelectedFoodItemShape = RoundedCornerShape(16.dp)
-
 @Composable
 private fun DatabaseFoodRow(
     food: com.example.data.FoodItem,
@@ -846,12 +852,21 @@ private fun DatabaseFoodRow(
     onFoodClick: (com.example.data.FoodItem) -> Unit,
     onToggleFavorite: (com.example.data.FoodItem) -> Unit
 ) {
+    val isNothing = MaterialTheme.isNothingOs
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
+    val selectedShape = when {
+        isNothing -> RoundedCornerShape(14.dp)
+        isNeo -> RoundedCornerShape(12.dp)
+        isBento -> RoundedCornerShape(20.dp)
+        else -> RoundedCornerShape(18.dp)
+    }
     val onClick = remember(food) { { onFoodClick(food) } }
     val onFav = remember(food) { { onToggleFavorite(food) } }
     val rowModifier = if (isSelected) {
         Modifier
             .fillMaxWidth()
-            .border(borderWidth, selectedBorderColor, SelectedFoodItemShape)
+            .border(borderWidth, selectedBorderColor, selectedShape)
     } else {
         Modifier.fillMaxWidth()
     }

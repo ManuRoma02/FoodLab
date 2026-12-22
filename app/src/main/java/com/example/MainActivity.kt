@@ -28,7 +28,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -54,6 +53,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -167,6 +168,35 @@ class MainActivity : ComponentActivity() {
         _intentFlow.value = intent
     }
 
+    private fun enableHighRefreshRate() {
+        try {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+            val currentMode = activeDisplay.mode
+            val bestMode = activeDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: return
+            if (bestMode.modeId != currentMode.modeId || bestMode.refreshRate > 60f) {
+                val params = window.attributes
+                params.preferredDisplayModeId = bestMode.modeId
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    params.preferredRefreshRate = bestMode.refreshRate
+                }
+                window.attributes = params
+            }
+        } catch (_: Throwable) {
+            // Best-effort refresh-rate hint; ignore on restricted displays.
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         val appContext = applicationContext
@@ -189,6 +219,7 @@ class MainActivity : ComponentActivity() {
             window.isStatusBarContrastEnforced = false
         }
         window.decorView.isVerticalScrollBarEnabled = false
+        enableHighRefreshRate()
         setContent {
             val context = LocalContext.current
             val soundManager = remember { SoundManager(context) }
@@ -355,47 +386,55 @@ class MainActivity : ComponentActivity() {
                             }
                             .pointerInput(currentRoute, isNothingOs, motionAllowed) {
                                 val thresholdPx = with(density) { 56.dp.toPx() }
+                                val edgeMarginPx = with(density) { 32.dp.toPx() }
+                                val flingVelocityThresholdPx = with(density) { 400.dp.toPx() }
                                 val screenWidthPx = size.width.toFloat()
                                 val exitTween = tween<Float>(
                                     durationMillis = if (isNothingOs) 80 else 100,
-                                    easing = FastOutLinearInEasing
+                                    easing = AppleSprings.EaseOut
                                 )
                                 val snapBackSpec = if (isNothingOs) {
                                     AppleSprings.nothingEnterTween<Float>(120)
                                 } else {
                                     AppleSprings.SnappyFloat
                                 }
+                                val velocityTracker = VelocityTracker()
+                                var ignoreEdgeDrag = false
                                 detectHorizontalDragGestures(
-                                    onDragStart = { },
+                                    onDragStart = { startOffset ->
+                                        ignoreEdgeDrag = startOffset.x < edgeMarginPx || startOffset.x > (screenWidthPx - edgeMarginPx)
+                                        velocityTracker.resetTracking()
+                                    },
                                     onDragEnd = {
+                                        if (ignoreEdgeDrag) {
+                                            ignoreEdgeDrag = false
+                                            return@detectHorizontalDragGestures
+                                        }
                                         val currentIdx = getRouteIndex(currentRoute)
                                         val offset = dragAnimatable.value
-                                        if (offset > thresholdPx && currentIdx > 0) {
-                                            // Swiped right -> go to previous top-level screen
+                                        val velocityX = velocityTracker.calculateVelocity().x
+                                        val shouldGoPrev = (offset > thresholdPx || (velocityX > flingVelocityThresholdPx && offset > 0f)) && currentIdx > 0
+                                        val shouldGoNext = (offset < -thresholdPx || (velocityX < -flingVelocityThresholdPx && offset < 0f)) && currentIdx < topLevelRoutes.size - 1
+                                        if (shouldGoPrev) {
+                                            // Swiped right -> let NavHost execute a single clean directional transition
                                             soundManager.playSound("click")
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            coroutineScope.launch {
-                                                if (motionAllowed) {
-                                                    dragAnimatable.animateTo(screenWidthPx, exitTween)
-                                                }
+                                            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                                                 dragAnimatable.snapTo(0f)
                                             }
                                             navigateToTopLevel(topLevelRoutes[currentIdx - 1])
-                                        } else if (offset < -thresholdPx && currentIdx < topLevelRoutes.size - 1) {
-                                            // Swiped left -> go to next top-level screen
+                                        } else if (shouldGoNext) {
+                                            // Swiped left -> let NavHost execute a single clean directional transition
                                             soundManager.playSound("click")
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            coroutineScope.launch {
-                                                if (motionAllowed) {
-                                                    dragAnimatable.animateTo(-screenWidthPx, exitTween)
-                                                }
+                                            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                                                 dragAnimatable.snapTo(0f)
                                             }
                                             navigateToTopLevel(topLevelRoutes[currentIdx + 1])
                                         } else {
                                             coroutineScope.launch {
                                                 if (motionAllowed) {
-                                                    dragAnimatable.animateTo(0f, snapBackSpec)
+                                                    dragAnimatable.animateTo(0f, snapBackSpec, initialVelocity = velocityX)
                                                 } else {
                                                     dragAnimatable.snapTo(0f)
                                                 }
@@ -403,6 +442,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onDragCancel = {
+                                        ignoreEdgeDrag = false
+                                        velocityTracker.resetTracking()
                                         coroutineScope.launch {
                                             if (motionAllowed) {
                                                 dragAnimatable.animateTo(0f, snapBackSpec)
@@ -412,14 +453,18 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onHorizontalDrag = { change, dragAmount ->
+                                        if (ignoreEdgeDrag) return@detectHorizontalDragGestures
                                         change.consume()
+                                        velocityTracker.addPointerInputChange(change)
                                         coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                                             val currentIdx = getRouteIndex(currentRoute)
                                             val newOffset = dragAnimatable.value + dragAmount
-                                            // Soft resistance at boundaries
+                                            val maxStretchPx = with(density) { 64.dp.toPx() }
+                                            val resistancePx = with(density) { 150.dp.toPx() }
+                                            // Asymptotic rubber-band resistance at boundaries
                                             val resistedOffset = when {
-                                                currentIdx == 0 && newOffset > 0 -> newOffset * 0.35f
-                                                currentIdx == topLevelRoutes.size - 1 && newOffset < 0 -> newOffset * 0.35f
+                                                currentIdx == 0 && newOffset > 0 -> AppleSprings.rubberBand(newOffset, maxStretch = maxStretchPx, resistance = resistancePx)
+                                                currentIdx == topLevelRoutes.size - 1 && newOffset < 0 -> AppleSprings.rubberBand(newOffset, maxStretch = maxStretchPx, resistance = resistancePx)
                                                 else -> newOffset
                                             }
                                             dragAnimatable.snapTo(resistedOffset)
@@ -540,9 +585,9 @@ private fun FoodLabNavHost(
                     val targetIdx = getRouteIndex(targetRoute)
                     val dir = if (targetIdx >= initialIdx) 1 else -1
                     slideInHorizontally(
-                        initialOffsetX = { fullWidth -> (fullWidth * 0.30f * dir).toInt() },
-                        animationSpec = tween(150, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing))
+                        initialOffsetX = { fullWidth -> fullWidth * dir },
+                        animationSpec = tween(200, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(160, easing = FastOutSlowInEasing))
                 } else {
                     fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(
@@ -556,7 +601,7 @@ private fun FoodLabNavHost(
             if (!motionAllowed) {
                 ExitTransition.None
             } else if (isNothingOs) {
-                fadeOut(animationSpec = tween(80, easing = FastOutLinearInEasing))
+                fadeOut(animationSpec = tween(80, easing = AppleSprings.EaseOut))
             } else {
                 val initialRoute = initialState.destination.route
                 val targetRoute = targetState.destination.route
@@ -566,14 +611,14 @@ private fun FoodLabNavHost(
                     val targetIdx = getRouteIndex(targetRoute)
                     val dir = if (targetIdx >= initialIdx) -1 else 1
                     slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> (fullWidth * 0.22f * dir).toInt() },
-                        animationSpec = tween(100, easing = FastOutLinearInEasing)
-                    ) + fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing))
+                        targetOffsetX = { fullWidth -> fullWidth * dir },
+                        animationSpec = tween(160, easing = AppleSprings.EaseOut)
+                    ) + fadeOut(animationSpec = tween(140, easing = AppleSprings.EaseOut))
                 } else {
-                    fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing)) +
+                    fadeOut(animationSpec = tween(95, easing = AppleSprings.EaseOut)) +
                         slideOutHorizontally(
                             targetOffsetX = { fullWidth -> (-fullWidth * 0.12f).toInt() },
-                            animationSpec = tween(100, easing = FastOutLinearInEasing)
+                            animationSpec = tween(100, easing = AppleSprings.EaseOut)
                         )
                 }
             }
@@ -592,9 +637,9 @@ private fun FoodLabNavHost(
                     val targetIdx = getRouteIndex(targetRoute)
                     val dir = if (targetIdx >= initialIdx) 1 else -1
                     slideInHorizontally(
-                        initialOffsetX = { fullWidth -> (fullWidth * 0.30f * dir).toInt() },
-                        animationSpec = tween(150, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing))
+                        initialOffsetX = { fullWidth -> fullWidth * dir },
+                        animationSpec = tween(200, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(160, easing = FastOutSlowInEasing))
                 } else {
                     fadeIn(animationSpec = tween(140, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(
@@ -608,7 +653,7 @@ private fun FoodLabNavHost(
             if (!motionAllowed) {
                 ExitTransition.None
             } else if (isNothingOs) {
-                fadeOut(animationSpec = tween(80, easing = FastOutLinearInEasing))
+                fadeOut(animationSpec = tween(80, easing = AppleSprings.EaseOut))
             } else {
                 val initialRoute = initialState.destination.route
                 val targetRoute = targetState.destination.route
@@ -618,14 +663,14 @@ private fun FoodLabNavHost(
                     val targetIdx = getRouteIndex(targetRoute)
                     val dir = if (targetIdx >= initialIdx) -1 else 1
                     slideOutHorizontally(
-                        targetOffsetX = { fullWidth -> (fullWidth * 0.22f * dir).toInt() },
-                        animationSpec = tween(100, easing = FastOutLinearInEasing)
-                    ) + fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing))
+                        targetOffsetX = { fullWidth -> fullWidth * dir },
+                        animationSpec = tween(160, easing = AppleSprings.EaseOut)
+                    ) + fadeOut(animationSpec = tween(140, easing = AppleSprings.EaseOut))
                 } else {
-                    fadeOut(animationSpec = tween(95, easing = FastOutLinearInEasing)) +
+                    fadeOut(animationSpec = tween(95, easing = AppleSprings.EaseOut)) +
                         slideOutHorizontally(
                             targetOffsetX = { fullWidth -> (fullWidth * 0.16f).toInt() },
-                            animationSpec = tween(100, easing = FastOutLinearInEasing)
+                            animationSpec = tween(100, easing = AppleSprings.EaseOut)
                         )
                 }
             }

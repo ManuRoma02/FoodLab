@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.LocalContext
 import java.lang.ref.WeakReference
 
-private object MotionGateCache {
+internal object MotionGateCache {
     private val scaleState = mutableFloatStateOf(1f)
     private var registeredResolverRef: WeakReference<ContentResolver>? = null
     private var registeredObserver: ContentObserver? = null

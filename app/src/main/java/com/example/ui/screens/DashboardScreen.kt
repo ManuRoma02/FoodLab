@@ -13,11 +13,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,12 +55,10 @@ import com.example.util.StepCounterStore
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -58,14 +67,24 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.ui.foundation.AppleSprings
 import com.example.ui.foundation.animatorDurationScale
-import com.example.ui.theme.NothingBlack
+import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.BentoBorder
+import com.example.ui.theme.BentoCocoa
+import com.example.ui.theme.BentoSurface
 import com.example.ui.theme.NothingBorderVisible
 import com.example.ui.theme.NothingInlineStatus
 import com.example.ui.theme.NothingMotion
 import com.example.ui.theme.NothingPillShape
+import com.example.ui.theme.NothingRed
 import com.example.ui.theme.NothingSurface
+import com.example.ui.theme.NothingSurfaceRaised
+import com.example.ui.theme.NothingTextDisplay
+import com.example.ui.theme.isBentoCraft
+import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
 import androidx.compose.foundation.border
 import androidx.compose.ui.Alignment
@@ -73,6 +92,7 @@ import androidx.compose.ui.draw.clip
 import java.util.Calendar
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,12 +156,19 @@ fun DashboardScreen(
     val haptic = LocalHapticFeedback.current
     val today by viewModel.todayDate.collectAsStateWithLifecycle()
 
-    var mealToEdit by remember { mutableStateOf<MealEntry?>(null) }
-    var showWeightDialog by remember { mutableStateOf(false) }
-    var showStreakCalendarDialog by remember { mutableStateOf(false) }
-    var showStepOptionsDialog by remember { mutableStateOf(false) }
+    var mealToEditId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val mealToEdit = remember(mealToEditId, allMeals) {
+        mealToEditId?.let { id -> allMeals.firstOrNull { it.id == id } }
+    }
+    var showWeightDialog by rememberSaveable { mutableStateOf(false) }
+    var showStreakCalendarDialog by rememberSaveable { mutableStateOf(false) }
+    var showStepOptionsDialog by rememberSaveable { mutableStateOf(false) }
     val isNothing = MaterialTheme.isNothingOs
+    val isNeo = MaterialTheme.isNeoBrutalist
+    val isBento = MaterialTheme.isBentoCraft
     var inlineStatusMessage by remember { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var undoSnackbarJob by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(inlineStatusMessage) {
         if (inlineStatusMessage != null) {
@@ -164,13 +191,45 @@ fun DashboardScreen(
         }
     }
 
-    // Predictive back handler simulation / smooth exit transition
-    BackHandler(enabled = true) {
+    val coroutineScope = rememberCoroutineScope()
+    val dragDropState = rememberMealDragDropState()
+
+    val hasActiveOverlay = dragDropState.isDragging ||
+        showWeightDialog ||
+        showStreakCalendarDialog ||
+        showStepOptionsDialog ||
+        mealToEdit != null
+
+    // Intercept Back only when an overlay or drag is active so Android 13+ Predictive Back works at root
+    BackHandler(enabled = hasActiveOverlay) {
         soundManager.playSound("click")
-        (context as? android.app.Activity)?.moveTaskToBack(true)
+        when {
+            dragDropState.isDragging -> dragDropState.onDragCancel()
+            mealToEdit != null -> mealToEditId = null
+            showWeightDialog -> showWeightDialog = false
+            showStreakCalendarDialog -> showStreakCalendarDialog = false
+            showStepOptionsDialog -> showStepOptionsDialog = false
+        }
     }
 
-    val coroutineScope = rememberCoroutineScope()
+    val onDeleteMealWithUndo: (MealEntry) -> Unit = { deletedMeal ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        viewModel.deleteMealEntry(deletedMeal.id)
+        undoSnackbarJob?.cancel()
+        undoSnackbarJob = coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = "Pasto rimosso",
+                actionLabel = "Annulla",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                soundManager.playSound("click")
+                viewModel.updateMealEntry(deletedMeal.copy(id = 0))
+            }
+        }
+    }
     var lastKnownToday by remember { mutableStateOf(today) }
     val initialPage = remember { pageIndexForDate(currentDate, today) }
     val pagerState = rememberPagerState(initialPage = initialPage) { TOTAL_PAGES }
@@ -229,7 +288,6 @@ fun DashboardScreen(
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-    val dragDropState = rememberMealDragDropState()
     var dashboardTopLeftInRoot by remember { mutableStateOf(Offset.Zero) }
     val listStates = remember { mutableMapOf<Int, LazyListState>() }
 
@@ -283,7 +341,7 @@ fun DashboardScreen(
             .onPlaced { coords ->
                 dashboardTopLeftInRoot = coords.positionInRoot()
             }
-            .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier.fillMaxSize()
@@ -292,7 +350,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
             ) {
                 HorizontalDatePicker(
                     currentDate = currentDate,
@@ -377,8 +435,13 @@ fun DashboardScreen(
                             scaleY = pageScale
                             alpha = 1f - (absOffset * if (isNothing) 0.25f else 0.15f)
                         },
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(
+                        start = AppSpacing.Default,
+                        end = AppSpacing.Default,
+                        top = AppSpacing.Tight,
+                        bottom = 140.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                 ) {
                     // Unified Hero Header
                     item(key = "hero_$pageDate", contentType = "hero") {
@@ -419,48 +482,42 @@ fun DashboardScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onNavigateToSearch(mealType)
                             },
-                            onMealClick = { meal -> mealToEdit = meal },
+                            onMealClick = { meal -> mealToEditId = meal.id },
                             onQuickLog = { food ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                                 val mealType = com.example.util.MealTypes.inferMealTypeFromHour(hour)
                                 viewModel.quickLogFood(food, mealType)
                                 if (isNothing) {
-                                    inlineStatusMessage = "LOGGED // ${food.name}"
+                                    inlineStatusMessage = "LOGGED: ${food.name}"
                                 } else {
                                     android.widget.Toast.makeText(context, "${food.name} registrato in ${com.example.util.MealTypes.displayName(mealType).lowercase()}", android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             },
-                            onDeleteMeal = { meal ->
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.deleteMealEntry(meal.id)
-                            }
+                            onDeleteMeal = onDeleteMealWithUndo
                         )
                     }
                 }
             }
         }
 
-        // 3. Floating Apple Ghost Card during drag
-        val currentDraggedMeal = dragDropState.draggedMeal
-        if (dragDropState.isDragging && currentDraggedMeal != null) {
-            // Safety backdrop: tapping anywhere cancels an active stuck drag
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures(onTap = {
-                            dragDropState.onDragCancel()
-                        })
-                    }
-            )
-
-            val sourceAccentColor = when (MealTypes.canonicalize(dragDropState.sourceMealType ?: "")) {
-                MealTypes.BREAKFAST -> Color(0xFF22C55E)
-                MealTypes.LUNCH -> Color(0xFF3B82F6)
-                MealTypes.DINNER -> Color(0xFFA855F7)
-                else -> Color(0xFFF59E0B)
+        // 3. Floating Ghost Card during drag and settle animation
+        val currentDraggedMeal = dragDropState.draggedMeal ?: dragDropState.settlingMeal
+        if ((dragDropState.isDragging || dragDropState.isSettling) && currentDraggedMeal != null) {
+            if (dragDropState.isDragging) {
+                // Safety backdrop: tapping anywhere cancels an active stuck drag
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures(onTap = {
+                                dragDropState.onDragCancel()
+                            })
+                        }
+                )
             }
+
+            val sourceAccentColor = mealAccentColor(dragDropState.sourceMealType ?: "")
             GhostMealCard(
                 meal = currentDraggedMeal,
                 dragDropState = dragDropState,
@@ -473,15 +530,84 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 84.dp)
+                    .navigationBarsPadding()
+                    .padding(bottom = AppSpacing.Macro + AppSpacing.Medium)
                     .clip(NothingPillShape)
                     .background(NothingSurface)
                     .border(1.dp, NothingBorderVisible, NothingPillShape)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
             ) {
                 NothingInlineStatus(
                     message = inlineStatusMessage!!,
                     isSuccess = true
+                )
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = AppSpacing.Default)
+                .padding(bottom = AppSpacing.Macro + AppSpacing.Medium)
+        ) { snackbarData ->
+            val snackbarShape = when {
+                isNothing -> NothingPillShape
+                isNeo -> RoundedCornerShape(10.dp)
+                isBento -> RoundedCornerShape(20.dp)
+                else -> RoundedCornerShape(16.dp)
+            }
+            val snackbarBg = when {
+                isNothing -> NothingSurfaceRaised
+                isNeo -> MaterialTheme.colorScheme.surface
+                isBento -> BentoSurface
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            val snackbarContentColor = when {
+                isNothing -> NothingTextDisplay
+                isNeo -> MaterialTheme.colorScheme.onSurface
+                isBento -> BentoCocoa
+                else -> MaterialTheme.colorScheme.onSurface
+            }
+            val snackbarActionColor = when {
+                isNothing -> NothingRed
+                isNeo -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.primary
+            }
+            val snackbarBorder = when {
+                isNothing -> BorderStroke(1.dp, NothingBorderVisible)
+                isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                isBento -> BorderStroke(1.5.dp, BentoBorder)
+                else -> null
+            }
+            Snackbar(
+                shape = snackbarShape,
+                containerColor = snackbarBg,
+                contentColor = snackbarContentColor,
+                modifier = if (snackbarBorder != null) {
+                    Modifier.border(snackbarBorder.width, snackbarBorder.brush, snackbarShape)
+                } else {
+                    Modifier
+                },
+                action = {
+                    snackbarData.visuals.actionLabel?.let { actionLabel ->
+                        TextButton(
+                            onClick = { snackbarData.performAction() },
+                            colors = ButtonDefaults.textButtonColors(contentColor = snackbarActionColor)
+                        ) {
+                            Text(
+                                text = actionLabel,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = if (isNothing) FontFamily.Monospace else null
+                            )
+                        }
+                    }
+                }
+            ) {
+                Text(
+                    text = snackbarData.visuals.message,
+                    fontFamily = if (isNothing) FontFamily.Monospace else null
                 )
             }
         }
@@ -509,7 +635,27 @@ fun DashboardScreen(
                 onDateChange(selectedDate)
             },
             onDeleteDate = { dateToDelete ->
+                val deletedSnapshot = allMeals.filter { it.dateString == dateToDelete }
                 viewModel.deleteMealsForDate(dateToDelete)
+                if (deletedSnapshot.isNotEmpty()) {
+                    showStreakCalendarDialog = false
+                    undoSnackbarJob?.cancel()
+                    undoSnackbarJob = coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Giornata svuotata",
+                            actionLabel = "Annulla",
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            soundManager.playSound("click")
+                            deletedSnapshot.forEach { meal ->
+                                viewModel.updateMealEntry(meal.copy(id = 0))
+                            }
+                        }
+                    }
+                }
             },
             onDismiss = { showStreakCalendarDialog = false }
         )
@@ -518,15 +664,14 @@ fun DashboardScreen(
     mealToEdit?.let { meal ->
         EditMealEntryDialog(
             meal = meal,
-            onDismiss = { mealToEdit = null },
+            onDismiss = { mealToEditId = null },
             onSave = { newGrams ->
                 viewModel.updateMealQuantity(meal, newGrams)
-                mealToEdit = null
+                mealToEditId = null
             },
             onDelete = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                viewModel.deleteMealEntry(meal.id)
-                mealToEdit = null
+                onDeleteMealWithUndo(meal)
+                mealToEditId = null
             }
         )
     }

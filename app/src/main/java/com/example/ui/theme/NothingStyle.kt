@@ -1,6 +1,14 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -9,6 +17,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -16,6 +25,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +52,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -68,6 +80,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.foundation.CurtainModalOverlay
 import com.example.ui.foundation.animatorDurationScale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -333,9 +352,20 @@ fun NothingPillButton(
     isPrimary: Boolean = true,
     isDestructive: Boolean = false,
     enabled: Boolean = true,
-    minHeight: Dp = 36.dp
+    minHeight: Dp = 48.dp
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val motionAllowed = animatorDurationScale() > 0f
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.97f else 1f,
+        animationSpec = if (motionAllowed) {
+            tween(durationMillis = NothingMotion.MicroDurationMs, easing = NothingMotion.EaseOut)
+        } else {
+            snap()
+        },
+        label = "nothing_pill_press_scale"
+    )
     val bgColor = when {
         !enabled -> NothingSurfaceRaised
         isDestructive -> Color.Transparent
@@ -358,6 +388,10 @@ fun NothingPillButton(
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = minHeight)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(NothingPillShape)
             .background(bgColor)
             .then(if (borderStroke != null) Modifier.border(borderStroke, NothingPillShape) else Modifier)
@@ -367,7 +401,7 @@ fun NothingPillButton(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -375,7 +409,7 @@ fun NothingPillButton(
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = NothingMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 letterSpacing = 0.8.sp
             ),
             color = contentColor,
@@ -403,6 +437,7 @@ fun NothingTechnicalChip(
 
     Row(
         modifier = modifier
+            .then(if (onClick != null) Modifier.defaultMinSize(minHeight = 48.dp) else Modifier)
             .clip(NothingPillShape)
             .background(bgColor)
             .border(1.dp, borderColor, NothingPillShape)
@@ -410,12 +445,13 @@ fun NothingTechnicalChip(
                 if (onClick != null) Modifier.clickable(
                     interactionSource = interactionSource,
                     indication = null,
+                    role = Role.Button,
                     onClick = onClick
                 ) else Modifier
             )
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
     ) {
         if (accentDot) {
             Box(
@@ -430,7 +466,7 @@ fun NothingTechnicalChip(
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = NothingMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 letterSpacing = 0.8.sp
             ),
             color = if (isActive) NothingTextDisplay else NothingTextSecondary,
@@ -445,7 +481,7 @@ fun NothingTechnicalChip(
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
                     letterSpacing = 0.5.sp
-                ),
+                ).tabular,
                 color = NothingTextDisplay,
                 maxLines = 1
             )
@@ -826,11 +862,11 @@ fun NothingPocketOperatorLcd(
 
             // LCD Bottom Status Code
             Text(
-                text = "LCD // MONO.DSP",
+                text = "MONO DSP",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = NothingMonoFontFamily,
                     fontWeight = FontWeight.Normal,
-                    fontSize = 7.sp,
+                    fontSize = 11.sp,
                     letterSpacing = 0.5.sp
                 ),
                 color = NothingTextDisabled
@@ -909,7 +945,7 @@ fun NothingSectionHeader(
             Text(
                 text = trailingText.uppercase(),
                 style = NothingTypeScale.Label,
-                color = NothingTextDisabled,
+                color = NothingTextSecondary,
                 maxLines = 1
             )
         }
@@ -933,56 +969,63 @@ fun NothingScreenTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                 modifier = Modifier.weight(1f)
             ) {
                 if (onBackClick != null) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(NothingSurface)
-                            .border(1.dp, NothingBorderVisible, CircleShape)
                             .clickable(onClick = onBackClick),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.size(16.dp)) {
-                            val stroke = Stroke(
-                                width = 1.5.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
-                            )
-                            val cx = size.width * 0.58f
-                            val cy = size.height * 0.5f
-                            val offset = size.height * 0.28f
-                            drawLine(
-                                color = NothingTextDisplay,
-                                start = Offset(cx, cy - offset),
-                                end = Offset(cx - offset, cy),
-                                strokeWidth = stroke.width,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = NothingTextDisplay,
-                                start = Offset(cx - offset, cy),
-                                end = Offset(cx, cy + offset),
-                                strokeWidth = stroke.width,
-                                cap = StrokeCap.Round
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(NothingSurface)
+                                .border(1.dp, NothingBorderVisible, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.size(16.dp)) {
+                                val stroke = Stroke(
+                                    width = 1.5.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                                val cx = size.width * 0.58f
+                                val cy = size.height * 0.5f
+                                val offset = size.height * 0.28f
+                                drawLine(
+                                    color = NothingTextDisplay,
+                                    start = Offset(cx, cy - offset),
+                                    end = Offset(cx - offset, cy),
+                                    strokeWidth = stroke.width,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = NothingTextDisplay,
+                                    start = Offset(cx - offset, cy),
+                                    end = Offset(cx, cy + offset),
+                                    strokeWidth = stroke.width,
+                                    cap = StrokeCap.Round
+                                )
+                            }
                         }
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
                         if (showLiveDot) {
                             Box(
@@ -997,18 +1040,19 @@ fun NothingScreenTopBar(
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = NothingMonoFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontSize = 16.sp,
                                 letterSpacing = 1.2.sp
                             ),
                             color = NothingTextDisplay,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
                     if (subtitle != null) {
                         Text(
                             text = subtitle.uppercase(),
-                            style = NothingTypeScale.Label.copy(fontSize = 10.sp),
+                            style = NothingTypeScale.Label,
                             color = NothingTextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1055,40 +1099,52 @@ fun NothingBottomNavBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 8.dp),
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(horizontal = AppSpacing.Tight),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
                 val interactionSource = remember { MutableInteractionSource() }
+                val labelStyle = NothingTypeScale.Label.copy(
+                    fontSize = 11.sp,
+                    letterSpacing = 0.8.sp
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 44.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
                             onClick = item.onClick
                         )
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = AppSpacing.Tight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                     ) {
-                        Text(
-                            text = if (item.selected) "[ ${item.label.uppercase()} ]" else item.label.uppercase(),
-                            style = NothingTypeScale.Label.copy(
-                                fontSize = 11.sp,
-                                letterSpacing = 0.8.sp
-                            ),
-                            color = if (item.selected) NothingTextDisplay else NothingTextDisabled,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "[ ${item.label.uppercase()} ]",
+                                style = labelStyle,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .alpha(0f)
+                                    .clearAndSetSemantics { }
+                            )
+                            Text(
+                                text = if (item.selected) "[ ${item.label.uppercase()} ]" else item.label.uppercase(),
+                                style = labelStyle,
+                                color = if (item.selected) NothingTextDisplay else NothingTextDisabled,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         if (item.showBadgeDot && !item.selected) {
                             Box(
                                 modifier = Modifier
@@ -1098,7 +1154,7 @@ fun NothingBottomNavBar(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(AppSpacing.Micro))
                     Box(
                         modifier = Modifier
                             .size(4.dp)
@@ -1123,19 +1179,19 @@ fun NothingSegmentedControl(
     cornerRadius: Dp = NothingCornerRadiusCompact
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val innerShape = RoundedCornerShape((cornerRadius - 2.dp).coerceAtLeast(2.dp))
+    val innerShape = RoundedCornerShape(concentricCornerRadius(cornerRadius, padding = 3.dp, borderWidth = 1.dp))
     val motionAllowed = animatorDurationScale() > 0f
     val animDuration = if (motionAllowed) 140 else 0
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(shape)
             .background(NothingSurface)
             .border(1.dp, NothingBorderVisible, shape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(AppSpacing.Micro),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
         verticalAlignment = Alignment.CenterVertically
     ) {
         options.forEachIndexed { index, option ->
@@ -1155,14 +1211,17 @@ fun NothingSegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxSize()
+                    .defaultMinSize(minHeight = 40.dp)
                     .clip(innerShape)
                     .drawBehind { drawRect(bgState.value) }
+                    .semantics { this.selected = selected }
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
+                        role = Role.Tab,
                         onClick = { onSelect(index) }
-                    ),
+                    )
+                    .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -1196,13 +1255,13 @@ fun NothingPeriodStepper(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 44.dp),
+            .defaultMinSize(minHeight = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable(enabled = canGoPrevious, onClick = onPrevious),
             contentAlignment = Alignment.Center
@@ -1217,26 +1276,43 @@ fun NothingPeriodStepper(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .defaultMinSize(minHeight = 44.dp)
+                .defaultMinSize(minHeight = 48.dp)
                 .then(if (onLabelClick != null) Modifier.clickable(onClick = onLabelClick) else Modifier),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = label.uppercase(),
-                style = NothingTypeScale.Label.copy(
-                    fontSize = 12.sp,
-                    letterSpacing = 1.0.sp
-                ),
-                color = NothingTextDisplay,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            val motionAllowed = animatorDurationScale() > 0f
+            AnimatedContent(
+                targetState = label.uppercase(),
+                transitionSpec = {
+                    if (!motionAllowed) {
+                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    } else {
+                        val dir = if (targetState >= initialState) 1 else -1
+                        (slideInHorizontally(tween(180, easing = NothingMotion.EaseOut)) { it / 3 * dir } +
+                            fadeIn(tween(150, easing = NothingMotion.EaseOut))) togetherWith
+                            (slideOutHorizontally(tween(150, easing = NothingMotion.EaseOut)) { -it / 3 * dir } +
+                                fadeOut(tween(120, easing = NothingMotion.EaseOut))) using SizeTransform(clip = false)
+                    }
+                },
+                label = "NothingPeriodLabel"
+            ) { animatedLabel ->
+                Text(
+                    text = animatedLabel,
+                    style = NothingTypeScale.Label.copy(
+                        fontSize = 12.sp,
+                        letterSpacing = 1.0.sp
+                    ),
+                    color = NothingTextDisplay,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
 
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable(enabled = canGoNext, onClick = onNext),
             contentAlignment = Alignment.Center
@@ -1304,15 +1380,15 @@ fun NothingStatRow(
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily = NothingMonoFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    ),
+                        fontSize = 16.sp
+                    ).tabular,
                     color = valueColor,
                     maxLines = 1
                 )
                 if (unit != null) {
                     Text(
                         text = unit.uppercase(),
-                        style = NothingTypeScale.Label.copy(fontSize = 9.sp),
+                        style = NothingTypeScale.Label,
                         color = NothingTextSecondary,
                         modifier = Modifier.padding(top = 1.dp)
                     )
@@ -1436,7 +1512,7 @@ fun NothingTextField(
         if (errorMessage != null) {
             Text(
                 text = "[ERROR] $errorMessage",
-                style = NothingTypeScale.Label.copy(fontSize = 10.sp),
+                style = NothingTypeScale.Label,
                 color = NothingRed
             )
         }
@@ -1511,7 +1587,7 @@ fun NothingSwitch(
 }
 
 /**
- * Nothing OS Modal Dialog Container: `#111111` surface, `1dp` `#333333` border, 16dp radius, `[ X ]` close button.
+ * Nothing OS Modal Dialog Container: `#1A1A1A` surface, `1dp` `#333333` border, 16dp radius, `[ X ]` close button.
  */
 @Composable
 fun NothingDialogContainer(
@@ -1521,81 +1597,82 @@ fun NothingDialogContainer(
     subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Dialog(
+    CurtainModalOverlay(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(NothingModalScrim)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismissRequest
-                )
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            contentAlignment = Alignment.Center
+        fromBottom = true,
+        scrimColor = NothingModalScrim,
+        maxWidth = 480.dp,
+        horizontalPadding = AppSpacing.Default,
+        verticalPadding = AppSpacing.Medium,
+        contentAlignment = Alignment.BottomCenter
+    ) { dismissWithAnimation ->
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(NothingModalShape)
+                .background(NothingSurfaceRaised)
+                .border(1.dp, NothingBorderVisible, NothingModalShape)
+                .padding(AppSpacing.Medium)
         ) {
-            Column(
-                modifier = modifier
+            // Centered grab handle signaling swipe-down dismissal
+            Box(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 480.dp)
-                    .clip(NothingModalShape)
-                    .background(NothingSurface)
-                    .border(1.dp, NothingBorderVisible, NothingModalShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
-                    .padding(20.dp)
+                    .padding(bottom = AppSpacing.Tight),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    modifier = Modifier
+                        .width(36.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(NothingBorderVisible)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        if (title != null) {
-                            Text(
-                                text = title.uppercase(),
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = NothingMonoFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.0.sp
-                                ),
-                                color = NothingTextDisplay
-                            )
-                        }
-                        if (subtitle != null) {
-                            Text(
-                                text = subtitle.uppercase(),
-                                style = NothingTypeScale.Label.copy(fontSize = 10.sp),
-                                color = NothingTextSecondary
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                            .clip(NothingTechnicalShape)
-                            .clickable(onClick = onDismissRequest),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    if (title != null) {
                         Text(
-                            text = "[ X ]",
-                            style = NothingTypeScale.Label,
+                            text = title.uppercase(),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = NothingMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.0.sp
+                            ),
+                            color = NothingTextDisplay
+                        )
+                    }
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle.uppercase(),
+                            style = NothingTypeScale.Label.copy(fontSize = 11.sp),
                             color = NothingTextSecondary
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                content()
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(NothingTechnicalShape)
+                        .clickable(onClick = dismissWithAnimation),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "[ X ]",
+                        style = NothingTypeScale.Label,
+                        color = NothingTextSecondary
+                    )
+                }
             }
+            Spacer(modifier = Modifier.height(AppSpacing.Default))
+            content()
         }
     }
 }
@@ -1645,7 +1722,7 @@ fun NothingBottomSheetHeader(
                 if (subtitle != null) {
                     Text(
                         text = subtitle.uppercase(),
-                        style = NothingTypeScale.Label.copy(fontSize = 10.sp),
+                        style = NothingTypeScale.Label,
                         color = NothingTextSecondary
                     )
                 }
@@ -1653,7 +1730,7 @@ fun NothingBottomSheetHeader(
             if (onClose != null) {
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clickable(onClick = onClose),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1714,7 +1791,7 @@ fun NothingLoadingIndicator(
             if (progress != null) {
                 Text(
                     text = "${(progress.coerceIn(0f, 1f) * 100).roundToInt()}%",
-                    style = NothingTypeScale.Label,
+                    style = NothingTypeScale.Label.tabular,
                     color = NothingTextDisplay
                 )
             }
@@ -1816,7 +1893,7 @@ fun NothingEmptyState(
         Text(
             text = description,
             style = NothingTypeScale.BodySm,
-            color = NothingTextDisabled,
+            color = NothingTextSecondary,
             textAlign = TextAlign.Center
         )
 
@@ -1826,7 +1903,7 @@ fun NothingEmptyState(
                 text = actionText,
                 onClick = onAction,
                 isPrimary = false,
-                minHeight = 44.dp
+                minHeight = 48.dp
             )
         }
     }
