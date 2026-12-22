@@ -1211,7 +1211,7 @@ fun NothingSegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 40.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .clip(innerShape)
                     .drawBehind { drawRect(bgState.value) }
                     .semantics { this.selected = selected }
@@ -1457,7 +1457,7 @@ fun NothingTextField(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 44.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .padding(horizontal = if (isUnderlineStyle) 0.dp else 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1553,7 +1553,7 @@ fun NothingSwitch(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,

@@ -206,32 +206,46 @@ internal class SharedPendingResult(
 
 internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, steps: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_pedometer)
-    val isNothing = WidgetVisualRenderer.isNothingSkin(context)
+    val skin = WidgetVisualRenderer.resolveThemeSkin(context)
+    val isNothing = skin == com.example.util.ThemeSkin.NOTHING_OS
+    val isLight = WidgetVisualRenderer.isLightSkin(skin)
     val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
 
+    views.setInt(R.id.widget_pedometer_container, "setBackgroundResource", WidgetVisualRenderer.bgResForSkin(skin))
+    // Keep the 48dp touch target container strictly transparent so no box covers the ring!
+    views.setInt(R.id.widget_refresh, "setBackgroundResource", android.R.color.transparent)
     views.setInt(
-        R.id.widget_pedometer_container,
+        R.id.pedometer_refresh_icon,
         "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
-    )
-    views.setInt(
-        R.id.widget_refresh,
-        "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_cta_bg else R.drawable.widget_cta_bg
+        when {
+            isNothing -> R.drawable.widget_nothing_cta_bg
+            isLight -> R.drawable.widget_refresh_circle_light_bg
+            else -> R.drawable.widget_refresh_circle_bg
+        }
     )
     views.setInt(
         R.id.pedometer_icon,
         "setColorFilter",
-        if (isNothing) 0xFFD71921.toInt() else 0xFFFF9500.toInt()
+        when {
+            isNothing -> 0xFFD71921.toInt()
+            skin == com.example.util.ThemeSkin.BENTO_CRAFT -> 0xFFBE185D.toInt()
+            skin == com.example.util.ThemeSkin.NEO_BRUTALISM -> 0xFFE11D48.toInt()
+            else -> 0xFFFF9500.toInt()
+        }
     )
     views.setInt(
         R.id.pedometer_refresh_icon,
         "setColorFilter",
-        if (isNothing) 0xFFE8E8E8.toInt() else 0xFF98989F.toInt()
+        when {
+            isNothing -> 0xFFE8E8E8.toInt()
+            isLight -> 0xFF382218.toInt()
+            else -> 0xFFC8C8D0.toInt()
+        }
     )
-    val mutedColor = if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt()
+    val mutedColor = WidgetVisualRenderer.mutedTextColor(skin)
     views.setTextViewText(R.id.pedometer_title, WidgetVisualRenderer.styledText("PASSI", isNothing))
     views.setTextColor(R.id.pedometer_title, mutedColor)
+    views.setTextColor(R.id.steps_text, WidgetVisualRenderer.heroTextColor(skin))
     views.setTextViewText(R.id.steps_unit_text, WidgetVisualRenderer.styledText(if (isNothing) "PASSI" else "passi", isNothing))
     views.setTextColor(R.id.steps_unit_text, mutedColor)
 
@@ -275,7 +289,8 @@ internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidget
             steps = steps,
             goal = stepGoal,
             isNothing = isNothing,
-            sizePx = canvasSizes.ringSizePx
+            sizePx = canvasSizes.ringSizePx,
+            isLight = isLight
         )
         views.setImageViewBitmap(R.id.steps_ring_image, ringBitmap)
         views.setViewVisibility(R.id.steps_ring_image, android.view.View.VISIBLE)

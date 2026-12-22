@@ -1443,13 +1443,13 @@ private fun AnimatedSettingsDialog(
     onDismissRequest: () -> Unit,
     title: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
-    confirmButton: @Composable () -> Unit,
-    dismissButton: (@Composable () -> Unit)? = null
+    confirmButton: @Composable (dismissWithAnimation: () -> Unit) -> Unit,
+    dismissButton: (@Composable (dismissWithAnimation: () -> Unit) -> Unit)? = null
 ) {
     CurtainModalOverlay(
         onDismissRequest = onDismissRequest,
         fromBottom = true
-    ) { _ ->
+    ) { dismissWithAnimation ->
         Surface(
             shape = RoundedCornerShape(AppleCornerRadiusCard),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1474,10 +1474,10 @@ private fun AnimatedSettingsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (dismissButton != null) {
-                        dismissButton()
+                        dismissButton(dismissWithAnimation)
                         Spacer(modifier = Modifier.width(AppSpacing.Tight))
                     }
-                    confirmButton()
+                    confirmButton(dismissWithAnimation)
                 }
             }
         }
@@ -1513,16 +1513,16 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
-            confirmButton = {
+            confirmButton = { dismiss ->
                 Button(
                     enabled = !isWiping,
                     onClick = {
                         if (!isWiping) {
                             isWiping = true
                             try {
-                                showWipeDialog = false
                                 soundManager.playSound("coin")
                                 viewModel.wipeAllData()
+                                dismiss()
                             } finally {
                                 isWiping = false
                             }
@@ -1535,9 +1535,9 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
                     Text("ELIMINA ORA", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
             },
-            dismissButton = {
+            dismissButton = { dismiss ->
                 TextButton(
-                    onClick = { showWipeDialog = false },
+                    onClick = dismiss,
                     modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 ) {
                     Text("ANNULLA", style = MaterialTheme.typography.labelMedium)
@@ -1584,9 +1584,9 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
                     )
                 }
             },
-            confirmButton = {
+            confirmButton = { dismiss ->
                 Button(
-                    onClick = { showPrivacyDialog = false },
+                    onClick = dismiss,
                     shape = RoundedCornerShape(AppleCornerRadiusSmall),
                     modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 ) {
@@ -1629,9 +1629,9 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
                     )
                 }
             },
-            confirmButton = {
+            confirmButton = { dismiss ->
                 Button(
-                    onClick = { showTermsDialog = false },
+                    onClick = dismiss,
                     shape = RoundedCornerShape(AppleCornerRadiusSmall),
                     modifier = Modifier.defaultMinSize(minHeight = AppSpacing.Macro)
                 ) {

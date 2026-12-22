@@ -36,6 +36,7 @@ import com.example.data.GeminiFoodScanResult
 import com.example.ui.GeminiScanUiState
 import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.foundation.rememberAppleHaptics
+import com.example.ui.foundation.safeBottomInsetPadding
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.AppleCornerRadiusModal
 import com.example.ui.theme.concentricCornerRadius
@@ -121,6 +122,7 @@ fun GeminiFoodScanSheet(
         sheetState = sheetState,
         containerColor = sheetBg,
         scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = {
             if (isNothing) {
                 Box(
@@ -153,7 +155,7 @@ fun GeminiFoodScanSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = AppSpacing.Default)
-                .padding(bottom = AppSpacing.Medium)
+                .padding(bottom = AppSpacing.Tight)
         )
     }
 }
@@ -183,8 +185,7 @@ fun GeminiFoodScanSheetContent(
 
     Column(
         modifier = modifier
-            .imePadding()
-            .navigationBarsPadding()
+            .safeBottomInsetPadding(extra = AppSpacing.Default, includeIme = true)
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

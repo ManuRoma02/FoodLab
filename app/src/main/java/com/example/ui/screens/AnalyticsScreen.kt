@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import com.example.ui.foundation.AppleSprings
 import com.example.ui.foundation.animatorDurationScale
+import com.example.ui.foundation.safeBottomInsetPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -1620,12 +1621,13 @@ private fun CustomizationBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
         scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RoundedCornerShape(topStart = if (isNothing) NothingCornerRadiusModal else AppleCornerRadiusCard, topEnd = if (isNothing) NothingCornerRadiusModal else AppleCornerRadiusCard)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .safeBottomInsetPadding(extra = AppSpacing.Default, includeIme = true)
                 .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {

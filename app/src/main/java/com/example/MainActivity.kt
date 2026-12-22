@@ -220,6 +220,7 @@ class MainActivity : ComponentActivity() {
         }
         window.decorView.isVerticalScrollBarEnabled = false
         enableHighRefreshRate()
+        window.decorView.post { enableHighRefreshRate() }
         setContent {
             val context = LocalContext.current
             val soundManager = remember { SoundManager(context) }

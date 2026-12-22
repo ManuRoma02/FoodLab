@@ -115,14 +115,14 @@ private fun dailyPercentageOf(consumed: Int, target: Int): Int {
 
 internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_daily_calories)
-    val isNothing = WidgetVisualRenderer.isNothingSkin(context)
+    val skin = WidgetVisualRenderer.resolveThemeSkin(context)
+    val isNothing = skin == com.example.util.ThemeSkin.NOTHING_OS
+    val isNeo = skin == com.example.util.ThemeSkin.NEO_BRUTALISM
+    val isBento = skin == com.example.util.ThemeSkin.BENTO_CRAFT
+    val isLight = WidgetVisualRenderer.isLightSkin(skin)
     val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
 
-    views.setInt(
-        R.id.widget_container,
-        "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
-    )
+    views.setInt(R.id.widget_container, "setBackgroundResource", WidgetVisualRenderer.bgResForSkin(skin))
     views.setInt(
         R.id.daily_hero_panel,
         "setBackgroundResource",
@@ -132,15 +132,25 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
         R.id.daily_status_dot,
         if (isNothing) android.view.View.VISIBLE else android.view.View.GONE
     )
+    val mutedColor = WidgetVisualRenderer.mutedTextColor(skin)
     views.setTextViewText(R.id.daily_label_text, WidgetVisualRenderer.styledText("CALORIE", isNothing))
-    views.setTextColor(R.id.daily_label_text, if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt())
+    views.setTextColor(R.id.daily_label_text, mutedColor)
 
     views.setInt(
         R.id.btn_add_food,
         "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_pill_white_bg else R.drawable.widget_cta_bg
+        when {
+            isNothing -> R.drawable.widget_nothing_pill_white_bg
+            isNeo -> R.drawable.widget_neo_cta_bg
+            isBento -> R.drawable.widget_bento_cta_bg
+            else -> R.drawable.widget_cta_bg
+        }
     )
-    val ctaColor = if (isNothing) 0xFF000000.toInt() else 0xFF30D158.toInt()
+    val ctaColor = when {
+        isNothing || isNeo -> 0xFF000000.toInt()
+        isBento -> 0xFFFFFFFF.toInt()
+        else -> 0xFF4ADE80.toInt()
+    }
     views.setInt(R.id.btn_add_food_icon, "setColorFilter", ctaColor)
     views.setTextViewText(R.id.btn_add_food_text, WidgetVisualRenderer.styledText("AGGIUNGI", isNothing))
     views.setTextColor(R.id.btn_add_food_text, ctaColor)
@@ -190,17 +200,10 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
         val isOverTarget = caloriesConsumed > effectiveTarget
 
         views.setTextViewText(R.id.calories_text, WidgetVisualRenderer.styledText(caloriesConsumed.toString(), isNothing))
-        views.setTextColor(
-            R.id.calories_text,
-            when {
-                isOverTarget && isNothing -> 0xFFD71921.toInt()
-                isOverTarget -> 0xFFFF453A.toInt()
-                else -> 0xFFFFFFFF.toInt()
-            }
-        )
+        views.setTextColor(R.id.calories_text, WidgetVisualRenderer.heroTextColor(skin, isOverTarget))
         val targetLabel = if (burned > 0) "su $targetCalories (+$burned) kcal" else "su $targetCalories kcal"
         views.setTextViewText(R.id.daily_target_text, WidgetVisualRenderer.styledText(targetLabel, isNothing))
-        views.setTextColor(R.id.daily_target_text, if (isNothing) 0xFF999999.toInt() else 0xFF98989F.toInt())
+        views.setTextColor(R.id.daily_target_text, mutedColor)
 
         val remaining = effectiveTarget - caloriesConsumed
         views.setContentDescription(
@@ -213,7 +216,8 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
             target = effectiveTarget,
             isNothing = isNothing,
             widthPx = canvasSizes.barWidthPx,
-            heightPx = canvasSizes.barHeightPx
+            heightPx = canvasSizes.barHeightPx,
+            isLight = isLight
         )
         views.setImageViewBitmap(R.id.daily_progress_bar, progressBitmap)
 
@@ -238,7 +242,8 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
             target = 2000,
             isNothing = isNothing,
             widthPx = canvasSizes.barWidthPx,
-            heightPx = canvasSizes.barHeightPx
+            heightPx = canvasSizes.barHeightPx,
+            isLight = isLight
         )
         views.setImageViewBitmap(R.id.daily_progress_bar, progressBitmap)
         if (isNothing) {

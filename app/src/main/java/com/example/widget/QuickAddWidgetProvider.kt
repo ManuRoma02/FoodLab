@@ -47,28 +47,33 @@ internal fun updateQuickAddWidget(
     appWidgetId: Int
 ) {
     val views = RemoteViews(context.packageName, R.layout.widget_quick_add)
-    val isNothing = WidgetVisualRenderer.isNothingSkin(context)
+    val skin = WidgetVisualRenderer.resolveThemeSkin(context)
+    val isNothing = skin == com.example.util.ThemeSkin.NOTHING_OS
+    val isNeo = skin == com.example.util.ThemeSkin.NEO_BRUTALISM
+    val isBento = skin == com.example.util.ThemeSkin.BENTO_CRAFT
 
-    views.setInt(
-        R.id.widget_quick_add_container,
-        "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_bg else R.drawable.widget_surface_bg
-    )
+    views.setInt(R.id.widget_quick_add_container, "setBackgroundResource", WidgetVisualRenderer.bgResForSkin(skin))
     views.setInt(
         R.id.quick_add_btn_frame,
         "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_pill_white_bg else R.drawable.widget_quick_add_btn_bg
+        when {
+            isNothing -> R.drawable.widget_nothing_pill_white_bg
+            isNeo -> R.drawable.widget_neo_quick_add_bg
+            isBento -> R.drawable.widget_bento_quick_add_bg
+            else -> R.drawable.widget_quick_add_btn_bg
+        }
     )
-    views.setInt(R.id.quick_add_icon, "setColorFilter", 0xFF000000.toInt())
+    views.setInt(
+        R.id.quick_add_icon,
+        "setColorFilter",
+        if (isBento) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+    )
     views.setViewVisibility(R.id.quick_add_beacon, if (isNothing) View.VISIBLE else View.GONE)
     views.setTextViewText(
         R.id.quick_add_label,
         WidgetVisualRenderer.styledText(if (isNothing) "AGGIUNGI" else "Aggiungi", isNothing)
     )
-    views.setTextColor(
-        R.id.quick_add_label,
-        if (isNothing) 0xFFE8E8E8.toInt() else 0xFFFFFFFF.toInt()
-    )
+    views.setTextColor(R.id.quick_add_label, WidgetVisualRenderer.heroTextColor(skin))
 
     val searchIntent = Intent(context, MainActivity::class.java).apply {
         action = "WIDGET_ADD_FOOD"

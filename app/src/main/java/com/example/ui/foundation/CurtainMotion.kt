@@ -1,5 +1,9 @@
 package com.example.ui.foundation
 
+import android.app.Activity
+import android.os.Build
+import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -11,13 +15,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,11 +44,77 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.launch
+
+/**
+ * Computes a reliable bottom system-bar / gesture-bar inset (plus IME when open).
+ * Falls back to the host Activity's decorView rootWindowInsets when a Dialog or
+ * ModalBottomSheet window reports 0dp on Android 15/16 edge-to-edge or OEM skins.
+ */
+@Composable
+fun rememberSafeBottomInset(includeIme: Boolean = true): Dp {
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val composeInsets = if (includeIme) {
+        WindowInsets.navigationBars.union(WindowInsets.ime)
+    } else {
+        WindowInsets.navigationBars
+    }
+    val composeBottom = composeInsets.asPaddingValues().calculateBottomPadding()
+
+    val hostFallbackPx = remember(view) {
+        try {
+            val hostRoot = (view.context as? Activity)?.window?.decorView ?: view
+            val rootInsets = ViewCompat.getRootWindowInsets(hostRoot)
+            rootInsets?.getInsets(
+                WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
+            )?.bottom ?: 0
+        } catch (_: Throwable) {
+            0
+        }
+    }
+    val hostBottom = with(density) { hostFallbackPx.toDp() }
+    return maxOf(composeBottom, hostBottom)
+}
+
+/**
+ * Applies guaranteed bottom clearance above the Android gesture bar / 3-button navigation bar
+ * (and keyboard when `includeIme = true`) plus optional extra visual breathing room.
+ */
+@Composable
+fun Modifier.safeBottomInsetPadding(
+    extra: Dp = 0.dp,
+    includeIme: Boolean = true
+): Modifier = this.padding(bottom = rememberSafeBottomInset(includeIme = includeIme) + extra)
+
+@Composable
+private fun rememberSafeTopInset(): Dp {
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val composeTop = WindowInsets.statusBars.union(WindowInsets.displayCutout)
+        .asPaddingValues().calculateTopPadding()
+    val hostTopPx = remember(view) {
+        try {
+            val hostRoot = (view.context as? Activity)?.window?.decorView ?: view
+            ViewCompat.getRootWindowInsets(hostRoot)?.getInsets(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+            )?.top ?: 0
+        } catch (_: Throwable) {
+            0
+        }
+    }
+    return maxOf(composeTop, with(density) { hostTopPx.toDp() })
+}
 
 /**
  * Shared curtain modal container with exact reverse-path enter/exit and 1:1 finger swipe-to-dismiss.
@@ -113,6 +190,32 @@ fun CurtainModalOverlay(
             decorFitsSystemWindows = false
         )
     ) {
+        val dialogView = LocalView.current
+        @Suppress("DEPRECATION")
+        SideEffect {
+            val window = (dialogView.parent as? DialogWindowProvider)?.window
+            if (window != null) {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                window.setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                    window.isStatusBarContrastEnforced = false
+                }
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
+        }
+        val layoutDirection = LocalLayoutDirection.current
+        val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
+        val safeTop = rememberSafeTopInset()
+        val safeBottom = rememberSafeBottomInset(includeIme = true)
+        val safeStart = cutoutPadding.calculateLeftPadding(layoutDirection)
+        val safeEnd = cutoutPadding.calculateRightPadding(layoutDirection)
+
         BackHandler(enabled = !isDismissing, onBack = dismissAction)
         Box(
             modifier = Modifier
@@ -123,8 +226,12 @@ fun CurtainModalOverlay(
                     indication = null,
                     onClick = dismissAction
                 )
-                .safeDrawingPadding()
-                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                .padding(
+                    start = safeStart + horizontalPadding,
+                    end = safeEnd + horizontalPadding,
+                    top = safeTop + verticalPadding,
+                    bottom = safeBottom + verticalPadding
+                ),
             contentAlignment = contentAlignment
         ) {
             val maxDragThresholdPx = with(density) { 120.dp.toPx() }

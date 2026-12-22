@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.FoodSearchViewModel
 import com.example.ui.foundation.AppleSprings
 import com.example.ui.foundation.animatorDurationScale
+import com.example.ui.foundation.safeBottomInsetPadding
 import com.example.ui.foundation.swipeToDismissCurtain
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.AppleCornerRadiusCard
@@ -385,7 +386,12 @@ fun CreateFoodScreen(
         onNavigateBack()
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeBottomInsetPadding(includeIme = true)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

@@ -14,6 +14,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import com.example.ui.foundation.AppleSprings
 import com.example.ui.foundation.CurtainModalOverlay
+import com.example.ui.foundation.rememberSafeBottomInset
+import com.example.ui.foundation.safeBottomInsetPadding
 import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.foundation.rememberAppleHaptics
 import com.example.ui.foundation.swipeToDismissCurtain
@@ -586,9 +588,11 @@ fun SearchScreen(
             val listState = rememberLazyListState()
 
             // Main Single Scrollable Area
+            val listBottomInset = rememberSafeBottomInset(includeIme = false)
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = listBottomInset + AppSpacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Compact Collapsible Already Logged Section
@@ -1169,7 +1173,7 @@ fun SearchScreen(
                         onClick = { showSaveTemplateDialog = false },
                         isPrimary = false,
                         modifier = Modifier.weight(1f),
-                        minHeight = 44.dp
+                        minHeight = 48.dp
                     )
                     NothingPillButton(
                         text = "SALVA",
@@ -1183,7 +1187,7 @@ fun SearchScreen(
                         },
                         isPrimary = true,
                         modifier = Modifier.weight(1f),
-                        minHeight = 44.dp
+                        minHeight = 48.dp
                     )
                 }
             }
@@ -1290,7 +1294,7 @@ fun SearchScreen(
                         },
                         isPrimary = false,
                         modifier = Modifier.fillMaxWidth(),
-                        minHeight = 44.dp
+                        minHeight = 48.dp
                     )
                 }
             } else {
@@ -1386,7 +1390,7 @@ fun SearchScreen(
                         },
                         isPrimary = false,
                         modifier = Modifier.weight(1f),
-                        minHeight = 44.dp
+                        minHeight = 48.dp
                     )
                     NothingPillButton(
                         text = if (scanError != null) "RIPROVA" else "CERCA",
@@ -1394,7 +1398,7 @@ fun SearchScreen(
                         enabled = manualBarcodeQuery.isNotBlank(),
                         isPrimary = true,
                         modifier = Modifier.weight(1f),
-                        minHeight = 44.dp
+                        minHeight = 48.dp
                     )
                 }
                 NothingPillButton(
@@ -1408,7 +1412,7 @@ fun SearchScreen(
                     },
                     isPrimary = false,
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 40.dp
+                    minHeight = 48.dp
                 )
             }
         } else {
@@ -1557,6 +1561,7 @@ fun SearchScreen(
     if (showMediaSourcePicker) {
         ModalBottomSheet(
             onDismissRequest = { showMediaSourcePicker = false },
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
             shape = RoundedCornerShape(topStart = if (isNothing) 16.dp else 24.dp, topEnd = if (isNothing) 16.dp else 24.dp),
             containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
             scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor
@@ -1564,8 +1569,8 @@ fun SearchScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.Medium)
-                    .padding(bottom = AppSpacing.Section),
+                    .safeBottomInsetPadding(extra = AppSpacing.Medium, includeIme = true)
+                    .padding(horizontal = AppSpacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 if (isNothing) {

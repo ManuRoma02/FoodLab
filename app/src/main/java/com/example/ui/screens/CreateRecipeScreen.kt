@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
+import com.example.ui.foundation.safeBottomInsetPadding
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.AppleCornerRadiusCard
 import com.example.ui.theme.BentoCraftCornerRadiusCard
@@ -252,7 +253,7 @@ fun CreateRecipeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isNothing) NothingBlack else MaterialTheme.colorScheme.background)
-            .imePadding()
+            .safeBottomInsetPadding(includeIme = true)
     ) {
         // Header Bar
         if (isNothing) {

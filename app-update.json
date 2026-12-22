@@ -1,9 +1,9 @@
 {
-  "versionCode": 57,
-  "versionName": "1.0.57",
+  "versionCode": 58,
+  "versionName": "1.0.58",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **UI/UX & Contrasto WCAG AA**: raggi **concentrici**, scala **8dp** e **tnum** su tutta l'app, luminanza dark-mode corretta su **Scanner AI** e **Ricerca**, contrasti migliorati su **Bento** e **Nothing OS**\n• **Animazioni 120Hz & Tendine Swipe**: abilitato refresh rate massimo (**90/120/144Hz**), curve **ease-out** ovunque, **rubber-banding** asintotico e **CurtainModalOverlay** con **swipe-to-dismiss** 1:1 su tutti i dialog\n• **Resilienza & Accessibilità**: **target 48dp**, **Undo** su Svuota giornata, **skeleton** al posto degli spinner, fix blocco **INSTALLA ORA** OTA e semantiche **TalkBack**",
+  "changelog": "• **Widget Moderni (4 Temi)**: eliminati i box nidificati su tutti e 4 i widget (**Calorie**, **Pet & Macro**, **Passi**, **Quick Add**) con superficie **OLED** sfumata, pill **macro borderless** e supporto completo a **Apple**, **Nothing OS**, **Neo-Brutalism** e **Bento Craft**\n• **Fix Passi Widget**: rimosso il riquadro grigio **48dp** sovrapposto all'anello dei **Passi** (ora icona circolare pulita)\n• **Fix Gesture Bar & Tendine**: corretti i margini inferiori su **CurtainModalOverlay**, **ModalBottomSheet** e schermate full-screen (**Crea Cibo**, **Crea Ricetta**, **Ricerca**), più animazione di chiusura inversa su **Settings** e target **48dp** ovunque",
   "releaseDate": "2026-12-22",
   "forceUpdate": false,
-  "sha256": "6af8e79c9919732e60713b209677af488de6b7c85a48f7cc01711ea18e769492"
+  "sha256": "da93ff774c0ae5cf2479f7199a72929bafdf238f47b4c82dfb2cc3867ed011e2"
 }

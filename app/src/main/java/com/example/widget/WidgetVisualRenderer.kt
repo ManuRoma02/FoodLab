@@ -45,11 +45,41 @@ object WidgetVisualRenderer {
         }
     }
 
-    internal fun isNothingSkin(context: Context): Boolean = try {
-        PreferencesManager.getInstance(context).themeSkin.value == ThemeSkin.NOTHING_OS
+    internal fun resolveThemeSkin(context: Context): ThemeSkin = try {
+        PreferencesManager.getInstance(context).themeSkin.value
     } catch (_: Exception) {
-        false
+        ThemeSkin.ORIGINAL
     }
+
+    internal fun isNothingSkin(context: Context): Boolean =
+        resolveThemeSkin(context) == ThemeSkin.NOTHING_OS
+
+    internal fun bgResForSkin(skin: ThemeSkin): Int = when (skin) {
+        ThemeSkin.NOTHING_OS -> com.example.R.drawable.widget_nothing_bg
+        ThemeSkin.NEO_BRUTALISM -> com.example.R.drawable.widget_neo_bg
+        ThemeSkin.BENTO_CRAFT -> com.example.R.drawable.widget_bento_bg
+        else -> com.example.R.drawable.widget_surface_bg
+    }
+
+    internal fun heroTextColor(skin: ThemeSkin, isOverTarget: Boolean = false): Int = when {
+        isOverTarget && skin == ThemeSkin.NOTHING_OS -> 0xFFEE383F.toInt()
+        isOverTarget && skin == ThemeSkin.NEO_BRUTALISM -> 0xFFE11D48.toInt()
+        isOverTarget && skin == ThemeSkin.BENTO_CRAFT -> 0xFFDC2626.toInt()
+        isOverTarget -> 0xFFFF453A.toInt()
+        skin == ThemeSkin.NEO_BRUTALISM -> 0xFF000000.toInt()
+        skin == ThemeSkin.BENTO_CRAFT -> 0xFF382218.toInt()
+        else -> 0xFFFFFFFF.toInt()
+    }
+
+    internal fun mutedTextColor(skin: ThemeSkin): Int = when (skin) {
+        ThemeSkin.NOTHING_OS -> 0xFF999999.toInt()
+        ThemeSkin.NEO_BRUTALISM -> 0xFF404040.toInt()
+        ThemeSkin.BENTO_CRAFT -> 0xFF6B4D40.toInt()
+        else -> 0xFF9A9AA2.toInt()
+    }
+
+    internal fun isLightSkin(skin: ThemeSkin): Boolean =
+        skin == ThemeSkin.NEO_BRUTALISM || skin == ThemeSkin.BENTO_CRAFT
 
     internal fun styledText(text: String, isNothing: Boolean): CharSequence {
         if (!isNothing || text.isEmpty()) return text
@@ -140,7 +170,8 @@ object WidgetVisualRenderer {
         target: Int,
         isNothing: Boolean,
         widthPx: Int = 360,
-        heightPx: Int = 20
+        heightPx: Int = 20,
+        isLight: Boolean = false
     ): Bitmap {
         val safeW = widthPx.coerceAtLeast(32)
         val safeH = heightPx.coerceAtLeast(8)
@@ -153,7 +184,7 @@ object WidgetVisualRenderer {
 
         if (isNothing) {
             val segments = 16
-            val gap = (safeW * 0.012f).coerceAtLeast(2f)
+            val gap = (safeW * 0.014f).coerceAtLeast(2f)
             val segWidth = (safeW - gap * (segments - 1)) / segments.toFloat()
             val activeCount = if (consumed <= 0) 0 else (ratio * segments).roundToInt().coerceIn(1, segments)
             val activeColor = when {
@@ -163,33 +194,27 @@ object WidgetVisualRenderer {
             }
 
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-            val top = safeH * 0.15f
-            val bottom = safeH * 0.85f
+            val top = safeH * 0.14f
+            val bottom = safeH * 0.86f
+            val segR = (bottom - top) * 0.28f
             for (i in 0 until segments) {
                 val left = i * (segWidth + gap)
                 paint.color = if (i < activeCount) activeColor else NOTHING_SEGMENT_OFF
-                canvas.drawRect(left, top, left + segWidth, bottom, paint)
+                canvas.drawRoundRect(RectF(left, top, left + segWidth, bottom), segR, segR, paint)
             }
             return bitmap
         }
 
-        // Apple / Modern OLED smooth capsule bar
-        val pad = 1.5f
+        // Apple / Bento / Neo smooth capsule bar (no heavy wireframe border)
+        val pad = 1f
         val trackRect = RectF(pad, pad, safeW - pad, safeH - pad)
         val radius = trackRect.height() / 2f
 
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = APPLE_TRACK
+            color = if (isLight) 0x22000000 else 0x24FFFFFF
         }
         canvas.drawRoundRect(trackRect, radius, radius, trackPaint)
-
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1.2f
-            color = APPLE_TRACK_BORDER
-        }
-        canvas.drawRoundRect(trackRect, radius, radius, borderPaint)
 
         if (consumed > 0) {
             val minFill = trackRect.height()
@@ -197,13 +222,13 @@ object WidgetVisualRenderer {
             val fillRect = RectF(trackRect.left, trackRect.top, trackRect.left + fillWidth, trackRect.bottom)
             val startColor = when {
                 isOverLimit -> APPLE_RED_DARK
-                ratio >= 0.80f -> APPLE_GREEN
-                else -> APPLE_ORANGE
+                ratio >= 0.80f -> if (isLight) 0xFF047857.toInt() else APPLE_GREEN
+                else -> if (isLight) 0xFFD97706.toInt() else APPLE_ORANGE
             }
             val endColor = when {
                 isOverLimit -> APPLE_RED
-                ratio >= 0.80f -> APPLE_GREEN_LIGHT
-                else -> APPLE_AMBER
+                ratio >= 0.80f -> if (isLight) 0xFF10B981.toInt() else APPLE_GREEN_LIGHT
+                else -> if (isLight) 0xFFF59E0B.toInt() else APPLE_AMBER
             }
             val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
@@ -331,7 +356,8 @@ object WidgetVisualRenderer {
         steps: Int,
         goal: Int,
         isNothing: Boolean,
-        sizePx: Int = 220
+        sizePx: Int = 220,
+        isLight: Boolean = false
     ): Bitmap {
         val safeSize = sizePx.coerceAtLeast(64)
         val bitmap = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
@@ -354,7 +380,7 @@ object WidgetVisualRenderer {
             val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 1.2f
-                color = 0xFF1F1F1F.toInt()
+                color = 0xFF262626.toInt()
             }
             canvas.drawCircle(cx, cy, innerGuideR, guidePaint)
 
@@ -373,7 +399,7 @@ object WidgetVisualRenderer {
                     i < activeTicks && goalReached -> NOTHING_GREEN
                     i == activeTicks - 1 && activeTicks > 0 -> NOTHING_RED
                     i < activeTicks -> NOTHING_WHITE
-                    else -> 0xFF282828.toInt()
+                    else -> NOTHING_BORDER
                 }
                 canvas.drawLine(
                     cx + innerR * cosA,
@@ -386,15 +412,15 @@ object WidgetVisualRenderer {
             return bitmap
         }
 
-        // Apple Fitness Ring
-        val stroke = (safeSize * 0.095f).coerceAtLeast(6f)
+        // Apple / Bento / Neo Fitness Ring (borderless translucent track)
+        val stroke = (safeSize * 0.105f).coerceAtLeast(7f)
         val inset = stroke / 2f + 4f
         val oval = RectF(inset, inset, safeSize - inset, safeSize - inset)
 
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
-            color = APPLE_TRACK
+            color = if (isLight) 0x22000000 else 0x26FFFFFF
         }
         canvas.drawOval(oval, trackPaint)
 
@@ -405,13 +431,22 @@ object WidgetVisualRenderer {
                 strokeWidth = stroke
                 strokeCap = Paint.Cap.ROUND
             }
-            if (goalReached || progress >= 0.95f) {
-                arcPaint.color = APPLE_GREEN
+            if (goalReached || progress >= 0.92f) {
+                val goalColors = intArrayOf(APPLE_GREEN, APPLE_GREEN_LIGHT, APPLE_GREEN)
+                val goalStops = floatArrayOf(0f, 0.5f, 1f)
+                val sweepShader = SweepGradient(cx, cy, goalColors, goalStops)
+                val matrix = android.graphics.Matrix()
+                matrix.postRotate(-90f, cx, cy)
+                sweepShader.setLocalMatrix(matrix)
+                arcPaint.shader = sweepShader
             } else {
-                val midStop = (progress * 0.52f).coerceIn(0.02f, 0.48f)
-                val endStop = progress.coerceIn(midStop + 0.02f, 0.94f)
-                val colors = intArrayOf(APPLE_ORANGE, APPLE_AMBER, APPLE_GREEN, APPLE_ORANGE)
-                val stops = floatArrayOf(0f, midStop, endStop, 0.97f)
+                // Keep the round start-cap cleanly orange and hold green through the round end-cap
+                // so the SweepGradient only transitions back across the undrawn arc gap.
+                val p = progress.coerceIn(0.06f, 0.91f)
+                val midStop = (p * 0.50f).coerceAtLeast(0.02f)
+                val capHoldStop = (p + 0.03f).coerceAtMost(0.95f)
+                val colors = intArrayOf(APPLE_ORANGE, APPLE_AMBER, APPLE_GREEN, APPLE_GREEN, APPLE_ORANGE)
+                val stops = floatArrayOf(0f, midStop, p, capHoldStop, 0.985f)
                 val sweepShader = SweepGradient(cx, cy, colors, stops)
                 val matrix = android.graphics.Matrix()
                 matrix.postRotate(-90f, cx, cy)

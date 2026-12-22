@@ -6,20 +6,20 @@
     android:background="@drawable/widget_surface_bg"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="5dp">
+    android:padding="7dp">
 
     <!-- Quick Action Circle + Optional Nothing Signal Beacon -->
     <FrameLayout
-        android:layout_width="34dp"
-        android:layout_height="30dp">
+        android:layout_width="36dp"
+        android:layout_height="32dp">
 
         <FrameLayout
             android:id="@+id/quick_add_btn_frame"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:layout_gravity="center"
             android:background="@drawable/widget_quick_add_btn_bg"
-            android:padding="6dp">
+            android:padding="7dp">
 
             <ImageView
                 android:id="@+id/quick_add_icon"

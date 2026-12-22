@@ -6,19 +6,19 @@
     android:background="@drawable/widget_surface_bg"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="7dp">
+    android:padding="10dp">
 
-    <!-- Top / Hero Section: Stats + Mascot/Sprite + Progress -->
+    <!-- Top / Hero Section: Borderless open canvas -->
     <LinearLayout
         android:id="@+id/pet_hero_panel"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1.95"
+        android:layout_weight="1.85"
         android:background="@drawable/widget_mascot_halo_bg"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingHorizontal="7dp"
-        android:paddingVertical="4dp">
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -63,6 +63,7 @@
                     android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
+                    android:fontFeatureSettings="tnum"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="1850"
@@ -80,6 +81,7 @@
                     android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
+                    android:fontFeatureSettings="tnum"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="su 2500 kcal"
@@ -150,6 +152,7 @@
                 android:contentDescription="@string/widget_carbs_placeholder"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -193,6 +196,7 @@
                 android:contentDescription="@string/widget_protein_placeholder"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -236,6 +240,7 @@
                 android:contentDescription="@string/widget_fat_placeholder"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
