@@ -1393,16 +1393,25 @@ private fun AnimatedSettingsDialog(
         Surface(
             shape = RoundedCornerShape(AppleCornerRadiusCard),
             color = FoodLabPalette.CardElevated,
+            contentColor = Color.White,
             border = BorderStroke(1.dp, FoodLabPalette.BorderSoft),
             tonalElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(AppSpacing.Default)
+                .navigationBarsPadding()
+                .imePadding()
         ) {
             Column(
-                modifier = Modifier.padding(AppSpacing.Medium),
+                modifier = Modifier.padding(horizontal = AppSpacing.Medium, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    FoodLabSheetHandle()
+                }
                 title()
                 Column(
                     modifier = Modifier.fillMaxWidth(),

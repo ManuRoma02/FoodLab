@@ -1,9 +1,9 @@
 {
-  "versionCode": 62,
-  "versionName": "1.0.62",
+  "versionCode": 63,
+  "versionName": "1.0.63",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Home 1C-1 Fedele al Mockup**: header **frameless** con pillole giorni bianche e pallino smeraldo, chip peso smeraldo, **aura smeraldo/ciano**, anello **chronograph**, **mascotte libera** senza container, capsule macro **liquid glass**, riga **Passi** blu→verde e card pasti singole con **`+` circolari**\n• **Intera App Unificata (Critico A + B)**: design system condiviso **FoodLabSurface**, **BottomNavBar** a pillola flottante smeraldo, **`FoodLabMiniMacroPill`**, numeri italiani **`1.450`**, segmented control **bianchi/neri** uniformi, **CTA pill `999dp`** sentence-case e **sheet/dialog** Midnight `#1C1E20`\n• **Fix Semantici**: warning **streak/bilancio macro** in **ambra `#F59E0B`** (bianco solo per calorie), successo barcode e giorni raggiunti in **smeraldo `#30D158`**",
+  "changelog": "• **Animazione Live tra Schermate**: vero **HorizontalPager** a 4 pagine (**Diario · Alimenti · Progressi · Impostazioni**) con **scale 1→0.97**, **alpha 1→0.85** e **pillola smeraldo** della nav bar che segue il dito 1:1\n• **Fix Colori Bottom Sheet**: risolto il **testo nero invisibile** in **Personalizza Statistiche**, `contentColor` bianco su tutti gli sheet/dialog e **Switch** smeraldo con thumb bianco\n• **Home & Registra Peso**: tolto il ridondante `Obiettivo`, **Prese** e **Bruciate** promosse a mini-stat prominenti; **Registra peso** ridisegnato e **centrato** con pillole `±0,1 / ±0,5`; **maniglia centrale** su **tutte** le finestre a tenda",
   "releaseDate": "2026-12-23",
   "forceUpdate": false,
-  "sha256": "2f369c51912594576e9f4e825e8a1b95854a78b2c7e5cc332506d8f828621562"
+  "sha256": "1289cc2021c6cae040fa45cfd620f2c2b5f564d597de9983608b3b2aacb17d99"
 }

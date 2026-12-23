@@ -1340,18 +1340,21 @@ fun SearchScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 12.dp)
-                            else Modifier
-                        ),
+                        .navigationBarsPadding(),
                     shape = dialogShape,
-                    colors = CardDefaults.cardColors(containerColor = dialogBg),
+                    colors = CardDefaults.cardColors(containerColor = dialogBg, contentColor = Color.White),
                     border = dialogBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(AppSpacing.Default),
+                        modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                     ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.example.ui.theme.FoodLabSheetHandle()
+                        }
                         Text(
                             "Salva come combinazione",
                             style = MaterialTheme.typography.titleMedium,
@@ -1564,18 +1567,21 @@ fun SearchScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 12.dp)
-                            else Modifier
-                        ),
-                    shape = scannerShape,
-                    colors = CardDefaults.cardColors(containerColor = scannerBg),
-                    border = scannerBorder
+                        .navigationBarsPadding(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = FoodLabPalette.CardElevated, contentColor = Color.White),
+                    border = BorderStroke(1.dp, FoodLabPalette.BorderSoft)
                 ) {
                     Column(
-                        modifier = Modifier.padding(AppSpacing.Default),
+                        modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                     ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.example.ui.theme.FoodLabSheetHandle()
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1696,9 +1702,15 @@ fun SearchScreen(
         ModalBottomSheet(
             onDismissRequest = { showMediaSourcePicker = false },
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RoundedCornerShape(topStart = if (isNothing) 16.dp else 24.dp, topEnd = if (isNothing) 16.dp else 24.dp),
-            containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
-            scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor
+            shape = RoundedCornerShape(topStart = if (isNothing) 16.dp else 28.dp, topEnd = if (isNothing) 16.dp else 28.dp),
+            containerColor = if (isNothing) NothingSurface else FoodLabPalette.CardElevated,
+            contentColor = if (isNothing) NothingTextDisplay else Color.White,
+            scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor,
+            dragHandle = {
+                Box(modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+                    com.example.ui.theme.FoodLabSheetHandle()
+                }
+            }
         ) {
             Column(
                 modifier = Modifier

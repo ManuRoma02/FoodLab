@@ -8,7 +8,13 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.snapshotFlow
+import kotlin.math.abs
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -361,121 +367,64 @@ class MainActivity : ComponentActivity() {
                             Routes.Settings
                         )
                     }
-                    val navigateToTopLevel: (String) -> Unit = remember(navController) {
-                        { route ->
-                            navController.navigate(route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    }
+                    val tabPagerState = rememberPagerState(initialPage = 0, pageCount = { topLevelRoutes.size })
                     val coroutineScope = rememberCoroutineScope()
-                    val dragAnimatable = remember { Animatable(0f) }
+                    val lastSettledTab = remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
-                    LaunchedEffect(currentRoute) {
-                        if (dragAnimatable.value != 0f) {
-                            dragAnimatable.snapTo(0f)
+                    LaunchedEffect(tabPagerState) {
+                        snapshotFlow { tabPagerState.settledPage }.collect { settled ->
+                            if (settled != lastSettledTab.intValue) {
+                                lastSettledTab.intValue = settled
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                soundManager.playSound("click")
+                            }
                         }
                     }
 
-                    val canSwipeScreens = currentRoute != null && currentRoute != Routes.Dashboard && isTopLevelRoute(currentRoute)
-                    val swipeModifier = if (canSwipeScreens) {
-                        Modifier
-                            .graphicsLayer {
-                                translationX = dragAnimatable.value
+                    BackHandler(enabled = currentRoute == Routes.Dashboard && tabPagerState.currentPage > 0) {
+                        coroutineScope.launch {
+                            if (motionAllowed) {
+                                tabPagerState.animateScrollToPage(0, animationSpec = AppleSprings.DefaultFloat)
+                            } else {
+                                tabPagerState.scrollToPage(0)
                             }
-                            .pointerInput(currentRoute, isNothingOs, motionAllowed) {
-                                val thresholdPx = with(density) { 56.dp.toPx() }
-                                val edgeMarginPx = with(density) { 32.dp.toPx() }
-                                val flingVelocityThresholdPx = with(density) { 400.dp.toPx() }
-                                val screenWidthPx = size.width.toFloat()
-                                val exitTween = tween<Float>(
-                                    durationMillis = if (isNothingOs) 80 else 100,
-                                    easing = AppleSprings.EaseOut
-                                )
-                                val snapBackSpec = if (isNothingOs) {
-                                    AppleSprings.nothingEnterTween<Float>(120)
-                                } else {
-                                    AppleSprings.SnappyFloat
-                                }
-                                val velocityTracker = VelocityTracker()
-                                var ignoreEdgeDrag = false
-                                detectHorizontalDragGestures(
-                                    onDragStart = { startOffset ->
-                                        ignoreEdgeDrag = startOffset.x < edgeMarginPx || startOffset.x > (screenWidthPx - edgeMarginPx)
-                                        velocityTracker.resetTracking()
-                                    },
-                                    onDragEnd = {
-                                        if (ignoreEdgeDrag) {
-                                            ignoreEdgeDrag = false
-                                            return@detectHorizontalDragGestures
-                                        }
-                                        val currentIdx = getRouteIndex(currentRoute)
-                                        val offset = dragAnimatable.value
-                                        val velocityX = velocityTracker.calculateVelocity().x
-                                        val shouldGoPrev = (offset > thresholdPx || (velocityX > flingVelocityThresholdPx && offset > 0f)) && currentIdx > 0
-                                        val shouldGoNext = (offset < -thresholdPx || (velocityX < -flingVelocityThresholdPx && offset < 0f)) && currentIdx < topLevelRoutes.size - 1
-                                        if (shouldGoPrev) {
-                                            // Swiped right -> let NavHost execute a single clean directional transition
-                                            soundManager.playSound("click")
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                dragAnimatable.snapTo(0f)
-                                            }
-                                            navigateToTopLevel(topLevelRoutes[currentIdx - 1])
-                                        } else if (shouldGoNext) {
-                                            // Swiped left -> let NavHost execute a single clean directional transition
-                                            soundManager.playSound("click")
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                dragAnimatable.snapTo(0f)
-                                            }
-                                            navigateToTopLevel(topLevelRoutes[currentIdx + 1])
-                                        } else {
-                                            coroutineScope.launch {
-                                                if (motionAllowed) {
-                                                    dragAnimatable.animateTo(0f, snapBackSpec, initialVelocity = velocityX)
-                                                } else {
-                                                    dragAnimatable.snapTo(0f)
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onDragCancel = {
-                                        ignoreEdgeDrag = false
-                                        velocityTracker.resetTracking()
-                                        coroutineScope.launch {
-                                            if (motionAllowed) {
-                                                dragAnimatable.animateTo(0f, snapBackSpec)
-                                            } else {
-                                                dragAnimatable.snapTo(0f)
-                                            }
-                                        }
-                                    },
-                                    onHorizontalDrag = { change, dragAmount ->
-                                        if (ignoreEdgeDrag) return@detectHorizontalDragGestures
-                                        change.consume()
-                                        velocityTracker.addPointerInputChange(change)
-                                        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                            val currentIdx = getRouteIndex(currentRoute)
-                                            val newOffset = dragAnimatable.value + dragAmount
-                                            val maxStretchPx = with(density) { 64.dp.toPx() }
-                                            val resistancePx = with(density) { 150.dp.toPx() }
-                                            // Asymptotic rubber-band resistance at boundaries
-                                            val resistedOffset = when {
-                                                currentIdx == 0 && newOffset > 0 -> AppleSprings.rubberBand(newOffset, maxStretch = maxStretchPx, resistance = resistancePx)
-                                                currentIdx == topLevelRoutes.size - 1 && newOffset < 0 -> AppleSprings.rubberBand(newOffset, maxStretch = maxStretchPx, resistance = resistancePx)
-                                                else -> newOffset
-                                            }
-                                            dragAnimatable.snapTo(resistedOffset)
-                                        }
-                                    }
-                                )
-                            }
-                    } else {
-                        Modifier
+                        }
                     }
+
+                    val navigateToTopLevel: (String) -> Unit = remember(navController, tabPagerState, motionAllowed) {
+                        { route ->
+                            val targetIdx = getRouteIndex(route).coerceIn(0, topLevelRoutes.lastIndex)
+                            if (navController.currentDestination?.route != Routes.Dashboard) {
+                                navController.popBackStack(Routes.Dashboard, inclusive = false)
+                                coroutineScope.launch {
+                                    tabPagerState.scrollToPage(targetIdx)
+                                }
+                            } else if (tabPagerState.currentPage != targetIdx) {
+                                coroutineScope.launch {
+                                    if (motionAllowed) {
+                                        tabPagerState.animateScrollToPage(
+                                            targetIdx,
+                                            animationSpec = AppleSprings.DefaultFloat
+                                        )
+                                    } else {
+                                        tabPagerState.scrollToPage(targetIdx)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val activeNavRoute = if (currentRoute == Routes.Dashboard) {
+                        topLevelRoutes.getOrElse(tabPagerState.currentPage) { Routes.Dashboard }
+                    } else {
+                        currentRoute
+                    }
+                    val livePageFraction: Float? = if (currentRoute == Routes.Dashboard) {
+                        (tabPagerState.currentPage + tabPagerState.currentPageOffsetFraction).coerceIn(0f, (topLevelRoutes.size - 1).toFloat())
+                    } else {
+                        null
+                    }
+                    val swipeModifier = Modifier
 
                     var isAppReady by rememberSaveable { mutableStateOf(hasCompletedOnboarding || hasShownInitialLoading) }
 
@@ -486,7 +435,7 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxSize()
                                     .background(MaterialTheme.colorScheme.background)
                             ) {
-                                FoodLabNavigationRail(navController = navController, currentRoute = currentRoute)
+                                FoodLabNavigationRail(navController = navController, currentRoute = activeNavRoute)
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -499,6 +448,7 @@ class MainActivity : ComponentActivity() {
                                         dashboardViewModel = dashboardViewModel,
                                         foodSearchViewModel = foodSearchViewModel,
                                         pedometerViewModel = pedometerViewModel,
+                                        tabPagerState = tabPagerState,
                                         currentDate = currentDate,
                                         onDateChange = { currentDateState.value = it },
                                         hasCompletedOnboarding = hasCompletedOnboarding,
@@ -518,6 +468,7 @@ class MainActivity : ComponentActivity() {
                                     dashboardViewModel = dashboardViewModel,
                                     foodSearchViewModel = foodSearchViewModel,
                                     pedometerViewModel = pedometerViewModel,
+                                    tabPagerState = tabPagerState,
                                     currentDate = currentDate,
                                     onDateChange = { currentDateState.value = it },
                                     hasCompletedOnboarding = hasCompletedOnboarding,
@@ -528,8 +479,9 @@ class MainActivity : ComponentActivity() {
                                 )
                                 if (showBottomBar && !isWideScreen) {
                                     BottomNavBar(
-                                        currentRoute = currentRoute,
+                                        currentRoute = activeNavRoute,
                                         onNavigateToRoute = navigateToTopLevel,
+                                        selectedPageFraction = livePageFraction,
                                         modifier = Modifier.align(Alignment.BottomCenter)
                                     )
                                 }
@@ -557,6 +509,7 @@ private fun FoodLabNavHost(
     dashboardViewModel: DashboardViewModel,
     foodSearchViewModel: FoodSearchViewModel,
     pedometerViewModel: com.example.ui.PedometerViewModel,
+    tabPagerState: PagerState,
     currentDate: String,
     onDateChange: (String) -> Unit,
     hasCompletedOnboarding: Boolean,
@@ -564,6 +517,7 @@ private fun FoodLabNavHost(
     modifier: Modifier = Modifier
 ) {
     val isNothingOs = MaterialTheme.isNothingOs
+    val pagerScope = rememberCoroutineScope()
     val initialStartDestination = remember {
         if (hasCompletedOnboarding) Routes.Dashboard else Routes.Onboarding
     }
@@ -688,13 +642,63 @@ private fun FoodLabNavHost(
             )
         }
         composable(Routes.Dashboard) {
-            DashboardScreen(
-                viewModel = dashboardViewModel,
-                pedometerViewModel = pedometerViewModel,
-                currentDate = currentDate,
-                onDateChange = onDateChange,
-                onNavigateToSearch = { mealType -> navController.navigate(Routes.createSearchRoute(mealType)) }
-            )
+            HorizontalPager(
+                state = tabPagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            if (motionAllowed) {
+                                val pageOffset = ((tabPagerState.currentPage - page) + tabPagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                                val absOffset = abs(pageOffset)
+                                val pageScale = 1f - (absOffset * 0.03f)
+                                scaleX = pageScale
+                                scaleY = pageScale
+                                alpha = 1f - (absOffset * 0.15f)
+                            }
+                        }
+                ) {
+                    when (page) {
+                        0 -> DashboardScreen(
+                            viewModel = dashboardViewModel,
+                            pedometerViewModel = pedometerViewModel,
+                            currentDate = currentDate,
+                            onDateChange = onDateChange,
+                            onNavigateToSearch = { mealType -> navController.navigate(Routes.createSearchRoute(mealType)) }
+                        )
+                        1 -> FoodsDatabaseScreen(
+                            viewModel = foodSearchViewModel,
+                            onNavigateToCreateFood = { navController.navigate(Routes.CreateFood) },
+                            onNavigateToCreateRecipe = { navController.navigate(Routes.CreateRecipe) },
+                            onNavigateToRecipes = { navController.navigate(Routes.Recipes) },
+                            onFoodSelected = { foodId ->
+                                navController.navigate(Routes.createFoodsDatabaseDetailRoute(foodId))
+                            }
+                        )
+                        2 -> AnalyticsScreen(
+                            onNavigateBack = {
+                                pagerScope.launch {
+                                    if (motionAllowed) {
+                                        tabPagerState.animateScrollToPage(0, animationSpec = AppleSprings.DefaultFloat)
+                                    } else {
+                                        tabPagerState.scrollToPage(0)
+                                    }
+                                }
+                            }
+                        )
+                        else -> {
+                            val settingsViewModel: SettingsViewModel = viewModel()
+                            SettingsScreen(
+                                viewModel = settingsViewModel,
+                                onNavigateToOnboarding = { navController.navigate(Routes.Onboarding) }
+                            )
+                        }
+                    }
+                }
+            }
         }
         composable(
             route = Routes.Search,

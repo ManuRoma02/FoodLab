@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.theme.FoodLabPalette
+import com.example.ui.theme.FoodLabSheetHandle
 import com.example.ui.theme.FoodLabMacroCapsule
 import com.example.ui.theme.FoodLabCircleAddButton
 import com.example.ui.theme.tintedSurfaceColor
@@ -2674,24 +2675,100 @@ fun UnifiedHeroHeader(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Obiettivo ${formatItalianInt(targetCalories)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp).tabular,
-                        color = Color(0xFFB4B8BC)
-                    )
-                    Text(
-                        text = "Prese ${formatItalianInt(loggedCalories)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp).tabular,
-                        color = Color(0xFFB4B8BC)
-                    )
-                    Text(
-                        text = "Bruciate ${formatItalianInt(burnedCalories)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp).tabular,
-                        color = Color(0xFFB4B8BC)
-                    )
+                    // Prese (prominent mini-stat, replacing redundant Obiettivo)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Prese",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = Color(0xFFB4B8BC)
+                            )
+                            Text(
+                                text = "${formatItalianInt(loggedCalories)} kcal",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                ).tabular,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(FoodLabPalette.Blue.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = FoodLabPalette.Blue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+
+                    // Bruciate (prominent mini-stat)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(FoodLabPalette.CarbsAmber.copy(alpha = 0.10f))
+                            .border(1.dp, FoodLabPalette.CarbsAmber.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Bruciate",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = Color(0xFFE8CFA0)
+                            )
+                            Text(
+                                text = "${formatItalianInt(burnedCalories)} kcal",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                ).tabular,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(FoodLabPalette.CarbsAmber.copy(alpha = 0.20f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = FoodLabPalette.CarbsAmber,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -3796,20 +3873,23 @@ fun MonthlyStreakDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (isNeo) Modifier.neoHardShadow(offset = 5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = dialogOuterRadius)
-                    else Modifier
-                )
+                .navigationBarsPadding()
                 .border(dialogBorder.width, dialogBorder.brush, dialogShape),
             shape = dialogShape,
-            colors = CardDefaults.cardColors(containerColor = dialogBg)
+            colors = CardDefaults.cardColors(containerColor = FoodLabPalette.CardElevated, contentColor = Color.White)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(AppSpacing.Default),
+                    .padding(horizontal = AppSpacing.Default, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    FoodLabSheetHandle()
+                }
                 // 1. Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -4224,18 +4304,19 @@ fun MonthlyStreakDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .clip(confirmShape)
-                        .background(if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .then(
-                            when {
-                                isNothing -> Modifier.border(1.dp, NothingBorderVisible, confirmShape)
-                                isNeo -> Modifier.border(2.dp, MaterialTheme.colorScheme.outline, confirmShape)
-                                else -> Modifier
-                            }
-                        )
-                        .padding(AppSpacing.Medium),
+                        .background(FoodLabPalette.CardElevated)
+                        .border(1.dp, FoodLabPalette.BorderSoft, confirmShape)
+                        .padding(horizontal = AppSpacing.Medium, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                 ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FoodLabSheetHandle()
+                    }
                     Text(
                         text = "Svuotare giornata?",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),

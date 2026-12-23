@@ -463,7 +463,7 @@ fun AnalyticsScreen(
                         Icon(
                             imageVector = Icons.Default.MonitorWeight,
                             contentDescription = "Registra Peso",
-                            tint = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary,
+                            tint = if (isBento) BentoBerryPink else FoodLabPalette.Emerald,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -488,7 +488,7 @@ fun AnalyticsScreen(
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = "Personalizza",
-                            tint = if (isBento) BentoCocoa else MaterialTheme.colorScheme.primary,
+                            tint = if (isBento) BentoCocoa else Color.White,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1638,6 +1638,7 @@ private fun CustomizationBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = if (isNothing) NothingSurface else FoodLabPalette.CardElevated,
+        contentColor = if (isNothing) NothingTextDisplay else Color.White,
         scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = {
@@ -1708,7 +1709,8 @@ private fun CustomizationBottomSheet(
                 ) {
                     Text(
                         if (isNothing) label.uppercase() else label,
-                        style = if (isNothing) NothingTypeScale.Label.copy(color = NothingTextDisplay) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                        style = if (isNothing) NothingTypeScale.Label.copy(color = NothingTextDisplay) else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (isNothing) NothingTextDisplay else Color.White
                     )
                     if (isNothing) {
                         NothingSwitch(
@@ -1719,7 +1721,13 @@ private fun CustomizationBottomSheet(
                         Switch(
                             checked = checked,
                             onCheckedChange = null,
-                            colors = SwitchDefaults.colors(checkedTrackColor = FoodLabPalette.Emerald),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = FoodLabPalette.Emerald,
+                                uncheckedThumbColor = Color(0xFFD1D1D6),
+                                uncheckedTrackColor = Color(0xFF2C2C2E),
+                                uncheckedBorderColor = Color.White.copy(alpha = 0.16f)
+                            ),
                             modifier = Modifier.defaultMinSize(minWidth = AppSpacing.Macro, minHeight = AppSpacing.Macro)
                         )
                     }

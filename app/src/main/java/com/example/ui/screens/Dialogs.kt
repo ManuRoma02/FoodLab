@@ -67,6 +67,8 @@ import com.example.ui.theme.BentoSurface
 import com.example.ui.theme.BentoSurfaceContainerHigh
 import com.example.ui.theme.FoodLabMiniMacroPill
 import com.example.ui.theme.FoodLabPalette
+import com.example.ui.theme.FoodLabSheetHandle
+import com.example.ui.theme.tintedSurfaceColor
 import com.example.ui.theme.NeoBrutalSurface
 import com.example.ui.theme.NeoBrutalSurfaceContainerHigh
 import com.example.ui.theme.NothingBlack
@@ -194,9 +196,21 @@ private fun DialogCardSurface(
             .then(elevationModifier),
         shape = shape,
         color = containerColor,
-        border = border,
-        content = content
-    )
+        contentColor = Color.White,
+        border = border
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                FoodLabSheetHandle()
+            }
+            content()
+        }
+    }
 }
 
 @Composable
@@ -578,49 +592,150 @@ fun LogWeightDialog(
     val innerRadius = dialogInnerRadius()
     CurtainModalOverlay(
         onDismissRequest = onDismiss,
-        fromBottom = true
+        fromBottom = true,
+        contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
+        fun adjustWeight(delta: Float) {
+            val base = parsedWeight ?: 70f
+            val updated = (base + delta).coerceIn(20f, 400f)
+            newWeight = String.format(java.util.Locale.US, "%.1f", updated)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+
         DialogCardSurface(
             modifier = Modifier
-                .padding(AppSpacing.Default)
-                .imePadding()
+                .padding(horizontal = AppSpacing.Tight)
+                .imePadding(),
+            accentColor = FoodLabPalette.Emerald
         ) {
             Column(
-                modifier = Modifier.padding(AppSpacing.Medium),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    "REGISTRA PESO",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                OutlinedTextField(
-                    value = newWeight,
-                    onValueChange = { newValue ->
-                        val normalized = newValue.replace(',', '.').take(6)
-                        if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
-                            newWeight = normalized
-                        }
-                    },
-                    label = { Text("PESO") },
-                    suffix = { Text("kg", style = LocalTextStyle.current.tabular) },
-                    textStyle = LocalTextStyle.current.tabular,
-                    isError = showWeightError,
-                    supportingText = {
-                        Text(if (showWeightError) "Inserisci un valore tra 20 e 400 kg" else "Intervallo consentito: 20–400 kg")
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submitWeight() }),
-                    singleLine = true,
-                    shape = RoundedCornerShape(innerRadius),
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Registra peso",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color.White
+                    )
+                    Text(
+                        text = if (showWeightError) "Inserisci un valore tra 20 e 400 kg" else "Aggiorna il tuo peso giornaliero",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (showWeightError) MaterialTheme.colorScheme.error else FoodLabPalette.TextMuted
+                    )
+                }
+
+                // Prominent centered tabular weight input card
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
-                        .onFocusChanged { handleFocusChange(it.isFocused) }
-                )
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(FoodLabPalette.CardLow)
+                        .border(
+                            1.dp,
+                            when {
+                                showWeightError -> MaterialTheme.colorScheme.error
+                                isFocused -> FoodLabPalette.Emerald.copy(alpha = 0.65f)
+                                else -> Color.White.copy(alpha = 0.08f)
+                            },
+                            RoundedCornerShape(20.dp)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newWeight,
+                        onValueChange = { newValue ->
+                            val normalized = newValue.replace(',', '.').take(6)
+                            if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
+                                newWeight = normalized
+                            }
+                        },
+                        placeholder = {
+                            Text(
+                                "70.0",
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ).tabular,
+                                color = Color.White.copy(alpha = 0.25f)
+                            )
+                        },
+                        suffix = {
+                            Text(
+                                "kg",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = FoodLabPalette.Emerald
+                            )
+                        },
+                        textStyle = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        ).tabular,
+                        isError = showWeightError,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            errorBorderColor = Color.Transparent,
+                            cursorColor = FoodLabPalette.Emerald,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        ),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submitWeight() }),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
+                            .onFocusChanged { handleFocusChange(it.isFocused) }
+                    )
+                }
+
+                // Quick fine-tune pills
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(-0.5f to "−0,5", -0.1f to "−0,1", 0.1f to "+0,1", 0.5f to "+0,5").forEach { (delta, label) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 44.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    if (delta > 0f) tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.14f)
+                                    else FoodLabPalette.CardLow
+                                )
+                                .border(
+                                    1.dp,
+                                    if (delta > 0f) FoodLabPalette.Emerald.copy(alpha = 0.28f)
+                                    else Color.White.copy(alpha = 0.08f),
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .applePressEffect(pressedScale = 0.95f) { adjustWeight(delta) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ).tabular,
+                                color = if (delta > 0f) FoodLabPalette.Emerald else Color.White
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
                         onClick = {
@@ -628,30 +743,30 @@ fun LogWeightDialog(
                             dismissWithAnimation()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = dialogInnerSurfaceColor(),
-                            contentColor = dialogTextSecondaryColor()
+                            containerColor = FoodLabPalette.CardLow,
+                            contentColor = FoodLabPalette.TextMuted
                         ),
                         modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .weight(0.8f)
+                            .defaultMinSize(minHeight = 50.dp)
                             .applePressEffect(pressedScale = 0.97f),
                         shape = RoundedCornerShape(999.dp)
                     ) {
-                        Text("Annulla")
+                        Text("Annulla", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                     }
                     Button(
                         onClick = { submitWeight() },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = FoodLabPalette.Emerald,
+                            contentColor = Color.Black
                         ),
                         modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                            .weight(1.2f)
+                            .defaultMinSize(minHeight = 50.dp)
                             .applePressEffect(pressedScale = 0.97f),
                         shape = RoundedCornerShape(999.dp)
                     ) {
-                        Text("Salva peso", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("Salva peso", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                     }
                 }
             }

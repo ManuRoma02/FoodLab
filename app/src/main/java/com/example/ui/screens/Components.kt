@@ -104,7 +104,8 @@ import com.example.ui.theme.tabular
 fun BottomNavBar(
     currentRoute: String?,
     onNavigateToRoute: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedPageFraction: Float? = null
 ) {
     val soundManager = LocalSoundManager.current
     val isNeo = MaterialTheme.isNeoBrutalist
@@ -223,7 +224,8 @@ fun BottomNavBar(
                         .fillMaxWidth(0.25f)
                         .height(48.dp)
                         .graphicsLayer {
-                            translationX = animatedIndexState.value * (containerWidthPx / 4f)
+                            val liveIdx = selectedPageFraction ?: animatedIndexState.value
+                            translationX = liveIdx * (containerWidthPx / 4f)
                         }
                         .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Micro),
                     contentAlignment = Alignment.Center

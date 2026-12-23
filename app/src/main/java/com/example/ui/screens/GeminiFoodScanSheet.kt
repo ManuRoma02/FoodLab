@@ -126,6 +126,7 @@ fun GeminiFoodScanSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
+        contentColor = if (isNothing) NothingTextDisplay else Color.White,
         scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = {
