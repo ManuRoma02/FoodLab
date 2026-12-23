@@ -45,41 +45,21 @@ object WidgetVisualRenderer {
         }
     }
 
-    internal fun resolveThemeSkin(context: Context): ThemeSkin = try {
-        PreferencesManager.getInstance(context).themeSkin.value
-    } catch (_: Exception) {
-        ThemeSkin.ORIGINAL
-    }
+    internal fun resolveThemeSkin(@Suppress("UNUSED_PARAMETER") context: Context): ThemeSkin =
+        ThemeSkin.RETRO_DARK
 
-    internal fun isNothingSkin(context: Context): Boolean =
-        resolveThemeSkin(context) == ThemeSkin.NOTHING_OS
+    internal fun isNothingSkin(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = false
 
-    internal fun bgResForSkin(skin: ThemeSkin): Int = when (skin) {
-        ThemeSkin.NOTHING_OS -> com.example.R.drawable.widget_nothing_bg
-        ThemeSkin.NEO_BRUTALISM -> com.example.R.drawable.widget_neo_bg
-        ThemeSkin.BENTO_CRAFT -> com.example.R.drawable.widget_bento_bg
-        else -> com.example.R.drawable.widget_surface_bg
-    }
+    internal fun bgResForSkin(@Suppress("UNUSED_PARAMETER") skin: ThemeSkin): Int =
+        com.example.R.drawable.widget_surface_bg
 
-    internal fun heroTextColor(skin: ThemeSkin, isOverTarget: Boolean = false): Int = when {
-        isOverTarget && skin == ThemeSkin.NOTHING_OS -> 0xFFEE383F.toInt()
-        isOverTarget && skin == ThemeSkin.NEO_BRUTALISM -> 0xFFE11D48.toInt()
-        isOverTarget && skin == ThemeSkin.BENTO_CRAFT -> 0xFFDC2626.toInt()
-        isOverTarget -> 0xFFFF453A.toInt()
-        skin == ThemeSkin.NEO_BRUTALISM -> 0xFF000000.toInt()
-        skin == ThemeSkin.BENTO_CRAFT -> 0xFF382218.toInt()
-        else -> 0xFFFFFFFF.toInt()
-    }
+    internal fun heroTextColor(@Suppress("UNUSED_PARAMETER") skin: ThemeSkin, isOverTarget: Boolean = false): Int =
+        if (isOverTarget) 0xFFFF453A.toInt() else 0xFFFFFFFF.toInt()
 
-    internal fun mutedTextColor(skin: ThemeSkin): Int = when (skin) {
-        ThemeSkin.NOTHING_OS -> 0xFF999999.toInt()
-        ThemeSkin.NEO_BRUTALISM -> 0xFF404040.toInt()
-        ThemeSkin.BENTO_CRAFT -> 0xFF6B4D40.toInt()
-        else -> 0xFF9A9AA2.toInt()
-    }
+    internal fun mutedTextColor(@Suppress("UNUSED_PARAMETER") skin: ThemeSkin): Int =
+        0xFF9A9AA2.toInt()
 
-    internal fun isLightSkin(skin: ThemeSkin): Boolean =
-        skin == ThemeSkin.NEO_BRUTALISM || skin == ThemeSkin.BENTO_CRAFT
+    internal fun isLightSkin(@Suppress("UNUSED_PARAMETER") skin: ThemeSkin): Boolean = false
 
     internal fun styledText(text: String, isNothing: Boolean): CharSequence {
         if (!isNothing || text.isEmpty()) return text
@@ -222,13 +202,13 @@ object WidgetVisualRenderer {
             val fillRect = RectF(trackRect.left, trackRect.top, trackRect.left + fillWidth, trackRect.bottom)
             val startColor = when {
                 isOverLimit -> APPLE_RED_DARK
-                ratio >= 0.80f -> if (isLight) 0xFF047857.toInt() else APPLE_GREEN
-                else -> if (isLight) 0xFFD97706.toInt() else APPLE_ORANGE
+                ratio >= 0.80f -> APPLE_GREEN
+                else -> 0xFFE4E4E7.toInt()
             }
             val endColor = when {
                 isOverLimit -> APPLE_RED
-                ratio >= 0.80f -> if (isLight) 0xFF10B981.toInt() else APPLE_GREEN_LIGHT
-                else -> if (isLight) 0xFFF59E0B.toInt() else APPLE_AMBER
+                ratio >= 0.80f -> APPLE_GREEN_LIGHT
+                else -> 0xFFFFFFFF.toInt()
             }
             val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL

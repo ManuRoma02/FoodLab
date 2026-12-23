@@ -283,25 +283,9 @@ val NothingColorScheme = darkColorScheme(
     outlineVariant = NothingBorder
 )
 
-fun themePreviewColor(skin: ThemeSkin): Color {
-    return when (skin) {
-        ThemeSkin.ORIGINAL -> Color(0xFFFF9500)
-        ThemeSkin.RETRO_DARK -> AppleBlue
-        ThemeSkin.NEO_BRUTALISM -> NeoBrutalAmber
-        ThemeSkin.BENTO_CRAFT -> BentoBerryPink
-        ThemeSkin.NOTHING_OS -> NothingRed
-    }
-}
+fun themePreviewColor(@Suppress("UNUSED_PARAMETER") skin: ThemeSkin): Color = AppleBlue
 
-fun colorSchemeForSkin(skin: ThemeSkin): ColorScheme {
-    return when (skin) {
-        ThemeSkin.ORIGINAL -> OriginalColorScheme
-        ThemeSkin.RETRO_DARK -> RetroDarkColorScheme
-        ThemeSkin.NEO_BRUTALISM -> NeoBrutalismColorScheme
-        ThemeSkin.BENTO_CRAFT -> BentoCraftColorScheme
-        ThemeSkin.NOTHING_OS -> NothingColorScheme
-    }
-}
+fun colorSchemeForSkin(@Suppress("UNUSED_PARAMETER") skin: ThemeSkin): ColorScheme = RetroDarkColorScheme
 
 data class MacroColors(
     val calories: Color,
@@ -310,43 +294,15 @@ data class MacroColors(
     val fat: Color
 )
 
-fun macroColorsForSkin(skin: ThemeSkin): MacroColors {
-    return when (skin) {
-        ThemeSkin.ORIGINAL -> MacroColors(
-            calories = Color(0xFFFF9500),
-            carbs = Color(0xFFF59E0B),
-            protein = Color(0xFF22C55E),
-            fat = Color(0xFF06B6D4)
-        )
-        ThemeSkin.RETRO_DARK -> MacroColors(
-            calories = AppleOrange,
-            carbs = Color(0xFFF59E0B),
-            protein = Color(0xFF22C55E),
-            fat = Color(0xFF06B6D4)
-        )
-        ThemeSkin.NEO_BRUTALISM -> MacroColors(
-            calories = NeoBrutalCoral,
-            carbs = Color(0xFFD97706),    // Rich amber ochre with high contrast on light canvas
-            protein = NeoBrutalMint,
-            fat = NeoBrutalCyan
-        )
-        ThemeSkin.BENTO_CRAFT -> MacroColors(
-            calories = BentoBerryPink,
-            carbs = Color(0xFFB45309),    // Golden honey biscuit (4.9:1 on #FFFDF9)
-            protein = Color(0xFF15803D),  // Matcha green (5.1:1 on #FFFDF9)
-            fat = Color(0xFF0369A1)       // Blueberry sky (5.8:1 on #FFFDF9)
-        )
-        ThemeSkin.NOTHING_OS -> MacroColors(
-            calories = NothingTextDisplay,   // 100% Display White (21:1)
-            carbs = Color(0xFFB3B3B3),       // ~70% Monochrome step (9.7:1 on #000)
-            protein = NothingSuccess,        // Status Green (#4A9E5C) for primary protein target clarity
-            fat = NothingTextSecondary       // ~60% Secondary Gray (#999999, 6.3:1 on #000)
-        )
-    }
-}
+fun macroColorsForSkin(@Suppress("UNUSED_PARAMETER") skin: ThemeSkin): MacroColors = MacroColors(
+    calories = Color(0xFFFFFFFF),   // Pure white calories on Midnight OLED (21:1)
+    carbs = Color(0xFFF59E0B),
+    protein = Color(0xFF22C55E),
+    fat = Color(0xFF06B6D4)
+)
 
 val LocalMacroColors = staticCompositionLocalOf {
-    macroColorsForSkin(ThemeSkin.ORIGINAL)
+    macroColorsForSkin(ThemeSkin.RETRO_DARK)
 }
 
 val MaterialTheme.macroColors: MacroColors

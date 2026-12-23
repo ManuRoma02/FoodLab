@@ -36,7 +36,6 @@
             android:layout_height="5dp"
             android:layout_gravity="top|end"
             android:contentDescription="@null"
-            android:src="@drawable/widget_nothing_dot_red"
             android:visibility="gone" />
     </FrameLayout>
 

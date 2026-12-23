@@ -115,44 +115,22 @@ private fun dailyPercentageOf(consumed: Int, target: Int): Int {
 
 internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_daily_calories)
-    val skin = WidgetVisualRenderer.resolveThemeSkin(context)
-    val isNothing = skin == com.example.util.ThemeSkin.NOTHING_OS
-    val isNeo = skin == com.example.util.ThemeSkin.NEO_BRUTALISM
-    val isBento = skin == com.example.util.ThemeSkin.BENTO_CRAFT
-    val isLight = WidgetVisualRenderer.isLightSkin(skin)
+    val skin = com.example.util.ThemeSkin.RETRO_DARK
+    val isNothing = false
+    val isLight = false
     val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
 
-    views.setInt(R.id.widget_container, "setBackgroundResource", WidgetVisualRenderer.bgResForSkin(skin))
-    views.setInt(
-        R.id.daily_hero_panel,
-        "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_panel_bg else R.drawable.widget_mascot_halo_bg
-    )
-    views.setViewVisibility(
-        R.id.daily_status_dot,
-        if (isNothing) android.view.View.VISIBLE else android.view.View.GONE
-    )
+    views.setInt(R.id.widget_container, "setBackgroundResource", R.drawable.widget_surface_bg)
+    views.setInt(R.id.daily_hero_panel, "setBackgroundResource", R.drawable.widget_mascot_halo_bg)
+    views.setViewVisibility(R.id.daily_status_dot, android.view.View.GONE)
     val mutedColor = WidgetVisualRenderer.mutedTextColor(skin)
-    views.setTextViewText(R.id.daily_label_text, WidgetVisualRenderer.styledText("CALORIE", isNothing))
+    views.setTextViewText(R.id.daily_label_text, "CALORIE")
     views.setTextColor(R.id.daily_label_text, mutedColor)
 
-    views.setInt(
-        R.id.btn_add_food,
-        "setBackgroundResource",
-        when {
-            isNothing -> R.drawable.widget_nothing_pill_white_bg
-            isNeo -> R.drawable.widget_neo_cta_bg
-            isBento -> R.drawable.widget_bento_cta_bg
-            else -> R.drawable.widget_cta_bg
-        }
-    )
-    val ctaColor = when {
-        isNothing || isNeo -> 0xFF000000.toInt()
-        isBento -> 0xFFFFFFFF.toInt()
-        else -> 0xFF4ADE80.toInt()
-    }
+    views.setInt(R.id.btn_add_food, "setBackgroundResource", R.drawable.widget_cta_bg)
+    val ctaColor = 0xFF4ADE80.toInt()
     views.setInt(R.id.btn_add_food_icon, "setColorFilter", ctaColor)
-    views.setTextViewText(R.id.btn_add_food_text, WidgetVisualRenderer.styledText("AGGIUNGI", isNothing))
+    views.setTextViewText(R.id.btn_add_food_text, "AGGIUNGI")
     views.setTextColor(R.id.btn_add_food_text, ctaColor)
     
     // Clicking the widget container opens Home (Dashboard)

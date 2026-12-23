@@ -1,9 +1,9 @@
 {
-  "versionCode": 60,
-  "versionName": "1.0.60",
+  "versionCode": 61,
+  "versionName": "1.0.61",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Fix Scanner Codice a Barre**: unwrap del context ad **Activity** e **prefetch/download automatico** del modulo **barcode_ui** tramite **ModuleInstallClient** (Google Play Services)\n• **Diagnostica Errori Reali**: mostrati i codici **ML Kit** effettivi (modulo in download, permesso fotocamera, Play Services obsoleto, scanner già aperto) al posto del messaggio generico\n• **Protezione R8 Release**: aggiunte regole **-keep** esplicite per **Code Scanner** e **ModuleInstall** in **proguard-rules.pro**",
-  "releaseDate": "2026-12-22",
+  "changelog": "• **Nuova Home Midnight**: Hero a 3 zone con anello **chronograph** bianco, calorie **`#FFFFFF`** e **mascotte libera** senza container\n• **Capsule Macro & Passi**: 3 tile **flat-tinted** (**Proteine**, **Carboidrati**, **Grassi**) + barra **Passi** snella con press **0.97f**\n• **Solo Tema Midnight (-0.30 MiB)**: rimossi i temi extra, font **Nothing** e drawable widget inutilizzati; card pasti con tint semantico leggero",
+  "releaseDate": "2026-12-23",
   "forceUpdate": false,
-  "sha256": "3c99bdce58c29dbfb498daa857584ae4b70b5ab3667bdb1be1d6cf2ac3c8a9e8"
+  "sha256": "9a23315cd2ae2ca5cdcace8d81ed2b565d3ed5ef9ba3105f69ad1e03d2bf2d1d"
 }

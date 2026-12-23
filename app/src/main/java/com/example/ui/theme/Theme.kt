@@ -17,45 +17,35 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.example.util.ThemeSkin
 
-val LocalThemeSkin = staticCompositionLocalOf { ThemeSkin.ORIGINAL }
+val LocalThemeSkin = staticCompositionLocalOf { ThemeSkin.RETRO_DARK }
 
 val MaterialTheme.isNeoBrutalist: Boolean
     @Composable
-    get() = LocalThemeSkin.current == ThemeSkin.NEO_BRUTALISM
+    get() = false
 
 val MaterialTheme.isBentoCraft: Boolean
     @Composable
-    get() = LocalThemeSkin.current == ThemeSkin.BENTO_CRAFT
+    get() = false
 
 val MaterialTheme.isNothingOs: Boolean
     @Composable
-    get() = LocalThemeSkin.current == ThemeSkin.NOTHING_OS
+    get() = false
 
 val MaterialTheme.themeSkin: ThemeSkin
     @Composable
-    get() = LocalThemeSkin.current
+    get() = ThemeSkin.RETRO_DARK
 
 @Composable
 fun MyApplicationTheme(
-    darkTheme: Boolean = true, // Force dark theme for tactical feel
+    darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
-    themeSkin: ThemeSkin = ThemeSkin.ORIGINAL,
+    themeSkin: ThemeSkin = ThemeSkin.RETRO_DARK,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = colorSchemeForSkin(themeSkin)
-    val macroColors = macroColorsForSkin(themeSkin)
-    val shapes = when (themeSkin) {
-        ThemeSkin.NEO_BRUTALISM -> NeoBrutalShapes
-        ThemeSkin.BENTO_CRAFT -> BentoCraftShapes
-        ThemeSkin.NOTHING_OS -> NothingShapes
-        else -> Shapes
-    }
-    val typography = when (themeSkin) {
-        ThemeSkin.NEO_BRUTALISM -> NeoBrutalTypography
-        ThemeSkin.BENTO_CRAFT -> BentoCraftTypography
-        ThemeSkin.NOTHING_OS -> NothingTypography
-        else -> Typography
-    }
+    val colorScheme = RetroDarkColorScheme
+    val macroColors = macroColorsForSkin(ThemeSkin.RETRO_DARK)
+    val shapes = Shapes
+    val typography = Typography
 
     val view = LocalView.current
     if (!view.isInEditMode) {

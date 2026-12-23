@@ -47,32 +47,14 @@ internal fun updateQuickAddWidget(
     appWidgetId: Int
 ) {
     val views = RemoteViews(context.packageName, R.layout.widget_quick_add)
-    val skin = WidgetVisualRenderer.resolveThemeSkin(context)
-    val isNothing = skin == com.example.util.ThemeSkin.NOTHING_OS
-    val isNeo = skin == com.example.util.ThemeSkin.NEO_BRUTALISM
-    val isBento = skin == com.example.util.ThemeSkin.BENTO_CRAFT
+    val skin = com.example.util.ThemeSkin.RETRO_DARK
+    val isNothing = false
 
-    views.setInt(R.id.widget_quick_add_container, "setBackgroundResource", WidgetVisualRenderer.bgResForSkin(skin))
-    views.setInt(
-        R.id.quick_add_btn_frame,
-        "setBackgroundResource",
-        when {
-            isNothing -> R.drawable.widget_nothing_pill_white_bg
-            isNeo -> R.drawable.widget_neo_quick_add_bg
-            isBento -> R.drawable.widget_bento_quick_add_bg
-            else -> R.drawable.widget_quick_add_btn_bg
-        }
-    )
-    views.setInt(
-        R.id.quick_add_icon,
-        "setColorFilter",
-        if (isBento) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
-    )
-    views.setViewVisibility(R.id.quick_add_beacon, if (isNothing) View.VISIBLE else View.GONE)
-    views.setTextViewText(
-        R.id.quick_add_label,
-        WidgetVisualRenderer.styledText(if (isNothing) "AGGIUNGI" else "Aggiungi", isNothing)
-    )
+    views.setInt(R.id.widget_quick_add_container, "setBackgroundResource", R.drawable.widget_surface_bg)
+    views.setInt(R.id.quick_add_btn_frame, "setBackgroundResource", R.drawable.widget_quick_add_btn_bg)
+    views.setInt(R.id.quick_add_icon, "setColorFilter", 0xFF000000.toInt())
+    views.setViewVisibility(R.id.quick_add_beacon, View.GONE)
+    views.setTextViewText(R.id.quick_add_label, "Aggiungi")
     views.setTextColor(R.id.quick_add_label, WidgetVisualRenderer.heroTextColor(skin))
 
     val searchIntent = Intent(context, MainActivity::class.java).apply {

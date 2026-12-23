@@ -89,11 +89,6 @@ private val SETTINGS_DAY_LABELS = mapOf(
     "SATURDAY" to "Sab",
     "SUNDAY" to "Dom"
 )
-private val SETTINGS_THEME_ROWS = listOf(
-    listOf(ThemeSkin.ORIGINAL, ThemeSkin.RETRO_DARK),
-    listOf(ThemeSkin.NEO_BRUTALISM, ThemeSkin.BENTO_CRAFT),
-    listOf(ThemeSkin.NOTHING_OS)
-)
 
 @Composable
 private fun IosSectionHeader(
@@ -211,7 +206,7 @@ private fun IosIconTile(
         backgroundColor == colorScheme.secondary -> colorScheme.onSecondary
         backgroundColor == colorScheme.tertiary -> colorScheme.onTertiary
         backgroundColor == colorScheme.error -> colorScheme.onError
-        backgroundColor.luminance() > 0.45f -> colorScheme.onSurface
+        backgroundColor.luminance() > 0.45f -> colorScheme.background
         else -> colorScheme.onPrimary
     }
     Box(
@@ -1238,7 +1233,6 @@ private fun AppearanceSettingsTab() {
     val isNeo = MaterialTheme.isNeoBrutalist
     val isNothing = MaterialTheme.isNothingOs
 
-    val activeTheme by preferencesManager.themeSkin.collectAsStateWithLifecycle()
     val syncStepsEnabled by preferencesManager.syncSteps.collectAsStateWithLifecycle()
     val soundEffectsEnabled by preferencesManager.soundEnabled.collectAsStateWithLifecycle()
     val notificationsEnabled by preferencesManager.notificationsEnabled.collectAsStateWithLifecycle()
@@ -1254,95 +1248,7 @@ private fun AppearanceSettingsTab() {
         NotificationScheduler.scheduleReminders(context, granted)
     }
 
-    // 1. Theme Selection Card
-    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
-        IosSectionHeader(title = "Tema dell'Applicazione")
-        IosGroupCard {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
-            ) {
-                val outerSelectorRadius = if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusMedium
-                val themePillShape = RoundedCornerShape(concentricCornerRadius(outerSelectorRadius, AppSpacing.Tight))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(outerSelectorRadius))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(AppSpacing.Tight),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
-                ) {
-                    for (rowThemes in SETTINGS_THEME_ROWS) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
-                        ) {
-                            for (theme in rowThemes) {
-                                val isSelected = theme == activeTheme
-                                val skinColorScheme = colorSchemeForSkin(theme)
-                                val pillBg = if (isSelected) {
-                                    if (isNeo) skinColorScheme.primaryContainer else skinColorScheme.primary
-                                } else Color.Transparent
-                                val pillFg = if (isSelected) {
-                                    if (isNeo) skinColorScheme.onPrimaryContainer else skinColorScheme.onPrimary
-                                } else MaterialTheme.colorScheme.onSurfaceVariant
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = AppSpacing.Macro)
-                                        .clip(themePillShape)
-                                        .background(pillBg)
-                                        .then(
-                                            if (isSelected && theme == ThemeSkin.NOTHING_OS) Modifier.border(1.5.dp, NothingBorderVisible, themePillShape)
-                                            else if (isSelected && isNeo) Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, themePillShape)
-                                            else if (isSelected && theme == ThemeSkin.BENTO_CRAFT) Modifier.border(1.5.dp, BentoBorder, themePillShape)
-                                            else Modifier
-                                        )
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            soundManager.playSound("click")
-                                            preferencesManager.setThemeSkin(theme)
-                                            scope.launch(Dispatchers.IO) {
-                                                com.example.util.WidgetUpdater.updateAllWidgets(context)
-                                            }
-                                        }
-                                        .padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Tight),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(AppSpacing.Tight)
-                                                .clip(CircleShape)
-                                                .background(themePreviewColor(theme))
-                                        )
-                                        Text(
-                                            text = theme.displayName,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                                fontSize = 11.sp
-                                            ),
-                                            color = pillFg,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 2. Preferences Card
+    // 1. Preferences Card
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         IosSectionHeader(title = "Preferenze di Sistema")
         IosGroupCard {

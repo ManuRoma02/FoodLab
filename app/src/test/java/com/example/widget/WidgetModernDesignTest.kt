@@ -43,7 +43,7 @@ class WidgetModernDesignTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         prefs = PreferencesManager.getInstance(context)
-        prefs.setThemeSkin(ThemeSkin.ORIGINAL)
+        prefs.setThemeSkin(ThemeSkin.RETRO_DARK)
     }
 
     @After
@@ -52,7 +52,7 @@ class WidgetModernDesignTest {
             DailyCaloriesWidgetProvider.awaitIdleForTests()
             PetStatusWidgetProvider.awaitIdleForTests()
         }
-        prefs.setThemeSkin(ThemeSkin.ORIGINAL)
+        prefs.setThemeSkin(ThemeSkin.RETRO_DARK)
     }
 
     @Test
@@ -95,97 +95,72 @@ class WidgetModernDesignTest {
     }
 
     @Test
-    fun dailyCaloriesWidget_updatesCleanlyInOriginalAndNothingOs() = runBlocking {
+    fun dailyCaloriesWidget_updatesCleanlyInMidnight() = runBlocking {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val shadow = shadowOf(appWidgetManager)
         val widgetId = shadow.createWidget(DailyCaloriesWidgetProvider::class.java, R.layout.widget_daily_calories)
         DailyCaloriesWidgetProvider.awaitIdleForTests()
 
-        prefs.setThemeSkin(ThemeSkin.ORIGINAL)
+        prefs.setThemeSkin(ThemeSkin.RETRO_DARK)
         updateWidget(context, appWidgetManager, widgetId)
-        val appleView = shadow.getViewFor(widgetId) as ViewGroup
-        assertNotNull(appleView.findViewById<ImageView>(R.id.daily_progress_bar).drawable)
-        assertEquals(View.GONE, appleView.findViewById<View>(R.id.daily_status_dot).visibility)
-        assertEquals("AGGIUNGI", appleView.findViewById<TextView>(R.id.btn_add_food_text).text.toString())
-
-        prefs.setThemeSkin(ThemeSkin.NOTHING_OS)
-        updateWidget(context, appWidgetManager, widgetId)
-        val nothingView = shadow.getViewFor(widgetId) as ViewGroup
-        assertEquals(View.VISIBLE, nothingView.findViewById<View>(R.id.daily_status_dot).visibility)
-        assertTrue(nothingView.findViewById<ImageView>(R.id.daily_progress_bar).drawable is BitmapDrawable)
-        assertTrue(nothingView.findViewById<ImageView>(R.id.daily_mascot_image).drawable is BitmapDrawable)
+        val midnightView = shadow.getViewFor(widgetId) as ViewGroup
+        assertNotNull(midnightView.findViewById<ImageView>(R.id.daily_progress_bar).drawable)
+        assertEquals(View.GONE, midnightView.findViewById<View>(R.id.daily_status_dot).visibility)
+        assertEquals("AGGIUNGI", midnightView.findViewById<TextView>(R.id.btn_add_food_text).text.toString())
     }
 
     @Test
-    fun petStatusWidget_updatesCleanlyInOriginalAndNothingOsAndKeepsMinimalMacros() = runBlocking {
+    fun petStatusWidget_updatesCleanlyInMidnightAndKeepsMinimalMacros() = runBlocking {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val shadow = shadowOf(appWidgetManager)
         val widgetId = shadow.createWidget(PetStatusWidgetProvider::class.java, R.layout.widget_pet_status)
         PetStatusWidgetProvider.awaitIdleForTests()
 
-        prefs.setThemeSkin(ThemeSkin.ORIGINAL)
+        prefs.setThemeSkin(ThemeSkin.RETRO_DARK)
         updatePetWidget(context, appWidgetManager, widgetId)
-        val appleView = shadow.getViewFor(widgetId) as ViewGroup
-        assertTrue(appleView.findViewById<ImageView>(R.id.pet_progress_bar).drawable is BitmapDrawable)
-
-        prefs.setThemeSkin(ThemeSkin.NOTHING_OS)
-        updatePetWidget(context, appWidgetManager, widgetId)
-        val nothingView = shadow.getViewFor(widgetId) as ViewGroup
-        assertTrue(nothingView.findViewById<ImageView>(R.id.pet_image).drawable is BitmapDrawable)
-        assertTrue(nothingView.findViewById<ImageView>(R.id.pet_progress_bar).drawable is BitmapDrawable)
+        val midnightView = shadow.getViewFor(widgetId) as ViewGroup
+        assertTrue(midnightView.findViewById<ImageView>(R.id.pet_progress_bar).drawable is BitmapDrawable)
         listOf(R.id.carbs_text, R.id.protein_text, R.id.fat_text).forEach { id ->
-            val value = nothingView.findViewById<TextView>(id).text.toString()
+            val value = midnightView.findViewById<TextView>(id).text.toString()
             assertTrue("Macro '$value' should stay compact", value.matches(Regex("\\d+g")))
         }
     }
 
     @Test
-    fun pedometerWidget_rendersStepRingBitmapInOriginalAndNothingOs() {
+    fun pedometerWidget_rendersStepRingBitmapInMidnight() {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val shadow = shadowOf(appWidgetManager)
         val widgetId = shadow.createWidget(PedometerWidgetProvider::class.java, R.layout.widget_pedometer)
         StepCounterStore.setSteps(context, 7200)
         prefs.setStepGoal(10000)
 
-        prefs.setThemeSkin(ThemeSkin.ORIGINAL)
+        prefs.setThemeSkin(ThemeSkin.RETRO_DARK)
         updatePedometerWidget(context, appWidgetManager, widgetId, 7200)
-        val appleView = shadow.getViewFor(widgetId)
-        assertEquals(View.VISIBLE, appleView.findViewById<ImageView>(R.id.steps_ring_image).visibility)
-        assertEquals(View.INVISIBLE, appleView.findViewById<ProgressBar>(R.id.steps_progress).visibility)
-        assertEquals(7200, appleView.findViewById<ProgressBar>(R.id.steps_progress).progress)
-        assertTrue(appleView.findViewById<ImageView>(R.id.steps_ring_image).drawable is BitmapDrawable)
-
-        prefs.setThemeSkin(ThemeSkin.NOTHING_OS)
-        updatePedometerWidget(context, appWidgetManager, widgetId, 7200)
-        val nothingView = shadow.getViewFor(widgetId)
-        assertEquals("7200", nothingView.findViewById<TextView>(R.id.steps_text).text.toString())
-        assertEquals("PASSI", nothingView.findViewById<TextView>(R.id.steps_unit_text).text.toString())
-        assertTrue(nothingView.findViewById<ImageView>(R.id.steps_ring_image).drawable is BitmapDrawable)
+        val midnightView = shadow.getViewFor(widgetId)
+        assertEquals(View.VISIBLE, midnightView.findViewById<ImageView>(R.id.steps_ring_image).visibility)
+        assertEquals(View.INVISIBLE, midnightView.findViewById<ProgressBar>(R.id.steps_progress).visibility)
+        assertEquals(7200, midnightView.findViewById<ProgressBar>(R.id.steps_progress).progress)
+        assertEquals("7200", midnightView.findViewById<TextView>(R.id.steps_text).text.toString())
+        assertTrue(midnightView.findViewById<ImageView>(R.id.steps_ring_image).drawable is BitmapDrawable)
     }
 
     @Test
-    fun quickAddWidget_rendersInOriginalAndNothingOsWithoutClippingAt60dp() {
+    fun quickAddWidget_rendersInMidnightWithoutClippingAt60dp() {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val shadow = shadowOf(appWidgetManager)
         val widgetId = shadow.createWidget(QuickAddWidgetProvider::class.java, R.layout.widget_quick_add)
 
-        prefs.setThemeSkin(ThemeSkin.ORIGINAL)
+        prefs.setThemeSkin(ThemeSkin.RETRO_DARK)
         updateQuickAddWidget(context, appWidgetManager, widgetId)
-        val appleView = shadow.getViewFor(widgetId) as ViewGroup
-        assertEquals(View.GONE, appleView.findViewById<View>(R.id.quick_add_beacon).visibility)
-        assertEquals("Aggiungi", appleView.findViewById<TextView>(R.id.quick_add_label).text.toString())
-
-        prefs.setThemeSkin(ThemeSkin.NOTHING_OS)
-        updateQuickAddWidget(context, appWidgetManager, widgetId)
-        val nothingView = shadow.getViewFor(widgetId) as ViewGroup
-        assertEquals(View.VISIBLE, nothingView.findViewById<View>(R.id.quick_add_beacon).visibility)
-        assertEquals("AGGIUNGI", nothingView.findViewById<TextView>(R.id.quick_add_label).text.toString())
+        val midnightView = shadow.getViewFor(widgetId) as ViewGroup
+        assertEquals(View.GONE, midnightView.findViewById<View>(R.id.quick_add_beacon).visibility)
+        assertEquals("Aggiungi", midnightView.findViewById<TextView>(R.id.quick_add_label).text.toString())
 
         val sizePx = (60 * context.resources.displayMetrics.density).toInt()
         val exact = View.MeasureSpec.makeMeasureSpec(sizePx, View.MeasureSpec.EXACTLY)
-        nothingView.measure(exact, exact)
-        nothingView.layout(0, 0, sizePx, sizePx)
-        val label = nothingView.findViewById<TextView>(R.id.quick_add_label)
+        midnightView.measure(exact, exact)
+        midnightView.layout(0, 0, sizePx, sizePx)
+        val label = midnightView.findViewById<TextView>(R.id.quick_add_label)
         val availableWidth = label.width - label.totalPaddingLeft - label.totalPaddingRight
         assertTrue(Layout.getDesiredWidth(label.text, label.paint) <= availableWidth + 1f)
     }
@@ -226,7 +201,7 @@ class WidgetModernDesignTest {
         StepCounterStore.setSteps(context, 6840)
         prefs.setStepGoal(10000)
 
-        listOf(ThemeSkin.ORIGINAL to "apple", ThemeSkin.NOTHING_OS to "nothing").forEach { (skin, tag) ->
+        listOf(ThemeSkin.RETRO_DARK to "midnight").forEach { (skin, tag) ->
             prefs.setThemeSkin(skin)
             runBlocking {
                 updateWidget(context, appWidgetManager, dailyId)

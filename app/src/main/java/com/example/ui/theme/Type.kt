@@ -373,67 +373,10 @@ val BentoCraftTypography = Typography(
 // - Display (36sp+ hero moments): Doto variable dot-matrix (closest to NDot 57)
 // - Body / UI: Space Grotesk (Colophon Foundry)
 // - Data / Labels: Space Mono (Colophon Foundry), ALL CAPS instrument-panel styling
-@OptIn(ExperimentalTextApi::class)
-val NothingDisplayFontFamily: FontFamily = FontFamily(
-    Font(
-        resId = R.font.doto,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(400),
-            FontVariation.Setting("ROND", 100f)
-        )
-    ),
-    Font(
-        resId = R.font.doto,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(500),
-            FontVariation.Setting("ROND", 100f)
-        )
-    ),
-    Font(
-        resId = R.font.doto,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(700),
-            FontVariation.Setting("ROND", 100f)
-        )
-    )
-)
-
-@OptIn(ExperimentalTextApi::class)
-val NothingBodyFontFamily: FontFamily = FontFamily(
-    Font(
-        resId = R.font.space_grotesk,
-        weight = FontWeight.Light,
-        variationSettings = FontVariation.Settings(FontVariation.weight(300))
-    ),
-    Font(
-        resId = R.font.space_grotesk,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(400))
-    ),
-    Font(
-        resId = R.font.space_grotesk,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500))
-    ),
-    Font(
-        resId = R.font.space_grotesk,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600))
-    ),
-    Font(
-        resId = R.font.space_grotesk,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700))
-    )
-)
-
-val NothingMonoFontFamily: FontFamily = FontFamily(
-    Font(resId = R.font.space_mono_regular, weight = FontWeight.Normal),
-    Font(resId = R.font.space_mono_bold, weight = FontWeight.Bold)
-)
+// Custom Nothing OS fonts removed to shrink APK (-773 KB); Midnight uses system fonts.
+val NothingDisplayFontFamily: FontFamily = FontFamily.Default
+val NothingBodyFontFamily: FontFamily = FontFamily.Default
+val NothingMonoFontFamily: FontFamily = FontFamily.Monospace
 
 // Backwards-compatible alias for Space Mono
 val NothingFontFamily: FontFamily = NothingMonoFontFamily

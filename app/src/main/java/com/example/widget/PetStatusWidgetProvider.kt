@@ -84,71 +84,26 @@ private fun percentageOf(consumed: Int, target: Int): Int {
 
 internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_pet_status)
-    val skin = WidgetVisualRenderer.resolveThemeSkin(context)
-    val isNothing = skin == com.example.util.ThemeSkin.NOTHING_OS
-    val isNeo = skin == com.example.util.ThemeSkin.NEO_BRUTALISM
-    val isBento = skin == com.example.util.ThemeSkin.BENTO_CRAFT
-    val isLight = WidgetVisualRenderer.isLightSkin(skin)
+    val skin = com.example.util.ThemeSkin.RETRO_DARK
+    val isNothing = false
+    val isLight = false
     val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
 
-    views.setInt(R.id.widget_pet_container, "setBackgroundResource", WidgetVisualRenderer.bgResForSkin(skin))
-    views.setInt(
-        R.id.pet_hero_panel,
-        "setBackgroundResource",
-        if (isNothing) R.drawable.widget_nothing_panel_bg else R.drawable.widget_mascot_halo_bg
-    )
-    val carbsBg = when {
-        isNothing -> R.drawable.widget_nothing_macro_bg
-        isNeo -> R.drawable.widget_neo_macro_bg
-        isBento -> R.drawable.widget_bento_macro_bg
-        else -> R.drawable.widget_macro_carbs_bg
-    }
-    val proteinBg = when {
-        isNothing -> R.drawable.widget_nothing_macro_bg
-        isNeo -> R.drawable.widget_neo_macro_bg
-        isBento -> R.drawable.widget_bento_macro_bg
-        else -> R.drawable.widget_macro_protein_bg
-    }
-    val fatBg = when {
-        isNothing -> R.drawable.widget_nothing_macro_bg
-        isNeo -> R.drawable.widget_neo_macro_bg
-        isBento -> R.drawable.widget_bento_macro_bg
-        else -> R.drawable.widget_macro_fat_bg
-    }
-    views.setInt(R.id.carbs_pill, "setBackgroundResource", carbsBg)
-    views.setInt(R.id.protein_pill, "setBackgroundResource", proteinBg)
-    views.setInt(R.id.fat_pill, "setBackgroundResource", fatBg)
-    views.setTextViewText(R.id.carbs_label, WidgetVisualRenderer.styledText("CARB", isNothing))
-    views.setTextViewText(R.id.protein_label, WidgetVisualRenderer.styledText("PROT", isNothing))
-    views.setTextViewText(R.id.fat_label, WidgetVisualRenderer.styledText("GRASSI", isNothing))
+    views.setInt(R.id.widget_pet_container, "setBackgroundResource", R.drawable.widget_surface_bg)
+    views.setInt(R.id.pet_hero_panel, "setBackgroundResource", R.drawable.widget_mascot_halo_bg)
+    views.setInt(R.id.carbs_pill, "setBackgroundResource", R.drawable.widget_macro_carbs_bg)
+    views.setInt(R.id.protein_pill, "setBackgroundResource", R.drawable.widget_macro_protein_bg)
+    views.setInt(R.id.fat_pill, "setBackgroundResource", R.drawable.widget_macro_fat_bg)
+    views.setTextViewText(R.id.carbs_label, "CARB")
+    views.setTextViewText(R.id.protein_label, "PROT")
+    views.setTextViewText(R.id.fat_label, "GRASSI")
     val labelColor = WidgetVisualRenderer.mutedTextColor(skin)
     views.setTextColor(R.id.carbs_label, labelColor)
     views.setTextColor(R.id.protein_label, labelColor)
     views.setTextColor(R.id.fat_label, labelColor)
-    views.setTextColor(
-        R.id.carbs_text,
-        when {
-            isNothing -> 0xFFD4A843.toInt()
-            isLight -> 0xFFB45309.toInt()
-            else -> 0xFFFBBF24.toInt()
-        }
-    )
-    views.setTextColor(
-        R.id.protein_text,
-        when {
-            isNothing -> 0xFF4A9E5C.toInt()
-            isLight -> 0xFF047857.toInt()
-            else -> 0xFF4ADE80.toInt()
-        }
-    )
-    views.setTextColor(
-        R.id.fat_text,
-        when {
-            isNothing -> 0xFF5B9BF6.toInt()
-            isLight -> 0xFF0369A1.toInt()
-            else -> 0xFF22D3EE.toInt()
-        }
-    )
+    views.setTextColor(R.id.carbs_text, 0xFFFBBF24.toInt())
+    views.setTextColor(R.id.protein_text, 0xFF4ADE80.toInt())
+    views.setTextColor(R.id.fat_text, 0xFF22D3EE.toInt())
     
     // Clicking the widget opens Home (Dashboard)
     val appIntent = Intent(context, MainActivity::class.java).apply {

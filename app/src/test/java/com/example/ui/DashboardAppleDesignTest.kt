@@ -168,7 +168,7 @@ class DashboardAppleDesignTest {
 
         // Hero Typography
         composeTestRule.onNodeWithText("1450").assertIsDisplayed()
-        composeTestRule.onNodeWithText("RIMASTE").assertIsDisplayed()
+        composeTestRule.onNodeWithText("kcal rimaste").assertIsDisplayed()
 
         // 3 Macro Metrics
         composeTestRule.onNodeWithText("Proteine").assertIsDisplayed()
@@ -182,8 +182,8 @@ class DashboardAppleDesignTest {
         composeTestRule.onNodeWithText("72.4 KG").assertIsDisplayed()
 
         // Steps section
-        composeTestRule.onNodeWithText("PASSI GIORNALIERI").assertIsDisplayed()
-        composeTestRule.onNodeWithText("5420 / 10000 passi").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Passi").assertIsDisplayed()
+        composeTestRule.onNodeWithText("5420 / 10000").assertIsDisplayed()
     }
 
     @Test
@@ -212,9 +212,9 @@ class DashboardAppleDesignTest {
             }
         }
 
-        // Should display 250 (positive display of overage) and IN ECCESSO badge
+        // Should display 250 (positive display of overage) and kcal in eccesso label
         composeTestRule.onNodeWithText("250").assertIsDisplayed()
-        composeTestRule.onNodeWithText("IN ECCESSO").assertIsDisplayed()
+        composeTestRule.onNodeWithText("kcal in eccesso").assertIsDisplayed()
     }
 
     @Test
@@ -261,7 +261,7 @@ class DashboardAppleDesignTest {
         }
 
         // Title
-        composeTestRule.onNodeWithText("PASTI DI OGGI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pasti di oggi").assertIsDisplayed()
 
         // Categories
         composeTestRule.onNodeWithText("Colazione").assertIsDisplayed()
@@ -271,6 +271,6 @@ class DashboardAppleDesignTest {
 
         // Logged item in breakfast
         composeTestRule.onNodeWithText("Caffè e Biscotti").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("180 KCAL").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("180 kcal").performScrollTo().assertIsDisplayed()
     }
 }

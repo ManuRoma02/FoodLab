@@ -7,25 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeSkin(val displayName: String) {
-    ORIGINAL("Originale"),
-    RETRO_DARK("Midnight"),
-    NEO_BRUTALISM("Neo-Brutalism"),
-    BENTO_CRAFT("Bento Craft"),
-    NOTHING_OS("Nothing OS");
+    RETRO_DARK("Midnight");
 
     companion object {
-        fun fromString(name: String?): ThemeSkin {
-            return when (name) {
-                "ORIGINAL" -> ORIGINAL
-                "RETRO_DARK" -> RETRO_DARK
-                "NEO_BRUTALISM", "NEOBRUTALISM", "NEO_BRUTAL" -> NEO_BRUTALISM
-                "BENTO_CRAFT", "BENTO", "BENTO_ARTISAN", "BENTO_UI" -> BENTO_CRAFT
-                "NOTHING_OS", "NOTHING", "NOTHING_DESIGN", "NOTHING_UI", "NDOT" -> NOTHING_OS
-                // Fallbacks for deprecated skins to ensure backward compatibility
-                "TITANIUM", "MATRIX", "NORD", "GAMEBOY", "CATPPUCCIN", "CYBERPUNK", "WARM_EMBER", "AMBER_CRT" -> ORIGINAL
-                else -> entries.firstOrNull { it.name == name } ?: ORIGINAL
-            }
-        }
+        fun fromString(@Suppress("UNUSED_PARAMETER") name: String?): ThemeSkin = RETRO_DARK
     }
 }
 
@@ -111,15 +96,12 @@ class PreferencesManager private constructor(context: Context) {
         targetFlow?.value = visible
     }
 
-    private fun loadThemeSkin(): ThemeSkin {
-        val name = prefs.getString("theme_skin", ThemeSkin.ORIGINAL.name)
-        return ThemeSkin.fromString(name)
-    }
+    private fun loadThemeSkin(): ThemeSkin = ThemeSkin.RETRO_DARK
 
     fun setThemeSkin(skin: ThemeSkin) {
-        if (_themeSkin.value == skin) return
-        prefs.edit { putString("theme_skin", skin.name) }
-        _themeSkin.value = skin
+        if (_themeSkin.value == ThemeSkin.RETRO_DARK) return
+        prefs.edit { putString("theme_skin", ThemeSkin.RETRO_DARK.name) }
+        _themeSkin.value = ThemeSkin.RETRO_DARK
     }
 
     private fun loadSyncSteps(): Boolean {
@@ -156,7 +138,7 @@ class PreferencesManager private constructor(context: Context) {
 
     fun reset() {
         prefs.edit { clear() }
-        _themeSkin.value = ThemeSkin.ORIGINAL
+        _themeSkin.value = ThemeSkin.RETRO_DARK
         _syncSteps.value = true
         _soundEnabled.value = false
         _notificationsEnabled.value = false

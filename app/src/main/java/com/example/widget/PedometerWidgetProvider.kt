@@ -206,47 +206,21 @@ internal class SharedPendingResult(
 
 internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, steps: Int) {
     val views = RemoteViews(context.packageName, R.layout.widget_pedometer)
-    val skin = WidgetVisualRenderer.resolveThemeSkin(context)
-    val isNothing = skin == com.example.util.ThemeSkin.NOTHING_OS
-    val isLight = WidgetVisualRenderer.isLightSkin(skin)
+    val skin = com.example.util.ThemeSkin.RETRO_DARK
+    val isNothing = false
+    val isLight = false
     val canvasSizes = WidgetVisualRenderer.resolveCanvasSizes(context, appWidgetManager, appWidgetId)
 
-    views.setInt(R.id.widget_pedometer_container, "setBackgroundResource", WidgetVisualRenderer.bgResForSkin(skin))
-    // Keep the 48dp touch target container strictly transparent so no box covers the ring!
+    views.setInt(R.id.widget_pedometer_container, "setBackgroundResource", R.drawable.widget_surface_bg)
     views.setInt(R.id.widget_refresh, "setBackgroundResource", android.R.color.transparent)
-    views.setInt(
-        R.id.pedometer_refresh_icon,
-        "setBackgroundResource",
-        when {
-            isNothing -> R.drawable.widget_nothing_cta_bg
-            isLight -> R.drawable.widget_refresh_circle_light_bg
-            else -> R.drawable.widget_refresh_circle_bg
-        }
-    )
-    views.setInt(
-        R.id.pedometer_icon,
-        "setColorFilter",
-        when {
-            isNothing -> 0xFFD71921.toInt()
-            skin == com.example.util.ThemeSkin.BENTO_CRAFT -> 0xFFBE185D.toInt()
-            skin == com.example.util.ThemeSkin.NEO_BRUTALISM -> 0xFFE11D48.toInt()
-            else -> 0xFFFF9500.toInt()
-        }
-    )
-    views.setInt(
-        R.id.pedometer_refresh_icon,
-        "setColorFilter",
-        when {
-            isNothing -> 0xFFE8E8E8.toInt()
-            isLight -> 0xFF382218.toInt()
-            else -> 0xFFC8C8D0.toInt()
-        }
-    )
+    views.setInt(R.id.pedometer_refresh_icon, "setBackgroundResource", R.drawable.widget_refresh_circle_bg)
+    views.setInt(R.id.pedometer_icon, "setColorFilter", 0xFFFFFFFF.toInt())
+    views.setInt(R.id.pedometer_refresh_icon, "setColorFilter", 0xFFC8C8D0.toInt())
     val mutedColor = WidgetVisualRenderer.mutedTextColor(skin)
-    views.setTextViewText(R.id.pedometer_title, WidgetVisualRenderer.styledText("PASSI", isNothing))
+    views.setTextViewText(R.id.pedometer_title, "PASSI")
     views.setTextColor(R.id.pedometer_title, mutedColor)
     views.setTextColor(R.id.steps_text, WidgetVisualRenderer.heroTextColor(skin))
-    views.setTextViewText(R.id.steps_unit_text, WidgetVisualRenderer.styledText(if (isNothing) "PASSI" else "passi", isNothing))
+    views.setTextViewText(R.id.steps_unit_text, "passi")
     views.setTextColor(R.id.steps_unit_text, mutedColor)
 
     val launchIntent = Intent(context, MainActivity::class.java).apply {

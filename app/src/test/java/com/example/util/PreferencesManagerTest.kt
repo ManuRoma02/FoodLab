@@ -40,7 +40,7 @@ class PreferencesManagerTest {
 
     @Test
     fun reset_alignsSyncStepsWithPersistedDefaultAndResetsAllCardVisibilityFlows() {
-        prefsManager.setThemeSkin(ThemeSkin.NOTHING_OS)
+        prefsManager.setThemeSkin(ThemeSkin.RETRO_DARK)
         prefsManager.setSyncSteps(false)
         prefsManager.setSoundEnabled(true)
         prefsManager.setNotificationsEnabled(true)
@@ -55,7 +55,7 @@ class PreferencesManagerTest {
 
         prefsManager.reset()
 
-        assertEquals(ThemeSkin.ORIGINAL, prefsManager.themeSkin.value)
+        assertEquals(ThemeSkin.RETRO_DARK, prefsManager.themeSkin.value)
         assertTrue(prefsManager.syncSteps.value)
         assertEquals(
             true,
