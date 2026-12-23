@@ -13,6 +13,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import com.example.ui.foundation.animatorDurationScale
+import com.example.ui.theme.FoodLabPalette
+import com.example.ui.theme.FoodLabMacroCapsule
+import com.example.ui.theme.FoodLabCircleAddButton
+import com.example.ui.theme.tintedSurfaceColor
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.concentricCornerRadius
 import com.example.ui.theme.AppleOrange
@@ -160,63 +165,45 @@ fun CompactWeightChip(
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
-    val chipShape = when {
-        isNothing -> RoundedCornerShape(99.dp)
-        isNeo -> RoundedCornerShape(8.dp)
-        isBento -> RoundedCornerShape(99.dp)
-        else -> RoundedCornerShape(22.dp)
-    }
-    val chipBorder = when {
-        isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-        isBento -> BorderStroke(1.5.dp, BentoBorder)
-        else -> null
-    }
-    val chipBg = when {
-        isNothing -> NothingSurfaceRaised
-        isNeo -> NeoBrutalSurface
-        isBento -> BentoSurfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceContainer
-    }
-    val chipContentColor = when {
-        isNothing -> NothingTextDisplay
-        isNeo -> MaterialTheme.colorScheme.outline
-        isBento -> BentoCocoa
-        else -> MaterialTheme.colorScheme.primary
-    }
-
+    val chipShape = RoundedCornerShape(999.dp)
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .then(
-                if (isNeo) Modifier.neoHardShadow(offset = 3.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 8.dp)
-                else Modifier
-            )
-            .applePressEffect(pressedScale = 0.97f, onClick = onClick)
-            .clip(chipShape)
-            .background(chipBg)
-            .then(
-                if (chipBorder != null) Modifier.border(chipBorder.width, chipBorder.brush, chipShape)
-                else Modifier
-            )
-            .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
+            .applePressEffect(pressedScale = 0.97f, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = weightText,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isNothing) FontWeight.Bold else if (isNeo || isBento) FontWeight.ExtraBold else FontWeight.SemiBold,
-                fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
-            ).tabular,
-            color = if (isNothing) NothingTextDisplay else if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
-        )
-        Icon(
-            Icons.Default.Edit,
-            contentDescription = "Edit weight",
-            tint = if (isNothing) NothingRed else chipContentColor,
-            modifier = Modifier.size(16.dp)
-        )
+        Row(
+            modifier = Modifier
+                .clip(chipShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            FoodLabPalette.Emerald.copy(alpha = 0.18f),
+                            FoodLabPalette.FatCyan.copy(alpha = 0.12f)
+                        )
+                    )
+                )
+                .border(1.dp, FoodLabPalette.Emerald.copy(alpha = 0.30f), chipShape)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(FoodLabPalette.Emerald)
+            )
+            Text(
+                text = weightText,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp
+                ).tabular,
+                color = Color.White,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -1251,219 +1238,152 @@ fun HorizontalDatePicker(
         val cal = Calendar.getInstance()
         val nameFmt = DayNameFormatter.get()!!
         val numFmt = DayNumberFormatter.get()!!
-        (-3..3).map { offset ->
+        (-2..2).map { offset ->
             cal.time = pivot
             cal.add(Calendar.DAY_OF_YEAR, offset)
             val d = cal.time
             Triple(
                 SessionManager.formatDate(d),
-                nameFmt.format(d).uppercase(),
-                numFmt.format(d)
+                nameFmt.format(d).replaceFirstChar { it.uppercase() }.take(3),
+                numFmt.format(d).trimStart('0').ifEmpty { "0" }
             )
         }
     }
-
-    val isNeo = MaterialTheme.isNeoBrutalist
-    val isBento = MaterialTheme.isBentoCraft
-    val isNothing = MaterialTheme.isNothingOs
-    val containerShape = when {
-        isNothing -> RoundedCornerShape(14.dp)
-        isNeo -> RoundedCornerShape(12.dp)
-        isBento -> RoundedCornerShape(22.dp)
-        else -> RoundedCornerShape(20.dp)
+    val headerDateLabel = remember(currentDate) {
+        try {
+            val d = SessionManager.parseDateString(currentDate)
+            val fmt = SimpleDateFormat("EEEE d", Locale.ITALIAN)
+            fmt.format(d).replaceFirstChar { it.uppercase() }
+        } catch (_: Exception) {
+            currentDate
+        }
     }
-    val containerBorder = when {
-        isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
-        isBento -> BorderStroke(1.8.dp, BentoBorder)
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    }
-    val containerBg = when {
-        isNothing -> NothingSurface
-        isNeo -> NeoBrutalSurface
-        isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainer
-    }
+    val titleText = if (currentDate == today) "Oggi" else headerDateLabel
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (isNothing) Modifier
-                else if (isNeo) Modifier.neoHardShadow(offset = 3.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 12.dp)
-                else if (isBento) Modifier.shadow(
-                    elevation = 4.dp,
-                    shape = containerShape,
-                    spotColor = BentoCocoa.copy(alpha = 0.12f),
-                    ambientColor = BentoCocoa.copy(alpha = 0.08f)
-                )
-                else Modifier
-            )
-            .clip(containerShape)
-            .background(containerBg)
-            .border(containerBorder.width, containerBorder.brush, containerShape)
-            .padding(AppSpacing.Default),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            .padding(top = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Top Bar: Streak badge & Weight chip on Left, Calendar button on Far Right
+        // Frameless 1C-1 Header Row: Date + Oggi | Streak pill + Emerald Weight Chip
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
-            ) {
-                val streakBg = when {
-                    isNothing -> NothingSurfaceRaised
-                    isNeo -> NeoBrutalAmber
-                    isBento -> BentoBerryPink
-                    else -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f)
-                }
-                val streakBorder = when {
-                    isNothing -> BorderStroke(1.dp, NothingRed)
-                    isNeo -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-                    isBento -> BorderStroke(1.5.dp, BentoBorder)
-                    else -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
-                }
-                val streakFg = when {
-                    isNothing -> NothingRed
-                    isNeo -> MaterialTheme.colorScheme.onSurface
-                    isBento -> Color.White
-                    else -> MaterialTheme.colorScheme.tertiary
-                }
-                val streakShape = when {
-                    isNothing -> RoundedCornerShape(999.dp)
-                    isNeo -> RoundedCornerShape(8.dp)
-                    isBento -> RoundedCornerShape(99.dp)
-                    else -> RoundedCornerShape(16.dp)
-                }
-
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(streakShape)
-                        .background(streakBg)
-                        .border(streakBorder.width, streakBorder.brush, streakShape)
-                        .applePressEffect(pressedScale = 0.97f, onClick = onOpenStreakCalendar)
-                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocalFireDepartment,
-                            contentDescription = null,
-                            tint = streakFg,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            "${streakCount}D STREAK",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
-                            ).tabular,
-                            color = streakFg
-                        )
-                    }
-                }
-
-                if (weightText.isNotBlank()) {
-                    CompactWeightChip(weightText = weightText, onClick = onWeightClick)
-                }
-            }
-
-            IconButton(
-                onClick = onOpenStreakCalendar,
-                modifier = Modifier
-                    .size(48.dp)
-                    .applePressEffect(pressedScale = 0.97f)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DateRange,
-                    contentDescription = "Streak Calendar",
-                    tint = when {
-                        isNothing -> NothingTextDisplay
-                        isNeo -> MaterialTheme.colorScheme.onSurface
-                        isBento -> BentoBerryPink
-                        else -> MaterialTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-        dateItems.forEach { (date, dayName, dayNumber) ->
-            val isSelected = date == currentDate
-            val isToday = date == today
-
-            val targetBg = when {
-                isNothing -> if (isSelected) NothingTextDisplay else if (isToday) NothingSurfaceRaised else Color.Transparent
-                isNeo -> if (isSelected) NeoBrutalAmber else if (isToday) NeoBrutalBackground else NeoBrutalSurface
-                isBento -> if (isSelected) BentoBerryPink else if (isToday) BentoSurfaceContainerHigh else BentoSurface
-                else -> if (isSelected) MaterialTheme.colorScheme.primary else if (isToday) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
-            }
-            val targetBorder = when {
-                isNothing -> if (isSelected) NothingTextDisplay else if (isToday) NothingRed else Color.Transparent
-                isNeo -> if (isSelected || isToday) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                isBento -> if (isSelected || isToday) BentoBorder else BentoBorder.copy(alpha = 0.20f)
-                else -> if (isSelected) MaterialTheme.colorScheme.primary else if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.Transparent
-            }
-            val targetBorderWidth = when {
-                isNothing -> 1.dp
-                isNeo -> if (isSelected || isToday) 1.5.dp else 1.dp
-                isBento -> if (isSelected || isToday) 1.5.dp else 1.dp
-                else -> 1.dp
-            }
-
-            val targetDayTextColor = when {
-                isNothing -> if (isSelected) NothingBlack else if (isToday) NothingRed else NothingTextSecondary
-                isNeo -> if (isSelected || isToday) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                isBento -> if (isSelected) Color.White else if (isToday) BentoCocoa else BentoCocoa.copy(alpha = 0.7f)
-                else -> if (isSelected) MaterialTheme.colorScheme.onPrimary else if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            val targetNumTextColor = when {
-                isNothing -> if (isSelected) NothingBlack else NothingTextPrimary
-                isNeo -> MaterialTheme.colorScheme.onSurface
-                isBento -> if (isSelected) Color.White else BentoCocoa
-                else -> if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-            }
-
-            val capsuleShape = if (isNeo) RoundedCornerShape(8.dp) else RoundedCornerShape(14.dp)
-
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 54.dp)
-                    .applePressEffect(pressedScale = 0.97f) { onDateChange(date) }
-                    .clip(capsuleShape)
-                    .background(targetBg)
-                    .border(targetBorderWidth, targetBorder, capsuleShape)
-                    .padding(vertical = AppSpacing.Tight),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .applePressEffect(pressedScale = 0.98f, onClick = onOpenStreakCalendar),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (currentDate == today) headerDateLabel else "Diario",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = Color(0xFFAEAEB2)
+                    )
+                    if (streakCount > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(FoodLabPalette.CarbsAmber.copy(alpha = 0.14f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = FoodLabPalette.CarbsAmber,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "${streakCount}g",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                ).tabular,
+                                color = FoodLabPalette.CarbsAmber
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = dayName,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                    color = targetDayTextColor
-                )
-                Text(
-                    text = dayNumber,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
-                    color = targetNumTextColor
+                    text = titleText,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.6).sp
+                    ),
+                    color = Color.White,
+                    maxLines = 1
                 )
             }
+
+            if (weightText.isNotBlank()) {
+                CompactWeightChip(weightText = weightText, onClick = onWeightClick)
+            }
         }
-    }
+
+        // Frameless 5-Day Pill Rail (1C-1: crisp white active pill + emerald dot)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            dateItems.forEach { (date, dayName, dayNumber) ->
+                val isSelected = date == currentDate
+                val isToday = date == today
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .applePressEffect(pressedScale = 0.96f) { onDateChange(date) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                when {
+                                    isSelected -> Color.White
+                                    isToday -> Color.White.copy(alpha = 0.08f)
+                                    else -> Color.Transparent
+                                }
+                            )
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$dayName $dayNumber",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                            ).tabular,
+                            color = if (isSelected) Color.Black else Color(0xFF8E8E93),
+                            maxLines = 1
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) FoodLabPalette.Emerald else Color.Transparent)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -2650,43 +2570,61 @@ fun UnifiedHeroHeader(
     }
     val isOverTarget = remainingCalories < 0
     val displayCalories = if (isOverTarget) -remainingCalories else remainingCalories
+    val displayCaloriesText = formatItalianInt(displayCalories)
     val totalBudget = (targetCalories + burnedCalories).coerceAtLeast(1)
     val remainingFraction = (remainingCalories.toFloat() / totalBudget.toFloat()).coerceIn(0f, 1f)
     val stepsGoalReached = stepsTarget > 0 && steps >= stepsTarget
     val stepsProgress = (steps.toFloat() / stepsTarget.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val heroCardShape = RoundedCornerShape(24.dp)
-    val stepsCardShape = RoundedCornerShape(18.dp)
+    val heroCardShape = RoundedCornerShape(26.dp)
+    val stepsCardShape = RoundedCornerShape(20.dp)
+    val heroBorderColor = if (isOverTarget) MaterialTheme.colorScheme.error.copy(alpha = 0.40f) else FoodLabPalette.Emerald.copy(alpha = 0.24f)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .semantics { testTag = "dashboard_hero_card" },
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight + AppSpacing.Micro)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Balanced 3-zone Hero Card: Chronograph Ring | White Calories | Free-floating Mascot (no box!)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = heroCardShape,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        // 1. Pixel-faithful 1C-1 Emerald Aura Hero Card (free-floating mascot, zero container!)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(heroCardShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF1E2622),
+                            Color(0xFF131717)
+                        )
+                    )
+                )
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            (if (isOverTarget) MaterialTheme.colorScheme.error else FoodLabPalette.Emerald).copy(alpha = 0.18f),
+                            Color.Transparent
+                        ),
+                        center = Offset(780f, 150f),
+                        radius = 420f
+                    )
+                )
+                .border(1.dp, heroBorderColor, heroCardShape)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(AppSpacing.Default),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight + AppSpacing.Micro)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight + AppSpacing.Micro),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ChronographTickRing(
                         progress = remainingFraction,
                         isOverTarget = isOverTarget,
-                        modifier = Modifier.size(76.dp)
+                        modifier = Modifier.size(78.dp)
                     )
 
                     Column(
@@ -2694,14 +2632,14 @@ fun UnifiedHeroHeader(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "$displayCalories",
+                            text = displayCaloriesText,
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 36.sp,
-                                lineHeight = 38.sp,
-                                letterSpacing = (-0.8).sp
+                                fontSize = 38.sp,
+                                lineHeight = 40.sp,
+                                letterSpacing = (-1.0).sp
                             ).tabular,
-                            color = if (isOverTarget) MaterialTheme.colorScheme.error else MaterialTheme.macroColors.calories,
+                            color = if (isOverTarget) MaterialTheme.colorScheme.error else Color.White,
                             maxLines = 1
                         )
                         Text(
@@ -2710,12 +2648,12 @@ fun UnifiedHeroHeader(
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 13.sp
                             ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isOverTarget) MaterialTheme.colorScheme.error.copy(alpha = 0.9f) else Color(0xFFC7E8D2),
                             maxLines = 1
                         )
                     }
 
-                    // FoodLab Mascot floating organically on the card surface (no container box!)
+                    // FoodLab Mascot floating completely FREE with ZERO container box!
                     AnimatedFoodLabMascot(
                         state = when {
                             isOverTarget -> MascotState.OverTarget
@@ -2723,7 +2661,7 @@ fun UnifiedHeroHeader(
                             else -> MascotState.Idle
                         },
                         isActive = isMascotActive,
-                        modifier = Modifier.size(88.dp)
+                        modifier = Modifier.size(92.dp)
                     )
                 }
 
@@ -2731,7 +2669,7 @@ fun UnifiedHeroHeader(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
+                        .background(Color.White.copy(alpha = 0.10f))
                 )
 
                 Row(
@@ -2740,73 +2678,84 @@ fun UnifiedHeroHeader(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Obiettivo $targetCalories · Prese $loggedCalories · Bruciate $burnedCalories",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.sp
-                        ).tabular,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = AppSpacing.Tight)
+                        text = "Obiettivo ${formatItalianInt(targetCalories)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp).tabular,
+                        color = Color(0xFFB4B8BC)
                     )
-                    CompactWeightChip(weightText = weightText, onClick = onWeightClick)
+                    Text(
+                        text = "Prese ${formatItalianInt(loggedCalories)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp).tabular,
+                        color = Color(0xFFB4B8BC)
+                    )
+                    Text(
+                        text = "Bruciate ${formatItalianInt(burnedCalories)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp).tabular,
+                        color = Color(0xFFB4B8BC)
+                    )
                 }
             }
         }
 
-        // 2. Three Flat-Tinted Macro Capsules (inspiration from 1C-1, native Midnight palette)
+        // 2. Three 1C-1 Liquid-Glass Macro Capsules
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MacroCapsuleTile(
+            FoodLabMacroCapsule(
                 label = "Proteine",
-                consumed = proteinConsumed.roundToInt(),
-                target = proteinTarget.roundToInt(),
+                valueText = "${proteinConsumed.roundToInt()}g",
+                targetText = "di ${proteinTarget.roundToInt()}g",
+                progress = proteinConsumed / proteinTarget.coerceAtLeast(1f),
                 accentColor = MaterialTheme.macroColors.protein,
                 modifier = Modifier.weight(1f)
             )
-            MacroCapsuleTile(
+            FoodLabMacroCapsule(
                 label = "Carboidrati",
-                consumed = carbsConsumed.roundToInt(),
-                target = carbsTarget.roundToInt(),
+                valueText = "${carbsConsumed.roundToInt()}g",
+                targetText = "di ${carbsTarget.roundToInt()}g",
+                progress = carbsConsumed / carbsTarget.coerceAtLeast(1f),
                 accentColor = MaterialTheme.macroColors.carbs,
                 modifier = Modifier.weight(1f)
             )
-            MacroCapsuleTile(
+            FoodLabMacroCapsule(
                 label = "Grassi",
-                consumed = fatConsumed.roundToInt(),
-                target = fatTarget.roundToInt(),
+                valueText = "${fatConsumed.roundToInt()}g",
+                targetText = "di ${fatTarget.roundToInt()}g",
+                progress = fatConsumed / fatTarget.coerceAtLeast(1f),
                 accentColor = MaterialTheme.macroColors.fat,
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // 3. Slim Steps Row (flat Midnight surface, responsive bar, 0.97f press)
-        val stepsAccent = if (stepsGoalReached) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+        // 3. Slim Tinted Steps Row (1C-1 blue→emerald aura & bar)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = 50.dp)
                 .applePressEffect(pressedScale = 0.97f, onClick = onStepClick)
                 .clip(stepsCardShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), stepsCardShape)
-                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight + 2.dp),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            FoodLabPalette.Blue.copy(alpha = 0.14f),
+                            FoodLabPalette.Emerald.copy(alpha = 0.10f)
+                        )
+                    )
+                )
+                .border(1.dp, FoodLabPalette.Emerald.copy(alpha = 0.22f), stepsCardShape)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.DirectionsWalk,
                     contentDescription = "Passi",
-                    tint = stepsAccent,
+                    tint = FoodLabPalette.Emerald,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -2815,25 +2764,37 @@ fun UnifiedHeroHeader(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = Color.White
                 )
                 Text(
-                    text = "$steps / $stepsTarget",
+                    text = "${formatItalianInt(steps)} / ${formatItalianInt(stepsTarget)}",
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontSize = 13.sp
                     ).tabular,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color(0xFFC7D4E0),
                     maxLines = 1
                 )
             }
-            Box(modifier = Modifier.width(96.dp)) {
-                SmoothProgressRail(
-                    progress = stepsProgress,
-                    color = stepsAccent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                )
+            Box(
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+            ) {
+                if (stepsProgress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(stepsProgress)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(FoodLabPalette.Blue, FoodLabPalette.Emerald)
+                                )
+                            )
+                    )
+                }
             }
         }
     }
@@ -2887,7 +2848,11 @@ private fun ChronographTickRing(
                         }
                         if (animatedProgress > 0.005f) {
                             drawArc(
-                                color = arcColor,
+                                brush = if (isOverTarget) {
+                                    Brush.linearGradient(listOf(arcColor, arcColor))
+                                } else {
+                                    Brush.linearGradient(listOf(Color.White, Color.White, Color(0xFF7EE2A0)))
+                                },
                                 startAngle = -90f,
                                 sweepAngle = 360f * animatedProgress,
                                 useCenter = false,
@@ -3549,290 +3514,183 @@ fun UnifiedMealsCard(
                 }
             }
 
+            val mealCardShape = RoundedCornerShape(22.dp)
+            val mealAccent = when (typeKey) {
+                MealTypes.BREAKFAST -> FoodLabPalette.CarbsAmber
+                MealTypes.LUNCH -> FoodLabPalette.Blue
+                MealTypes.DINNER -> FoodLabPalette.Purple
+                else -> FoodLabPalette.Emerald
+            }
+            val mealBgBrush = if (meals.isNotEmpty()) {
+                Brush.horizontalGradient(
+                    listOf(
+                        mealAccent.copy(alpha = 0.14f).compositeOver(Color(0xFF181A1C)),
+                        Color(0xFF181A1C)
+                    )
+                )
+            } else {
+                Brush.horizontalGradient(listOf(Color(0xFF181A1C), Color(0xFF181A1C)))
+            }
+            val effectiveBorderColor = when {
+                isHoveredTarget -> mealAccent
+                meals.isNotEmpty() -> mealAccent.copy(alpha = 0.28f)
+                else -> Color.White.copy(alpha = 0.08f)
+            }
+            val mealSubtitle = if (meals.isNotEmpty()) {
+                meals.joinToString(" · ") { it.foodName }
+            } else {
+                "Aggiungi pasto"
+            }
+
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val s = hoverScaleState.value
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .onPlaced { coordinates ->
+                        dragDropState?.registerMealBounds(typeKey, coordinates.boundsInRoot())
+                    }
+                    .clip(mealCardShape)
+                    .background(mealBgBrush)
+                    .border(1.dp, effectiveBorderColor, mealCardShape)
             ) {
-                // Section Contextual Header
+                // Single unified 1C-1 Meal Card Header Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .heightIn(min = 64.dp)
+                        .applePressEffect(pressedScale = 0.98f) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onAddMealClick(typeKey)
+                        }
+                        .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(mealAccent.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (isNothing) {
-                            val mealIndexCode = when (typeKey) {
-                                MealTypes.BREAKFAST -> "01 // "
-                                MealTypes.LUNCH -> "02 // "
-                                MealTypes.DINNER -> "03 // "
-                                else -> "04 // "
-                            }
-                            Text(
-                                mealIndexCode,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = NothingTextSecondary
-                                )
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(if (isBento || isNothing) RoundedCornerShape(99.dp) else RoundedCornerShape(8.dp))
-                                .background(if (isNothing) NothingSurfaceRaised else if (isBento && bentoStyle != null) bentoStyle.headerIconBg else accentColor.copy(alpha = 0.16f))
-                                .then(if (isNothing) Modifier.border(1.dp, NothingBorderVisible, RoundedCornerShape(99.dp)) else if (isBento) Modifier.border(1.2.dp, BentoBorder, RoundedCornerShape(99.dp)) else Modifier),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(icon, contentDescription = title, tint = if (isNothing) (if (meals.isNotEmpty()) NothingRed else NothingTextDisplay) else if (isBento && bentoStyle != null) bentoStyle.headerIconTint else accentColor, modifier = Modifier.size(16.dp))
-                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = mealAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
-                            title,
+                            text = title,
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
                             ),
-                            color = if (isNothing) NothingTextDisplay else if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                            color = Color.White,
+                            maxLines = 1
                         )
-                        if (meals.isNotEmpty()) {
-                            if (isNothing) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(NothingRed)
-                                )
-                            }
-                            Text(
-                                "(${meals.size})",
-                                style = MaterialTheme.typography.labelSmall.tabular,
-                                color = if (isNothing) NothingTextSecondary else if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (isBento && bentoStyle != null) {
-                            bentoStyle.badge()
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
-                    ) {
                         Text(
-                            if (meals.isNotEmpty()) "$totalCals kcal" else "0 kcal",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
-                            ).tabular,
-                            color = if (meals.isNotEmpty()) MaterialTheme.macroColors.calories else MaterialTheme.colorScheme.onSurfaceVariant
+                            text = mealSubtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = Color(0xFFB4B8BC),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
-                        val addBtnShape = when {
-                            isNothing -> RoundedCornerShape(999.dp)
-                            isNeo -> RoundedCornerShape(8.dp)
-                            isBento -> RoundedCornerShape(99.dp)
-                            else -> RoundedCornerShape(20.dp)
-                        }
-                        val addBtnBg = when {
-                            isNothing -> NothingTextDisplay
-                            isNeo -> NeoBrutalAmber
-                            isBento -> bentoStyle!!.addBtnBg
-                            else -> accentColor.copy(alpha = 0.15f)
-                        }
-                        val addBtnBorder = when {
-                            isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-                            isNeo -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-                            isBento -> BorderStroke(1.5.dp, BentoBorder)
-                            else -> BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
-                        }
-                        val addBtnTint = when {
-                            isNothing -> NothingBlack
-                            isNeo -> MaterialTheme.colorScheme.onSurface
-                            isBento -> bentoStyle!!.addBtnTint
-                            else -> accentColor
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .then(
-                                    if (isNothing) Modifier
-                                    else if (isNeo) Modifier.neoHardShadow(offset = 2.5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 8.dp)
-                                    else if (isBento) Modifier.shadow(elevation = 3.dp, shape = addBtnShape, spotColor = BentoCocoa.copy(alpha = 0.15f))
-                                    else Modifier
-                                )
-                                .applePressEffect(pressedScale = 0.97f) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onAddMealClick(typeKey)
-                                }
-                                .clip(addBtnShape)
-                                .background(addBtnBg)
-                                .border(addBtnBorder.width, addBtnBorder.brush, addBtnShape)
-                                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = addBtnTint, modifier = Modifier.size(14.dp))
-                                Text("Aggiungi", style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isNothing || isNeo || isBento) FontWeight.Black else FontWeight.Bold, fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null), color = addBtnTint)
-                            }
-                        }
                     }
-                }
-
-                // Inset Grouped Container
-                val mealCardShape = when {
-                    isNothing -> RoundedCornerShape(14.dp)
-                    isNeo -> RoundedCornerShape(12.dp)
-                    isBento -> RoundedCornerShape(22.dp)
-                    else -> RoundedCornerShape(24.dp)
-                }
-                val mealBorderWidth = when {
-                    isNothing -> 1.dp
-                    isNeo -> 2.dp
-                    isBento -> 1.8.dp
-                    else -> 1.dp
-                }
-                val mealBorderColor = when {
-                    isNothing -> if (isHoveredTarget) NothingRed else NothingBorderVisible
-                    isNeo -> MaterialTheme.colorScheme.outline
-                    isBento -> if (isHoveredTarget) accentColor else if (bentoStyle!!.mealBg == BentoCocoa) Color(0xFF5A3D31) else BentoBorder
-                    else -> cardBorderColor
-                }
-                val baseMealSurface = MaterialTheme.colorScheme.surfaceContainer
-                val mealContainer = when {
-                    isNothing -> NothingSurface
-                    isNeo -> NeoBrutalSurface
-                    isBento -> bentoStyle!!.mealBg
-                    meals.isNotEmpty() -> accentColor.copy(alpha = 0.08f).compositeOver(baseMealSurface)
-                    else -> baseMealSurface
-                }
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            val s = hoverScaleState.value
-                            scaleX = s
-                            scaleY = s
-                        }
-                        .onPlaced { coordinates ->
-                            dragDropState?.registerMealBounds(typeKey, coordinates.boundsInRoot())
-                        }
-                        .then(
-                            if (isNothing) Modifier
-                            else if (isNeo) Modifier.neoHardShadow(offset = 4.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 12.dp)
-                            else if (isBento) Modifier.shadow(
-                                elevation = if (isHoveredTarget) 10.dp else 4.dp,
-                                shape = mealCardShape,
-                                spotColor = if (isHoveredTarget) accentColor.copy(alpha = 0.35f) else BentoCocoa.copy(alpha = 0.12f),
-                                ambientColor = BentoCocoa.copy(alpha = 0.08f)
-                            )
-                            else Modifier.shadow(
-                                elevation = if (isHoveredTarget) 10.dp else 4.dp,
-                                shape = mealCardShape,
-                                spotColor = if (isHoveredTarget) accentColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.scrim.copy(alpha = 0.18f),
-                                ambientColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.10f)
-                            )
-                        )
-                        .border(
-                            mealBorderWidth,
-                            mealBorderColor,
-                            mealCardShape
-                        ),
-                    shape = mealCardShape,
-                    colors = CardDefaults.cardColors(containerColor = mealContainer)
-                ) {
                     if (meals.isNotEmpty()) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            meals.forEachIndexed { index, meal ->
-                                key(meal.id) {
-                                    var isDeleted by remember(meal.id) { mutableStateOf(false) }
-                                    AnimatedVisibility(
-                                        visible = !isDeleted,
-                                        enter = if (motionAllowed) {
-                                            fadeIn(tween(180, easing = MealEaseOut)) + scaleIn(
-                                                initialScale = 0.95f,
-                                                transformOrigin = TransformOrigin(0.5f, 0.5f),
-                                                animationSpec = AppleSprings.SnappyFloat
+                        Text(
+                            text = "$totalCals",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            ).tabular,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
+                    FoodLabCircleAddButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onAddMealClick(typeKey)
+                        },
+                        accentColor = mealAccent,
+                        filled = meals.isNotEmpty(),
+                        contentDescription = "Aggiungi a $title"
+                    )
+                }
+
+                if (meals.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp)
+                            .height(1.dp)
+                            .background(Color.White.copy(alpha = 0.07f))
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) {
+                        meals.forEachIndexed { index, meal ->
+                            key(meal.id) {
+                                var isDeleted by remember(meal.id) { mutableStateOf(false) }
+                                AnimatedVisibility(
+                                    visible = !isDeleted,
+                                    enter = if (motionAllowed) {
+                                        fadeIn(tween(180, easing = MealEaseOut)) + scaleIn(
+                                            initialScale = 0.95f,
+                                            transformOrigin = TransformOrigin(0.5f, 0.5f),
+                                            animationSpec = AppleSprings.SnappyFloat
+                                        )
+                                    } else {
+                                        fadeIn(tween(180, easing = MealEaseOut))
+                                    },
+                                    exit = if (motionAllowed) {
+                                        fadeOut(tween(120, easing = MealEaseOut)) + scaleOut(
+                                            targetScale = 0.95f,
+                                            transformOrigin = TransformOrigin(0.5f, 0.5f),
+                                            animationSpec = AppleSprings.SnappyFloat
+                                        )
+                                    } else {
+                                        fadeOut(tween(120, easing = MealEaseOut))
+                                    }
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        MealItemRow(
+                                            meal = meal,
+                                            accentColor = mealAccent,
+                                            onClick = { onMealClick(meal) },
+                                            onDelete = {
+                                                isDeleted = true
+                                                onDeleteMeal?.invoke(meal)
+                                            },
+                                            dragDropState = dragDropState,
+                                            textColor = Color.White,
+                                            secondaryTextColor = Color(0xFFB4B8BC),
+                                            rowBackgroundColor = Color.Transparent
+                                        )
+                                        if (index < meals.lastIndex) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 14.dp)
+                                                    .height(1.dp)
+                                                    .background(Color.White.copy(alpha = 0.05f))
                                             )
-                                        } else {
-                                            fadeIn(tween(180, easing = MealEaseOut))
-                                        },
-                                        exit = if (motionAllowed) {
-                                            fadeOut(tween(120, easing = MealEaseOut)) + scaleOut(
-                                                targetScale = 0.95f,
-                                                transformOrigin = TransformOrigin(0.5f, 0.5f),
-                                                animationSpec = AppleSprings.SnappyFloat
-                                            )
-                                        } else {
-                                            fadeOut(tween(120, easing = MealEaseOut))
-                                        }
-                                    ) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
-                                            MealItemRow(
-                                                meal = meal,
-                                                accentColor = accentColor,
-                                                onClick = { onMealClick(meal) },
-                                                onDelete = {
-                                                    isDeleted = true
-                                                    onDeleteMeal?.invoke(meal)
-                                                },
-                                                dragDropState = dragDropState,
-                                                textColor = if (isNothing) NothingTextPrimary else if (isBento) bentoStyle!!.itemTextColor else null,
-                                                secondaryTextColor = if (isNothing) NothingTextSecondary else if (isBento) bentoStyle!!.itemSecondaryColor else null,
-                                                rowBackgroundColor = if (isNothing || isBento) Color.Transparent else null,
-                                                macroContentColor = if (isNothing) NothingTextDisplay else if (isBento) bentoStyle!!.macroContentColor else null,
-                                                macroContainerColor = if (isNothing) NothingSurfaceRaised else if (isBento) bentoStyle!!.macroContainerColor else null,
-                                                macroBorderColor = if (isNothing) NothingBorderVisible else if (isBento) bentoStyle!!.macroBorderColor else null
-                                            )
-                                            if (index < meals.lastIndex) {
-                                                Spacer(modifier = Modifier.height(AppSpacing.Tight))
-                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .applePressEffect(pressedScale = 0.98f) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onAddMealClick(typeKey)
-                                }
-                                .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.AddCircle,
-                                contentDescription = null,
-                                tint = if (isNothing) NothingRed else if (isBento) bentoStyle!!.emptyIconColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                "Nessun alimento registrato • Tocca per aggiungere",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isNothing || isBento) FontWeight.Medium else FontWeight.Normal, fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null),
-                                color = if (isNothing) NothingTextSecondary else if (isBento) bentoStyle!!.emptyTextColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                            )
-                        }
-                    }
-                    if (isBento && typeKey == MealTypes.SNACK) {
-                        BakeryAwningStripes(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
-                        )
                     }
                 }
             }

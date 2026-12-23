@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.NothingBlack
 import com.example.ui.theme.NothingBorder
 import com.example.ui.theme.NothingRed
@@ -338,14 +339,13 @@ fun AppLoadingScreen(
         fatOrbitAngleState = remember { mutableFloatStateOf(0f) }
     }
 
-    val macroColors = MaterialTheme.macroColors
-    val macroProtein = macroColors.protein
-    val macroCarb = macroColors.carbs
-    val macroFat = macroColors.fat
-    val bgColor = MaterialTheme.colorScheme.background
-    val textPrimary = MaterialTheme.colorScheme.onBackground
-    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val progressBarBg = MaterialTheme.colorScheme.surfaceContainerHigh
+    val macroProtein = FoodLabPalette.ProteinGreen
+    val macroCarb = FoodLabPalette.CarbsAmber
+    val macroFat = FoodLabPalette.FatCyan
+    val bgColor = Color.Black
+    val textPrimary = Color.White
+    val textSecondary = FoodLabPalette.TextMuted
+    val progressBarBg = Color.White.copy(alpha = 0.12f)
 
     // Cached stroke and brush objects to eliminate draw allocations
     val orbitStroke = remember(density) {
@@ -369,10 +369,10 @@ fun AppLoadingScreen(
         )
     }
 
-    val ambientGlowBrush = remember(density, macroProtein, macroFat) {
+    val ambientGlowBrush = remember(density, macroFat) {
         Brush.radialGradient(
             colors = listOf(
-                macroProtein.copy(alpha = 0.15f),
+                FoodLabPalette.Emerald.copy(alpha = 0.16f),
                 macroFat.copy(alpha = 0.08f),
                 Color.Transparent
             ),
@@ -430,8 +430,8 @@ fun AppLoadingScreen(
         )
     }
 
-    val progressBarBrush = remember(macroProtein, macroFat, macroCarb) {
-        Brush.horizontalGradient(listOf(macroProtein, macroFat, macroCarb))
+    val progressBarBrush = remember(macroFat, macroCarb) {
+        Brush.horizontalGradient(listOf(FoodLabPalette.Emerald, macroFat, macroCarb))
     }
 
     // Root Container running GPU transforms
@@ -647,7 +647,7 @@ fun AppLoadingScreen(
                     .width(180.dp)
                     .height(AppSpacing.Micro)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(progressBarBg.copy(alpha = 0.5f))
+                    .background(progressBarBg)
             ) {
                 Box(
                     modifier = Modifier

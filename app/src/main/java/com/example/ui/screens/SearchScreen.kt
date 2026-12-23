@@ -20,7 +20,6 @@ import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.foundation.rememberAppleHaptics
 import com.example.ui.foundation.swipeToDismissCurtain
 import com.example.ui.theme.AppSpacing
-import com.example.ui.theme.AppleOrange
 import com.example.ui.theme.NeoBrutalCornerRadiusCard
 import com.example.ui.theme.NeoBrutalSurface
 import com.example.ui.theme.NothingBlack
@@ -37,12 +36,19 @@ import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingTextDisplay
 import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.NothingTextField
+import com.example.ui.theme.FoodLabBackButton
+import com.example.ui.theme.FoodLabCircleAddButton
+import com.example.ui.theme.FoodLabMiniMacroPill
+import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.concentricCornerRadius
 import com.example.ui.theme.foodLabCardBorder
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.neoHardShadow
 import com.example.ui.theme.tabular
+import com.example.ui.theme.tintedBorderStroke
+import com.example.ui.theme.tintedSurfaceColor
 import androidx.compose.foundation.Image
 import com.example.R
 import androidx.activity.compose.BackHandler
@@ -302,11 +308,38 @@ fun SearchScreen(
                     onBackClick = onNavigateBack
                 )
             } else {
-                FoodLabScreenHeader(
-                    title = "Aggiungi alimento",
-                    subtitle = "Aggiunta a ${MealTypes.displayName(mealType)}",
-                    onBack = onNavigateBack
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppSpacing.Micro),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    FoodLabBackButton(onClick = onNavigateBack)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Aggiungi alimento",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "Aggiunta a ${MealTypes.displayName(mealType)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = FoodLabPalette.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
             Column(
                 modifier = Modifier
@@ -335,9 +368,126 @@ fun SearchScreen(
                 }
             )
 
+            if (!isNothing) {
+                Spacer(modifier = Modifier.height(AppSpacing.Tight))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    val actionShape = RoundedCornerShape(999.dp)
+                    val barcodeBorder = tintedBorderStroke(FoodLabPalette.Blue, 0.30f)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(actionShape)
+                            .background(tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardDark, 0.14f))
+                            .border(barcodeBorder.width, barcodeBorder.brush, actionShape)
+                            .applePressEffect(pressedScale = 0.96f) {
+                                appleHaptics.tactileClick()
+                                scanError = null
+                                startCameraScan()
+                            }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCodeScanner,
+                                contentDescription = null,
+                                tint = FoodLabPalette.Blue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Barcode",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = FoodLabPalette.Blue,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    val photoBorder = tintedBorderStroke(FoodLabPalette.Purple, 0.30f)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(actionShape)
+                            .background(tintedSurfaceColor(FoodLabPalette.Purple, FoodLabPalette.CardDark, 0.14f))
+                            .border(photoBorder.width, photoBorder.brush, actionShape)
+                            .applePressEffect(pressedScale = 0.96f) {
+                                appleHaptics.tactileClick()
+                                showMediaSourcePicker = true
+                            }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = FoodLabPalette.Purple,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Foto AI",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = FoodLabPalette.Purple,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    val createBorder = tintedBorderStroke(FoodLabPalette.ProteinGreen, 0.30f)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(actionShape)
+                            .background(tintedSurfaceColor(FoodLabPalette.ProteinGreen, FoodLabPalette.CardDark, 0.14f))
+                            .border(createBorder.width, createBorder.brush, actionShape)
+                            .applePressEffect(pressedScale = 0.96f) {
+                                appleHaptics.tactileClick()
+                                val trimmed = viewModel.searchQuery.value.trim()
+                                val isBarcode = trimmed.isNotEmpty() && trimmed.all { it.isDigit() }
+                                onNavigateToCreateFood(if (isBarcode) trimmed else "", if (!isBarcode) trimmed else "")
+                            }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = FoodLabPalette.ProteinGreen,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Crea",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = FoodLabPalette.ProteinGreen,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
             // Graceful Non-blocking Offline / Error Banner (swipe up to dismiss)
             val hasSearchError = searchError != null
-            val bannerAccent = if (hasSearchError && !isOffline) MaterialTheme.colorScheme.error else AppleOrange
+            val bannerAccent = if (hasSearchError && !isOffline) MaterialTheme.colorScheme.error else FoodLabPalette.CarbsAmber
             val bannerMessage = when {
                 hasSearchError -> searchError ?: "Errore di ricerca"
                 else -> "Offline: mostrati i cibi salvati in locale"
@@ -445,14 +595,14 @@ fun SearchScreen(
                     }
                 }
             } else {
-                val filterTrackRadius = 12.dp
-                val filterInnerRadius = concentricCornerRadius(filterTrackRadius, AppSpacing.Micro)
-                Surface(
+                val filterTrackShape = RoundedCornerShape(999.dp)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                    shape = RoundedCornerShape(filterTrackRadius),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(filterTrackShape)
+                        .background(FoodLabPalette.CardLow)
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), filterTrackShape)
                 ) {
                     Row(
                         modifier = Modifier
@@ -463,10 +613,10 @@ fun SearchScreen(
                     ) {
                         filterOptions.forEach { filter ->
                             val isSelected = selectedFilter == filter
-                            val displayLabel = when(filter) {
+                            val displayLabel = when (filter) {
                                 "TUTTI" -> "Tutti"
                                 "PREFERITI" -> "Preferiti"
-                                "I MIEI CIBI" -> "Miei Cibi"
+                                "I MIEI CIBI" -> "Miei"
                                 "RICETTE" -> "Ricette"
                                 "COMBINAZIONI" -> "Combo"
                                 else -> filter
@@ -476,16 +626,8 @@ fun SearchScreen(
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .clip(RoundedCornerShape(filterInnerRadius))
-                                    .background(
-                                        if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh
-                                        else Color.Transparent
-                                    )
-                                    .border(
-                                        width = if (isSelected) 0.5.dp else 0.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f) else Color.Transparent,
-                                        shape = RoundedCornerShape(filterInnerRadius)
-                                    )
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (isSelected) Color.White else Color.Transparent)
                                     .applePressEffect(pressedScale = 0.96f) {
                                         appleHaptics.selectionTick()
                                         selectedFilter = filter
@@ -499,7 +641,7 @@ fun SearchScreen(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 11.sp
                                     ),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isSelected) Color.Black else FoodLabPalette.TextMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -533,7 +675,7 @@ fun SearchScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isQueryBlank) "RECENTI E PREFERITI" else "${displayedResults.size} RISULTATI",
+                    text = if (isQueryBlank) "Recenti e preferiti" else "${displayedResults.size} risultati",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp).tabular,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() }
@@ -571,13 +713,13 @@ fun SearchScreen(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = listBottomInset + AppSpacing.Medium),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 // Compact Collapsible Already Logged Section
                 if (mealsInThisCategory.isNotEmpty()) {
                     item(key = "logged_meals_card", contentType = "logged_meals_card") {
                         val loggedCardShape = RoundedCornerShape(
-                            if (MaterialTheme.isNeoBrutalist) NeoBrutalCornerRadiusCard else 16.dp
+                            if (MaterialTheme.isNeoBrutalist) NeoBrutalCornerRadiusCard else 20.dp
                         )
                         Surface(
                             modifier = Modifier
@@ -588,11 +730,11 @@ fun SearchScreen(
                                 }
                                 .border(
                                     1.dp,
-                                    mealAccentColor(mealType).copy(alpha = 0.35f),
+                                    mealAccentColor(mealType).copy(alpha = 0.30f),
                                     loggedCardShape
                                 ),
                             shape = loggedCardShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = FoodLabPalette.CardDark
                         ) {
                             Column(
                                 modifier = Modifier
@@ -615,7 +757,7 @@ fun SearchScreen(
                                                 .background(mealAccentColor(mealType), RoundedCornerShape(99.dp))
                                         )
                                         Text(
-                                            text = "${MealTypes.displayName(mealType)}: ${mealsInThisCategory.size} alimenti (${totalCategoryCalories} kcal)",
+                                            text = "${MealTypes.displayName(mealType)}: ${mealsInThisCategory.size} alimenti (${formatItalianInt(totalCategoryCalories)} kcal)",
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).tabular,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -654,9 +796,9 @@ fun SearchScreen(
                                                         appleHaptics.tactileClick()
                                                         mealToEdit = meal
                                                     },
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                border = foodLabCardBorder()
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = FoodLabPalette.CardElevated,
+                                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                                             ) {
                                                 Row(
                                                     modifier = Modifier
@@ -685,10 +827,15 @@ fun SearchScreen(
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
                                                             Text(
-                                                                text = "${meal.quantityGrams}g  •  ${meal.calories} kcal  •  P: ${meal.protein.toInt()}g C: ${meal.carbs.toInt()}g F: ${meal.fat.toInt()}g",
+                                                                text = "${meal.quantityGrams} g • ${formatItalianInt(meal.calories)} kcal",
                                                                 style = MaterialTheme.typography.labelSmall.tabular,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                color = FoodLabPalette.TextMuted
                                                             )
+                                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                                FoodLabMiniMacroPill(text = "P ${meal.protein.toInt()}g", accentColor = FoodLabPalette.ProteinGreen)
+                                                                FoodLabMiniMacroPill(text = "C ${meal.carbs.toInt()}g", accentColor = FoodLabPalette.CarbsAmber)
+                                                                FoodLabMiniMacroPill(text = "F ${meal.fat.toInt()}g", accentColor = FoodLabPalette.FatCyan)
+                                                            }
                                                         }
                                                     }
                                                     IconButton(
@@ -723,7 +870,7 @@ fun SearchScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isQueryBlank) "RECENTI E PREFERITI" else "RISULTATI RICERCA",
+                            text = if (isQueryBlank) "Recenti e preferiti" else "Risultati ricerca",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -739,12 +886,14 @@ fun SearchScreen(
                     val visibleTemplates = templates.filterNot { it.template.id in pendingDeleteTemplateIds }
                     if (mealsInThisCategory.isNotEmpty()) {
                         item(key = "save_combination_btn", contentType = "save_combination_btn") {
+                            val comboPillShape = RoundedCornerShape(999.dp)
+                            val comboPillBorder = tintedBorderStroke(FoodLabPalette.Emerald, 0.30f)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                    .clip(comboPillShape)
+                                    .background(tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.14f))
+                                    .border(comboPillBorder.width, comboPillBorder.brush, comboPillShape)
                                     .applePressEffect(pressedScale = 0.97f) {
                                         soundManager.playSound("click")
                                         templateNameInput = "Combinazione ${MealTypes.displayName(mealType)} ${visibleTemplates.size + 1}"
@@ -760,15 +909,17 @@ fun SearchScreen(
                                     Icon(
                                         Icons.Default.AddCircle,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = FoodLabPalette.Emerald,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(AppSpacing.Tight))
                                     Text(
-                                        "SALVA ${MealTypes.displayName(mealType).uppercase()} COME COMBINAZIONE",
-                                        color = MaterialTheme.colorScheme.primary,
+                                        "Salva ${MealTypes.displayName(mealType)} come combinazione",
+                                        color = FoodLabPalette.Emerald,
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -780,14 +931,14 @@ fun SearchScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(18.dp))
-                                    .then(foodLabCardBorder()?.let { Modifier.border(it, RoundedCornerShape(18.dp)) } ?: Modifier)
+                                    .background(FoodLabPalette.CardDark, RoundedCornerShape(22.dp))
+                                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), RoundedCornerShape(22.dp))
                                     .padding(AppSpacing.Section),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        "NESSUNA COMBINAZIONE SALVATA",
+                                        "Nessuna combinazione salvata",
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
@@ -819,9 +970,9 @@ fun SearchScreen(
 
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = foodLabCardBorder()
+                                shape = RoundedCornerShape(22.dp),
+                                color = FoodLabPalette.CardDark,
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                             ) {
                                 Column(
                                     modifier = Modifier.padding(AppSpacing.Default),
@@ -871,10 +1022,14 @@ fun SearchScreen(
                                                     }
                                                 },
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                                                shape = RoundedCornerShape(999.dp),
+                                                border = tintedBorderStroke(FoodLabPalette.Emerald, 0.30f),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.14f),
+                                                    contentColor = FoodLabPalette.Emerald
+                                                )
                                             ) {
-                                                Text("AGGIUNGI", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                                Text("Aggiungi", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -940,8 +1095,8 @@ fun SearchScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
-                                        .then(foodLabCardBorder()?.let { Modifier.border(it, RoundedCornerShape(16.dp)) } ?: Modifier)
+                                        .background(FoodLabPalette.CardLow, RoundedCornerShape(22.dp))
+                                        .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), RoundedCornerShape(22.dp))
                                         .padding(AppSpacing.Section),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1030,8 +1185,9 @@ fun SearchScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .defaultMinSize(minHeight = 48.dp)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
-                                            .then(foodLabCardBorder()?.let { Modifier.border(it, RoundedCornerShape(14.dp)) } ?: Modifier)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(tintedSurfaceColor(FoodLabPalette.ProteinGreen, FoodLabPalette.CardDark, 0.12f))
+                                            .border(1.dp, FoodLabPalette.ProteinGreen.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
                                             .applePressEffect(pressedScale = 0.98f) {
                                                 appleHaptics.tactileClick()
                                                 val trimmed = viewModel.searchQuery.value.trim()
@@ -1050,13 +1206,13 @@ fun SearchScreen(
                                             Icon(
                                                 Icons.Default.Restaurant,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = FoodLabPalette.ProteinGreen,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(AppSpacing.Tight))
                                             Text(
                                                 "+ Nuovo Alimento",
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = FoodLabPalette.ProteinGreen,
                                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                                             )
                                         }
@@ -1066,8 +1222,9 @@ fun SearchScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .defaultMinSize(minHeight = 48.dp)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
-                                            .then(foodLabCardBorder()?.let { Modifier.border(it, RoundedCornerShape(14.dp)) } ?: Modifier)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardDark, 0.12f))
+                                            .border(1.dp, FoodLabPalette.Blue.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
                                             .applePressEffect(pressedScale = 0.98f) {
                                                 appleHaptics.tactileClick()
                                                 onNavigateToCreateRecipe()
@@ -1082,13 +1239,13 @@ fun SearchScreen(
                                             Icon(
                                                 Icons.Default.Cookie,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = FoodLabPalette.Blue,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(AppSpacing.Tight))
                                             Text(
                                                 "+ Ricetta",
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = FoodLabPalette.Blue,
                                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                                             )
                                         }
@@ -1175,11 +1332,10 @@ fun SearchScreen(
                 fromBottom = true
             ) { dismissWithAnimation ->
                 val isNeo = MaterialTheme.isNeoBrutalist
-                val dialogOuterRadius = if (isNeo) NeoBrutalCornerRadiusCard else 16.dp
-                val dialogInnerRadius = concentricCornerRadius(dialogOuterRadius, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)
+                val dialogOuterRadius = if (isNeo) NeoBrutalCornerRadiusCard else 24.dp
                 val dialogShape = RoundedCornerShape(dialogOuterRadius)
-                val dialogBorder = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
-                val dialogBg = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh
+                val dialogBorder = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                val dialogBg = if (isNeo) NeoBrutalSurface else FoodLabPalette.CardElevated
 
                 Card(
                     modifier = Modifier
@@ -1197,9 +1353,9 @@ fun SearchScreen(
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                     ) {
                         Text(
-                            "SALVA COME COMBINAZIONE",
+                            "Salva come combinazione",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = if (isNeo) MaterialTheme.colorScheme.primary else Color.White,
                             modifier = Modifier.semantics { heading() }
                         )
                         Text("Salva questi ${mealsInThisCategory.size} alimenti di ${MealTypes.displayName(mealType)} come combinazione rapida.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1216,11 +1372,11 @@ fun SearchScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
                             Button(
                                 onClick = dismissWithAnimation,
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                                colors = ButtonDefaults.buttonColors(containerColor = FoodLabPalette.CardDark, contentColor = FoodLabPalette.TextMuted),
                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                shape = RoundedCornerShape(dialogInnerRadius)
+                                shape = RoundedCornerShape(999.dp)
                             ) {
-                                Text("ANNULLA")
+                                Text("Annulla")
                             }
                             Button(
                                 onClick = {
@@ -1231,9 +1387,9 @@ fun SearchScreen(
                                         dismissWithAnimation()
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                colors = ButtonDefaults.buttonColors(containerColor = FoodLabPalette.Emerald, contentColor = Color.Black),
                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                shape = RoundedCornerShape(dialogInnerRadius)
+                                shape = RoundedCornerShape(999.dp)
                             ) {
                                 Text("Salva combinazione")
                             }
@@ -1688,10 +1844,11 @@ private fun SkeletonSearchCard(alphaProvider: () -> Float) {
             .fillMaxWidth()
             .padding(vertical = AppSpacing.Micro)
             .graphicsLayer { alpha = alphaProvider() },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+            containerColor = FoodLabPalette.CardDark
+        ),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     ) {
         Row(
             modifier = Modifier
@@ -1806,56 +1963,51 @@ private fun SearchQueryInputBar(
             value = searchQuery,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Cerca alimento, marca, codice a barre...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cerca", tint = MaterialTheme.colorScheme.primary) },
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (hasQuery) {
-                        IconButton(
-                            onClick = onClearClick,
-                            modifier = Modifier.applePressEffect(pressedScale = 0.96f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Cancella ricerca",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+            placeholder = {
+                Text(
+                    "Cerca alimento, marca, codice a barre...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FoodLabPalette.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Cerca",
+                    tint = Color.White.copy(alpha = 0.72f)
+                )
+            },
+            trailingIcon = if (hasQuery) {
+                {
                     IconButton(
-                        onClick = onScanDishClick,
-                        modifier = Modifier.applePressEffect(pressedScale = 0.96f)
+                        onClick = onClearClick,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .applePressEffect(pressedScale = 0.96f)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "Scansiona piatto",
-                            tint = MaterialTheme.colorScheme.tertiary
-                        )
-                    }
-                    IconButton(
-                        onClick = onScanBarcodeClick,
-                        modifier = Modifier.applePressEffect(pressedScale = 0.96f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CameraAlt,
-                            contentDescription = "Scansiona codice a barre",
-                            tint = MaterialTheme.colorScheme.primary
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Cancella ricerca",
+                            tint = FoodLabPalette.TextMuted
                         )
                     }
                 }
-            },
+            } else null,
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearchSubmitted() }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                focusedBorderColor = FoodLabPalette.Blue,
+                unfocusedBorderColor = FoodLabPalette.BorderSoft,
+                focusedContainerColor = FoodLabPalette.CardElevated,
+                unfocusedContainerColor = FoodLabPalette.CardElevated,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                cursorColor = FoodLabPalette.Blue
             ),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(999.dp)
         )
     }
 }
@@ -1894,11 +2046,125 @@ private fun SearchFoodRow(
             }
         }
     }
-    SearchResultCard(
-        food = food,
-        showAddIcon = true,
-        onClick = onClick,
-        onToggleFavorite = onFav,
-        onAddClick = onAdd
-    )
+    if (MaterialTheme.isNothingOs || MaterialTheme.isNeoBrutalist) {
+        SearchResultCard(
+            food = food,
+            showAddIcon = true,
+            onClick = onClick,
+            onToggleFavorite = onFav,
+            onAddClick = onAdd
+        )
+        return
+    }
+
+    val cardShape = RoundedCornerShape(20.dp)
+    val cardBg = if (food.isFavorite) {
+        tintedSurfaceColor(FoodLabPalette.ProteinGreen, FoodLabPalette.CardDark, 0.09f)
+    } else {
+        FoodLabPalette.CardDark
+    }
+    val cardBorder = if (food.isFavorite) {
+        tintedBorderStroke(FoodLabPalette.ProteinGreen, 0.26f, 1.dp)
+    } else {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(cardBg)
+            .border(cardBorder.width, cardBorder.brush, cardShape)
+            .applePressEffect(pressedScale = 0.98f, onClick = onClick)
+            .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = food.name,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp
+                ),
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (food.brand.isNotBlank()) {
+                Text(
+                    text = food.brand,
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.sp),
+                    color = FoodLabPalette.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                FoodLabMiniMacroPill(
+                    text = "P ${formatSearchMacro(food.proteinPer100g)}g",
+                    accentColor = FoodLabPalette.ProteinGreen
+                )
+                FoodLabMiniMacroPill(
+                    text = "C ${formatSearchMacro(food.carbsPer100g)}g",
+                    accentColor = FoodLabPalette.CarbsAmber
+                )
+                FoodLabMiniMacroPill(
+                    text = "F ${formatSearchMacro(food.fatPer100g)}g",
+                    accentColor = FoodLabPalette.FatCyan
+                )
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = formatItalianInt(food.caloriesPer100g),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    lineHeight = 20.sp
+                ).tabular,
+                color = Color.White,
+                maxLines = 1
+            )
+            Text(
+                text = "kcal",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = FoodLabPalette.TextMuted,
+                maxLines = 1
+            )
+        }
+
+        IconButton(
+            onClick = onFav,
+            modifier = Modifier
+                .size(48.dp)
+                .applePressEffect(pressedScale = 0.94f)
+        ) {
+            Icon(
+                imageVector = if (food.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (food.isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                tint = if (food.isFavorite) FoodLabPalette.ProteinGreen else FoodLabPalette.TextMuted,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+
+        FoodLabCircleAddButton(
+            onClick = onAdd,
+            accentColor = FoodLabPalette.Blue,
+            contentDescription = "Aggiungi ${food.name}"
+        )
+    }
+}
+
+private fun formatSearchMacro(value: Float): String {
+    val rounded = kotlin.math.round(value * 10f) / 10f
+    return if (rounded % 1f == 0f) rounded.toInt().toString() else String.format(Locale.ITALY, "%.1f", rounded)
 }

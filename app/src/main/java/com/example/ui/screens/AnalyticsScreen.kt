@@ -95,6 +95,8 @@ private val HORIZON_OPTIONS = listOf(7 to "7 Giorni", 14 to "14 Giorni", 30 to "
 @Composable
 private fun AnalyticsCard(
     modifier: Modifier = Modifier,
+    containerColor: Color? = null,
+    borderStroke: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
@@ -104,19 +106,19 @@ private fun AnalyticsCard(
         isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
         isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusCard)
         isBento -> RoundedCornerShape(BentoCraftCornerRadiusCard)
-        else -> RoundedCornerShape(AppleCornerRadiusMedium)
+        else -> RoundedCornerShape(22.dp)
     }
     val cardBorder = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
         isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(1.8.dp, BentoBorder)
-        else -> null
+        else -> borderStroke ?: BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     }
     val cardBg = when {
         isNothing -> NothingSurface
         isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainer
+        else -> containerColor ?: FoodLabPalette.CardDark
     }
 
     Card(
@@ -152,7 +154,8 @@ private fun AppleHighlightTile(
     bentoTextColor: Color? = null,
     bentoSubtitleColor: Color? = null,
     bentoIconTint: Color? = null,
-    bentoIconBoxBg: Color? = null
+    bentoIconBoxBg: Color? = null,
+    tintAccent: Color? = null
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
@@ -161,19 +164,19 @@ private fun AppleHighlightTile(
         isNothing -> RoundedCornerShape(NothingCornerRadiusMedium)
         isNeo -> RoundedCornerShape(AppleCornerRadiusSmall)
         isBento -> RoundedCornerShape(AppleCornerRadiusMedium)
-        else -> RoundedCornerShape(AppleCornerRadiusMedium)
+        else -> RoundedCornerShape(20.dp)
     }
     val border = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
         isNeo -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(1.5.dp, BentoBorder)
-        else -> null
+        else -> tintAccent?.let { tintedBorderStroke(it, 0.26f) } ?: BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     }
     val bg = when {
         isNothing -> NothingSurfaceRaised
         isNeo -> NeoBrutalSurface
         isBento -> bentoBg ?: BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> tintAccent?.let { tintedSurfaceColor(it, FoodLabPalette.CardDark, 0.10f) } ?: FoodLabPalette.CardDark
     }
 
     Box(
@@ -196,7 +199,7 @@ private fun AppleHighlightTile(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = title.uppercase(),
+                    text = title,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.Bold,
                         letterSpacing = 0.5.sp,
@@ -423,17 +426,17 @@ fun AnalyticsScreen(
                 val buttonShape = when {
                     isNeo -> RoundedCornerShape(AppSpacing.Tight)
                     isBento -> RoundedCornerShape(99.dp)
-                    else -> RoundedCornerShape(12.dp)
+                    else -> RoundedCornerShape(14.dp)
                 }
                 val buttonBorder = when {
                     isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
                     isBento -> BorderStroke(1.5.dp, BentoBorder)
-                    else -> null
+                    else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                 }
                 val buttonBg = when {
                     isNeo -> NeoBrutalSurface
                     isBento -> BentoSurfaceContainerHigh
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    else -> FoodLabPalette.CardElevated
                 }
 
                 Row(
@@ -505,15 +508,15 @@ fun AnalyticsScreen(
         ) {
             val isBento = MaterialTheme.isBentoCraft
             val motionAllowed = animatorDurationScale() > 0f
-            val pickerRadius = AppleCornerRadiusSmall
+            val pickerRadius = if (isNeo) AppleCornerRadiusSmall else 999.dp
             val pickerShape = when {
                 isNeo -> RoundedCornerShape(pickerRadius)
                 isBento -> RoundedCornerShape(99.dp)
-                else -> RoundedCornerShape(pickerRadius)
+                else -> RoundedCornerShape(999.dp)
             }
-            val pickerInnerRadius = concentricCornerRadius(pickerRadius, padding = AppSpacing.Micro)
-            val pickerBg = if (isBento) BentoSurfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh
-            val pickerBorder = if (isBento) BorderStroke(1.2.dp, BentoBorder) else null
+            val pickerInnerRadius = if (isNeo) concentricCornerRadius(pickerRadius, padding = AppSpacing.Micro) else 999.dp
+            val pickerBg = if (isBento) BentoSurfaceContainerHigh else FoodLabPalette.CardLow
+            val pickerBorder = if (isBento) BorderStroke(1.2.dp, BentoBorder) else if (!isNeo) BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)) else null
 
             // Timeframe Segmented Picker (7G | 14G | 30G)
             if (isNothing) {
@@ -554,16 +557,16 @@ fun AnalyticsScreen(
                             when {
                                 isNeo -> NeoBrutalAmber
                                 isBento -> BentoBerryPink
-                                else -> MaterialTheme.colorScheme.primary
+                                else -> Color.White
                             }
                         } else Color.Transparent
                         val pillFg = if (isSelected) {
                             when {
                                 isNeo -> Color.Black
                                 isBento -> Color.White
-                                else -> MaterialTheme.colorScheme.onPrimary
+                                else -> Color.Black
                             }
-                        } else if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        } else if (isBento) BentoCocoa.copy(alpha = 0.7f) else FoodLabPalette.TextMuted
 
                         Box(
                             modifier = Modifier
@@ -630,12 +633,12 @@ fun AnalyticsScreen(
                     val calorieDiffLabel = if (!hasLoggedDays) {
                         "Nessun dato"
                     } else if (avgDifference != 0) {
-                        if (avgDifference > 0) "-$avgDifference vs target" else "+${-avgDifference} vs target"
+                        if (avgDifference > 0) "-${formatItalianInt(avgDifference)} vs target" else "+${formatItalianInt(-avgDifference)} vs target"
                     } else "A target"
                     AppleHighlightTile(
                         title = "Media Calorie",
-                        primaryValue = if (hasLoggedDays) "$avgIntake kcal" else "-- kcal",
-                        subtitle = if (hasLoggedDays) "Target: $avgTarget ($calorieDiffLabel)" else "Nessun giorno registrato",
+                        primaryValue = if (hasLoggedDays) "${formatItalianInt(avgIntake)} kcal" else "-- kcal",
+                        subtitle = if (hasLoggedDays) "Target: ${formatItalianInt(avgTarget)} ($calorieDiffLabel)" else "Nessun giorno registrato",
                         icon = Icons.Default.LocalFireDepartment,
                         iconBg = MaterialTheme.macroColors.calories,
                         modifier = Modifier.weight(1f),
@@ -649,12 +652,12 @@ fun AnalyticsScreen(
                     val netLabel = if (!hasLoggedDays) {
                         "-- kcal"
                     } else if (netDifference >= 0) {
-                        "-$netDifference kcal"
+                        "-${formatItalianInt(netDifference)} kcal"
                     } else {
-                        "+${-netDifference} kcal"
+                        "+${formatItalianInt(-netDifference)} kcal"
                     }
                     val estKg = kotlin.math.abs(netDifference) / 7700f
-                    val estKgStr = String.format(Locale.US, "%.1f", estKg)
+                    val estKgStr = String.format(Locale.ITALY, "%.1f", estKg)
                     val netSubtitle = when {
                         !hasLoggedDays -> "Nessun giorno registrato"
                         netDifference > 0 -> "Deficit (~$estKgStr kg)"
@@ -666,13 +669,18 @@ fun AnalyticsScreen(
                         primaryValue = netLabel,
                         subtitle = netSubtitle,
                         icon = if (netDifference >= 0) Icons.AutoMirrored.Filled.TrendingDown else Icons.AutoMirrored.Filled.TrendingUp,
-                        iconBg = if (!hasLoggedDays) MaterialTheme.macroColors.calories else (if (netDifference >= 0) MaterialTheme.macroColors.protein else MaterialTheme.colorScheme.error),
+                        iconBg = if (!hasLoggedDays) FoodLabPalette.TextMuted else (if (netDifference >= 0) FoodLabPalette.ProteinGreen else FoodLabPalette.CarbsAmber),
                         modifier = Modifier.weight(1f),
                         bentoBg = BentoCocoa,
                         bentoTextColor = Color.White,
                         bentoSubtitleColor = BentoSurfaceContainer.copy(alpha = 0.85f),
                         bentoIconTint = Color.White,
-                        bentoIconBoxBg = BentoBerryPink
+                        bentoIconBoxBg = BentoBerryPink,
+                        tintAccent = when {
+                            !hasLoggedDays -> null
+                            netDifference >= 0 -> FoodLabPalette.ProteinGreen
+                            else -> FoodLabPalette.CarbsAmber
+                        }
                     )
                 }
 
@@ -820,23 +828,28 @@ private fun UnifiedIntakeExplorerCard(
             }
 
             // Sub-Metric Segmented Selector (Calorie | Proteine | Carbo | Grassi) - Fully Responsive
-            val metricInnerRadius = concentricCornerRadius(AppSpacing.Tight, padding = AppSpacing.Micro)
+            val metricOuterRadius = if (isNeo) AppSpacing.Tight else 999.dp
+            val metricInnerRadius = if (isNeo) concentricCornerRadius(AppSpacing.Tight, padding = AppSpacing.Micro) else 999.dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(AppSpacing.Tight))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clip(RoundedCornerShape(metricOuterRadius))
+                    .background(if (isNeo) MaterialTheme.colorScheme.surfaceContainerHigh else FoodLabPalette.CardLow)
+                    .then(
+                        if (!isNeo) Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(metricOuterRadius))
+                        else Modifier
+                    )
                     .padding(AppSpacing.Micro),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
             ) {
                 ChartMetricMode.values().forEach { mode ->
                     val isSel = mode == selectedMetric
                     val bg = if (isSel) {
-                        if (isNeo) NeoBrutalAmber else MaterialTheme.colorScheme.primary
+                        if (isNeo) NeoBrutalAmber else Color.White
                     } else Color.Transparent
                     val fg = if (isSel) {
-                        if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
-                    } else MaterialTheme.colorScheme.onSurfaceVariant
+                        if (isNeo) Color.Black else Color.Black
+                    } else FoodLabPalette.TextMuted
 
                     Box(
                         modifier = Modifier
@@ -903,9 +916,9 @@ private fun UnifiedIntakeExplorerCard(
             }
 
             Surface(
-                color = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = if (isNeo) RoundedCornerShape(AppSpacing.Tight) else RoundedCornerShape(AppleCornerRadiusSmall),
-                border = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
+                color = if (isNeo) NeoBrutalSurface else FoodLabPalette.CardLow,
+                shape = if (isNeo) RoundedCornerShape(AppSpacing.Tight) else RoundedCornerShape(14.dp),
+                border = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 AnimatedContent(
@@ -1200,7 +1213,7 @@ private fun MacroDistributionCard(
                         .fillMaxWidth()
                         .height(AppSpacing.Default)
                         .clip(RoundedCornerShape(AppSpacing.Tight))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .background(if (isNeo) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White.copy(alpha = 0.12f)),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                 ) {
                     Box(modifier = Modifier.weight(carbsPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(MaterialTheme.macroColors.carbs))
@@ -1213,7 +1226,7 @@ private fun MacroDistributionCard(
                         .fillMaxWidth()
                         .height(AppSpacing.Default)
                         .clip(RoundedCornerShape(AppSpacing.Tight))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .background(if (isNeo) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1317,10 +1330,14 @@ private fun ConsistencyStreakCard(
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
     val isNothing = MaterialTheme.isNothingOs
-    val streakSuccessColor = MaterialTheme.macroColors.protein
-    val streakWarnColor = MaterialTheme.macroColors.calories
+    val streakSuccessColor = FoodLabPalette.ProteinGreen
+    val streakWarnColor = FoodLabPalette.CarbsAmber
+    val streakAccent = if (loggedCount >= 5) streakSuccessColor else streakWarnColor
 
-    AnalyticsCard {
+    AnalyticsCard(
+        containerColor = tintedSurfaceColor(streakAccent, FoodLabPalette.CardDark, 0.09f),
+        borderStroke = tintedBorderStroke(streakAccent, 0.24f)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1620,9 +1637,18 @@ private fun CustomizationBottomSheet(
     val isNothing = MaterialTheme.isNothingOs
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = if (isNothing) NothingSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = if (isNothing) NothingSurface else FoodLabPalette.CardElevated,
         scrimColor = if (isNothing) NothingModalScrim else BottomSheetDefaults.ScrimColor,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        dragHandle = {
+            if (isNothing) {
+                BottomSheetDefaults.DragHandle()
+            } else {
+                Box(modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+                    FoodLabSheetHandle()
+                }
+            }
+        },
         shape = RoundedCornerShape(topStart = if (isNothing) NothingCornerRadiusModal else AppleCornerRadiusCard, topEnd = if (isNothing) NothingCornerRadiusModal else AppleCornerRadiusCard)
     ) {
         Column(
@@ -1665,8 +1691,12 @@ private fun CustomizationBottomSheet(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = AppSpacing.Macro)
                         .clip(RoundedCornerShape(if (isNothing) NothingCornerRadiusCompact else AppleCornerRadiusSmall))
-                        .background(if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .then(if (isNothing) Modifier.border(1.dp, NothingBorderVisible, RoundedCornerShape(NothingCornerRadiusCompact)) else Modifier)
+                        .background(if (isNothing) NothingSurfaceRaised else FoodLabPalette.CardLow)
+                        .border(
+                            1.dp,
+                            if (isNothing) NothingBorderVisible else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(if (isNothing) NothingCornerRadiusCompact else AppleCornerRadiusSmall)
+                        )
                         .toggleable(
                             value = checked,
                             role = Role.Switch,
@@ -1689,6 +1719,7 @@ private fun CustomizationBottomSheet(
                         Switch(
                             checked = checked,
                             onCheckedChange = null,
+                            colors = SwitchDefaults.colors(checkedTrackColor = FoodLabPalette.Emerald),
                             modifier = Modifier.defaultMinSize(minWidth = AppSpacing.Macro, minHeight = AppSpacing.Macro)
                         )
                     }

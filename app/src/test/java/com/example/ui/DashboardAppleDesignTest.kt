@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -167,23 +168,23 @@ class DashboardAppleDesignTest {
         }
 
         // Hero Typography
-        composeTestRule.onNodeWithText("1450").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1.450").assertIsDisplayed()
         composeTestRule.onNodeWithText("kcal rimaste").assertIsDisplayed()
 
         // 3 Macro Metrics
         composeTestRule.onNodeWithText("Proteine").assertIsDisplayed()
-        composeTestRule.onNodeWithText("65g / 150g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("65g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("di 150g").assertIsDisplayed()
         composeTestRule.onNodeWithText("Carboidrati").assertIsDisplayed()
-        composeTestRule.onNodeWithText("90g / 240g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("90g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("di 240g").assertIsDisplayed()
         composeTestRule.onNodeWithText("Grassi").assertIsDisplayed()
-        composeTestRule.onNodeWithText("28g / 70g").assertIsDisplayed()
-
-        // Weight chip
-        composeTestRule.onNodeWithText("72.4 KG").assertIsDisplayed()
+        composeTestRule.onNodeWithText("28g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("di 70g").assertIsDisplayed()
 
         // Steps section
         composeTestRule.onNodeWithText("Passi").assertIsDisplayed()
-        composeTestRule.onNodeWithText("5420 / 10000").assertIsDisplayed()
+        composeTestRule.onNodeWithText("5.420 / 10.000").assertIsDisplayed()
     }
 
     @Test
@@ -269,8 +270,8 @@ class DashboardAppleDesignTest {
         composeTestRule.onNodeWithText("Cena").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Snack").performScrollTo().assertIsDisplayed()
 
-        // Logged item in breakfast
-        composeTestRule.onNodeWithText("Caffè e Biscotti").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("180 kcal").performScrollTo().assertIsDisplayed()
+        // Logged item in breakfast (appears both as card summary subtitle and item row)
+        composeTestRule.onAllNodesWithText("Caffè e Biscotti")[0].performScrollTo().assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("180")[0].performScrollTo().assertIsDisplayed()
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,8 +15,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,19 +33,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.theme.AppSpacing
+import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.NothingBlack
 import com.example.ui.theme.NothingEmptyState
 import com.example.ui.theme.NothingScreenTopBar
 import com.example.ui.theme.isNothingOs
+import com.example.ui.theme.tintedSurfaceColor
 
 @Composable
 fun ShoppingListScreen(
@@ -102,7 +115,7 @@ fun ShoppingListScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Black)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = AppSpacing.Default)
     ) {
@@ -118,31 +131,50 @@ fun ShoppingListScreen(
                 .padding(AppSpacing.Default),
             contentAlignment = Alignment.Center
         ) {
-            FoodLabSectionCard(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         scaleX = entranceScale
                         scaleY = entranceScale
                         alpha = entranceAlpha
-                    }
+                    },
+                shape = RoundedCornerShape(22.dp),
+                color = FoodLabPalette.CardDark,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(AppSpacing.Tight),
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .background(
+                                color = tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.16f),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ShoppingCart,
+                            contentDescription = null,
+                            tint = FoodLabPalette.Emerald,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                     Text(
                         text = "Lista della Spesa",
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.3.sp,
+                            letterSpacing = (-0.2).sp,
                             lineBreak = LineBreak.Heading,
                             platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Color.White,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
@@ -151,7 +183,8 @@ fun ShoppingListScreen(
                             lineBreak = LineBreak.Paragraph,
                             platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = FoodLabPalette.TextMuted,
+                        textAlign = TextAlign.Center
                     )
                 }
             }

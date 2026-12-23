@@ -119,6 +119,8 @@ import com.example.ui.theme.BentoSurface
 import com.example.ui.theme.BentoSurfaceContainer
 import com.example.ui.theme.BentoSurfaceContainerHigh
 import com.example.ui.theme.BentoSurfaceVariant
+import com.example.ui.theme.FoodLabMiniMacroPill
+import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.NeoBrutalCornerRadiusCard
 import com.example.ui.theme.NeoBrutalCornerRadiusMedium
 import com.example.ui.theme.NeoBrutalSurface
@@ -143,6 +145,7 @@ import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.concentricCornerRadius
 import com.example.ui.theme.foodLabCardBorder
 import com.example.ui.theme.foodLabCardShape
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.isBentoCraft
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
@@ -150,6 +153,8 @@ import com.example.ui.theme.macroColors
 import com.example.ui.theme.neoHardShadow
 import com.example.ui.theme.nothingDotGridBackground
 import com.example.ui.theme.tabular
+import com.example.ui.theme.tintedBorderStroke
+import com.example.ui.theme.tintedSurfaceColor
 import com.example.util.LocalPreferencesManager
 import com.example.util.LocalSoundManager
 import com.example.util.WidgetUpdater
@@ -408,13 +413,13 @@ private fun OnboardingCard(
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
-    val cardShape = foodLabCardShape()
-    val cardBorder = foodLabCardBorder()
+    val cardShape = if (isNeo || isBento || isNothing) foodLabCardShape() else RoundedCornerShape(22.dp)
+    val cardBorder = if (isNeo || isBento || isNothing) foodLabCardBorder() else BorderStroke(1.dp, FoodLabPalette.BorderSoft)
     val cardBg = when {
         isNothing -> NothingSurface
         isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainer
+        else -> FoodLabPalette.CardDark
     }
 
     Card(
@@ -865,8 +870,12 @@ private fun OnboardingHeader(
         return
     }
 
-    val accentColor = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
-    val titleColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onBackground
+    val accentColor = when {
+        isBento -> BentoBerryPink
+        currentStep == STEP_SUMMARY -> FoodLabPalette.Emerald
+        else -> FoodLabPalette.Blue
+    }
+    val titleColor = if (isBento) BentoCocoa else Color.White
 
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
         Row(
@@ -903,33 +912,29 @@ private fun OnboardingHeader(
             Text(
                 text = "${currentStep + 1}/$TOTAL_STEPS",
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = FoodLabPalette.TextMuted
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(AppSpacing.Tight)
-                .clip(CircleShape)
-                .background(
-                    when {
-                        isNeo -> NeoBrutalSurface
-                        isBento -> BentoSurfaceContainerHigh
-                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
-                )
-                .then(
-                    if (isNeo) Modifier.border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape) else Modifier
-                )
+        // Clean pill step indicator (active Blue / Emerald, completed Emerald, inactive white/14%)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(accentColor)
-            )
+            for (index in 0 until TOTAL_STEPS) {
+                val pillColor = when {
+                    index < currentStep -> FoodLabPalette.Emerald
+                    index == currentStep -> accentColor
+                    else -> Color.White.copy(alpha = 0.14f)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(if (index == currentStep) 1.5f else 1f)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(pillColor)
+                )
+            }
         }
 
         Text(
@@ -943,7 +948,7 @@ private fun OnboardingHeader(
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = FoodLabPalette.TextMuted
         )
     }
 }
@@ -983,18 +988,18 @@ private fun OnboardingGoalStep(
                     isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
                     isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusMedium)
                     isBento -> RoundedCornerShape(BentoCraftCornerRadiusMedium)
-                    else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default))
+                    else -> RoundedCornerShape(20.dp)
                 }
                 val optionBg = when {
                     isNothing -> if (isSelected) NothingTextDisplay else NothingSurfaceRaised
                     isNeo -> if (isSelected) itemColor.copy(alpha = 0.24f) else NeoBrutalSurface
                     isBento -> if (isSelected) BentoBerryPink.copy(alpha = 0.14f) else BentoSurfaceContainer
-                    else -> if (isSelected) itemColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh
+                    else -> if (isSelected) tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardDark, 0.14f) else FoodLabPalette.CardLow
                 }
                 val optionBorder = when {
                     isNothing -> BorderStroke(1.dp, if (isSelected) NothingTextDisplay else NothingBorderVisible)
                     isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
-                    else -> null
+                    else -> if (isSelected) tintedBorderStroke(FoodLabPalette.Blue, 0.38f) else BorderStroke(1.dp, FoodLabPalette.BorderSoft)
                 }
 
                 Surface(
@@ -1054,8 +1059,8 @@ private fun OnboardingGoalStep(
                             tint = when {
                                 isNothing -> if (isSelected) NothingBlack else NothingTextSecondary
                                 isSelected && isBento -> BentoBerryPink
-                                isSelected -> itemColor
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                isSelected -> FoodLabPalette.Blue
+                                else -> FoodLabPalette.TextMuted
                             }
                         )
                     }
@@ -1119,10 +1124,10 @@ private fun OnboardingGoalStep(
                 OutlinedButton(
                     onClick = onUseStandardQuickStart,
                     shape = RoundedCornerShape(quickStartRadius),
-                    border = if (isNeo || isBento) BorderStroke(2.dp, if (isBento) BentoBorder else MaterialTheme.colorScheme.outline) else null,
+                    border = if (isNeo || isBento) BorderStroke(2.dp, if (isBento) BentoBorder else MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, FoodLabPalette.BorderSoft),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isBento) BentoSurfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.primary
+                        containerColor = if (isBento) BentoSurfaceContainerHigh else FoodLabPalette.CardLow,
+                        contentColor = if (isBento) BentoCocoa else FoodLabPalette.Blue
                     ),
                     contentPadding = PaddingValues(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
                     modifier = Modifier
@@ -1202,22 +1207,30 @@ private fun OnboardingBiometricsStep(
                         val pillShape = when {
                             isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusMedium)
                             isBento -> RoundedCornerShape(BentoCraftCornerRadiusMedium)
-                            else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default))
+                            else -> RoundedCornerShape(20.dp)
                         }
                         val bgColor = when {
                             isNeo -> if (isSelected) MaterialTheme.colorScheme.primary else NeoBrutalSurface
                             isBento -> if (isSelected) BentoBerryPink else BentoSurfaceContainerHigh
-                            else -> if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                            else -> if (isSelected) tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardDark, 0.14f) else FoodLabPalette.CardLow
                         }
                         val fgColor = when {
-                            isSelected -> MaterialTheme.colorScheme.onPrimary
+                            isSelected && isBento -> MaterialTheme.colorScheme.onPrimary
+                            isSelected && isNeo -> MaterialTheme.colorScheme.onPrimary
+                            isSelected -> Color.White
                             isBento -> BentoCocoa
-                            else -> MaterialTheme.colorScheme.onSurface
+                            else -> FoodLabPalette.TextMuted
                         }
                         Surface(
                             shape = pillShape,
                             color = bgColor,
-                            border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                            border = if (isNeo) {
+                                BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                            } else if (isSelected) {
+                                tintedBorderStroke(FoodLabPalette.Blue, 0.38f)
+                            } else {
+                                BorderStroke(1.dp, FoodLabPalette.BorderSoft)
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -1452,14 +1465,20 @@ private fun OnboardingBiometricsStep(
                     val optionShape = when {
                         isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusMedium)
                         isBento -> RoundedCornerShape(BentoCraftCornerRadiusMedium)
-                        else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default))
+                        else -> RoundedCornerShape(20.dp)
                     }
                     val optionBg = when {
                         isNeo -> if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else NeoBrutalSurface
                         isBento -> if (isSelected) BentoBerryPink.copy(alpha = 0.14f) else BentoSurfaceContainer
-                        else -> if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh
+                        else -> if (isSelected) tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardDark, 0.14f) else FoodLabPalette.CardLow
                     }
-                    val optionBorder = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
+                    val optionBorder = if (isNeo) {
+                        BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                    } else if (isSelected) {
+                        tintedBorderStroke(FoodLabPalette.Blue, 0.38f)
+                    } else {
+                        BorderStroke(1.dp, FoodLabPalette.BorderSoft)
+                    }
 
                     Surface(
                         shape = optionShape,
@@ -1581,27 +1600,39 @@ private fun OnboardingSummaryStep(
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     Text(
-                        text = "${targets.calories}",
+                        text = formatItalianInt(targets.calories),
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.ExtraBold
                         ).tabular,
-                        color = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                        color = if (isBento) BentoCocoa else Color.White
                     )
                     Text(
                         text = "KCAL / GIORNO",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary,
+                        color = if (isBento) BentoBerryPink else FoodLabPalette.Emerald,
                         modifier = Modifier.padding(bottom = AppSpacing.Tight)
                     )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceAround
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
-                    OnboardingMacroBadge("CARBO", "${targets.carbs}g", MaterialTheme.macroColors.carbs)
-                    OnboardingMacroBadge("PROTEINE", "${targets.protein}g", MaterialTheme.macroColors.protein)
-                    OnboardingMacroBadge("GRASSI", "${targets.fat}g", MaterialTheme.macroColors.fat)
+                    FoodLabMiniMacroPill(
+                        text = "P ${targets.protein}g",
+                        accentColor = FoodLabPalette.ProteinGreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FoodLabMiniMacroPill(
+                        text = "C ${targets.carbs}g",
+                        accentColor = FoodLabPalette.CarbsAmber,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FoodLabMiniMacroPill(
+                        text = "F ${targets.fat}g",
+                        accentColor = FoodLabPalette.FatCyan,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
@@ -1672,12 +1703,17 @@ private fun OnboardingSummaryStep(
         isNothing -> NothingSurface
         isNeo -> NeoBrutalSurface
         isBento -> if (privacyAccepted) BentoSurfaceVariant else BentoSurface
-        else -> if (privacyAccepted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainer
+        else -> if (privacyAccepted) tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardDark, 0.12f) else FoodLabPalette.CardDark
+    }
+    val consentBorder = when {
+        isNothing || isNeo || isBento -> foodLabCardBorder()
+        privacyAccepted -> tintedBorderStroke(FoodLabPalette.Emerald, 0.34f)
+        else -> BorderStroke(1.dp, FoodLabPalette.BorderSoft)
     }
     Surface(
-        shape = foodLabCardShape(),
+        shape = if (isNothing || isNeo || isBento) foodLabCardShape() else RoundedCornerShape(22.dp),
         color = consentContainerBg,
-        border = foodLabCardBorder(),
+        border = consentBorder,
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -1710,13 +1746,13 @@ private fun OnboardingSummaryStep(
                     checkedColor = when {
                         isNothing -> NothingTextDisplay
                         isBento -> BentoBerryPink
-                        else -> MaterialTheme.colorScheme.primary
+                        else -> FoodLabPalette.Emerald
                     },
                     checkmarkColor = when {
                         isNothing -> NothingBlack
-                        else -> MaterialTheme.colorScheme.onPrimary
+                        else -> Color.Black
                     },
-                    uncheckedColor = if (isNothing) NothingTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                    uncheckedColor = if (isNothing) NothingTextSecondary else FoodLabPalette.TextMuted
                 )
             )
             Column(
@@ -1810,22 +1846,22 @@ private fun OnboardingBottomBar(
                             when {
                                 isNeo -> NeoBrutalCornerRadiusMedium
                                 isBento -> BentoCraftCornerRadiusMedium
-                                else -> concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default)
+                                else -> 18.dp
                             }
                         ),
                         contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                         border = when {
                             isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
                             isBento -> BorderStroke(2.dp, BentoBorder)
-                            else -> null
+                            else -> BorderStroke(1.dp, FoodLabPalette.BorderSoft)
                         },
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (isBento) BentoSurfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                            containerColor = if (isBento) BentoSurfaceContainerHigh else FoodLabPalette.CardElevated,
+                            contentColor = if (isBento) BentoCocoa else Color.White
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 52.dp)
+                            .defaultMinSize(minHeight = 54.dp)
                             .then(if (!isSaving) Modifier.applePressEffect(pressedScale = 0.97f) else Modifier)
                     ) {
                         Icon(
@@ -1859,25 +1895,29 @@ private fun OnboardingBottomBar(
                         when {
                             isNeo -> NeoBrutalCornerRadiusMedium
                             isBento -> BentoCraftCornerRadiusMedium
-                            else -> concentricCornerRadius(AppleCornerRadiusCard, AppSpacing.Default)
+                            else -> 18.dp
                         }
                     ),
                     contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                        containerColor = when {
+                            isBento -> BentoBerryPink
+                            currentStep == STEP_SUMMARY -> FoodLabPalette.Emerald
+                            else -> FoodLabPalette.Blue
+                        },
+                        contentColor = Color.Black
                     ),
                     border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
                     modifier = Modifier
                         .weight(if (currentStep > STEP_GOAL) 1.4f else 1f)
-                        .defaultMinSize(minHeight = 52.dp)
+                        .defaultMinSize(minHeight = 54.dp)
                         .then(if (nextEnabled) Modifier.applePressEffect(pressedScale = 0.97f) else Modifier)
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(AppSpacing.Default),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = Color.Black
                         )
                         Spacer(modifier = Modifier.width(AppSpacing.Tight))
                     }

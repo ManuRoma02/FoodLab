@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,10 +71,15 @@ import com.example.ui.theme.NothingTextDisplay
 import com.example.ui.theme.NothingTextField
 import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.NothingTypeScale
+import com.example.ui.theme.FoodLabMiniMacroPill
+import com.example.ui.theme.FoodLabPalette
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.isBentoCraft
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.tabular
+import com.example.ui.theme.tintedBorderStroke
+import com.example.ui.theme.tintedSurfaceColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -496,19 +502,19 @@ private fun FoodsListContent(
             isNothing -> RoundedCornerShape(12.dp)
             isNeo -> RoundedCornerShape(10.dp)
             isBento -> RoundedCornerShape(99.dp)
-            else -> RoundedCornerShape(12.dp)
+            else -> RoundedCornerShape(999.dp)
         }
         val containerBg = when {
             isNothing -> NothingSurface
             isNeo -> NeoBrutalSurface
             isBento -> BentoSurfaceContainerHigh
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> FoodLabPalette.CardLow
         }
         val containerBorder = when {
             isNothing -> BorderStroke(1.dp, NothingBorderVisible)
             isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
             isBento -> BorderStroke(1.2.dp, BentoBorder)
-            else -> null
+            else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
         }
 
         Row(
@@ -529,14 +535,14 @@ private fun FoodsListContent(
                     isNothing -> RoundedCornerShape(8.dp)
                     isNeo -> RoundedCornerShape(8.dp)
                     isBento -> RoundedCornerShape(99.dp)
-                    else -> RoundedCornerShape(10.dp)
+                    else -> RoundedCornerShape(999.dp)
                 }
                 val bg = if (isSelected) {
                     when {
                         isNothing -> NothingTextDisplay
                         isNeo -> NeoBrutalAmber
                         isBento -> BentoBerryPink
-                        else -> MaterialTheme.colorScheme.primary
+                        else -> Color.White
                     }
                 } else Color.Transparent
                 val fg = if (isSelected) {
@@ -544,9 +550,9 @@ private fun FoodsListContent(
                         isNothing -> NothingBlack
                         isNeo -> MaterialTheme.colorScheme.outline
                         isBento -> MaterialTheme.colorScheme.onPrimary
-                        else -> MaterialTheme.colorScheme.onPrimary
+                        else -> Color.Black
                     }
-                } else if (isNothing) NothingTextSecondary else if (isBento) BentoCocoa.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                } else if (isNothing) NothingTextSecondary else if (isBento) BentoCocoa.copy(alpha = 0.75f) else FoodLabPalette.TextMuted
 
                 Box(
                     modifier = Modifier
@@ -580,37 +586,136 @@ private fun FoodsListContent(
 
         Spacer(modifier = Modifier.height(AppSpacing.Default))
 
-        val primaryColor = MaterialTheme.colorScheme.primary
+        val primaryColor = if (!isNeo && !isBento && !isNothing) FoodLabPalette.Blue else MaterialTheme.colorScheme.primary
         val statusBoxBg = when {
             isNeo -> NeoBrutalSurface
             isBento -> BentoSurface
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> FoodLabPalette.CardDark
         }
         // Main List
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 144.dp),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {
             item(key = "database_header", contentType = "database_header") {
-                FoodLabSectionCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                if (!isNeo && !isBento) {
+                    val headerShape = RoundedCornerShape(20.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(headerShape)
+                            .background(FoodLabPalette.CardDark)
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), headerShape)
+                            .padding(AppSpacing.Default),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
-                        Text(
-                            "ALIMENTI E RICETTE",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text("${displayedResults.size}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.colorScheme.primary)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "ALIMENTI E RICETTE",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
+                                color = Color.White,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            Text(
+                                "${displayedResults.size}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
+                                color = Color.White
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                        ) {
+                            val createShape = RoundedCornerShape(999.dp)
+                            val createBorder = tintedBorderStroke(FoodLabPalette.ProteinGreen, 0.28f)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(createShape)
+                                    .background(tintedSurfaceColor(FoodLabPalette.ProteinGreen, FoodLabPalette.CardLow, 0.14f))
+                                    .border(createBorder.width, createBorder.brush, createShape)
+                                    .applePressEffect(pressedScale = 0.96f, onClick = onNavigateToCreateFood)
+                                    .padding(horizontal = AppSpacing.Default),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Restaurant,
+                                        contentDescription = null,
+                                        tint = FoodLabPalette.ProteinGreen,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "+ Alimento",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = FoodLabPalette.ProteinGreen,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            val recipesBorder = tintedBorderStroke(FoodLabPalette.Blue, 0.28f)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(createShape)
+                                    .background(tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardLow, 0.14f))
+                                    .border(recipesBorder.width, recipesBorder.brush, createShape)
+                                    .applePressEffect(pressedScale = 0.96f, onClick = onNavigateToRecipes)
+                                    .padding(horizontal = AppSpacing.Default),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                        contentDescription = null,
+                                        tint = FoodLabPalette.Blue,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Ricette",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = FoodLabPalette.Blue,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
-                        FoodLabActionButton("+ Alimento", Icons.Default.Restaurant, onNavigateToCreateFood, Modifier.weight(1f))
-                        FoodLabActionButton("Ricette", Icons.AutoMirrored.Filled.MenuBook, onNavigateToRecipes, Modifier.weight(1f))
+                } else {
+                    FoodLabSectionCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "ALIMENTI E RICETTE",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            Text("${displayedResults.size}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                            FoodLabActionButton("+ Alimento", Icons.Default.Restaurant, onNavigateToCreateFood, Modifier.weight(1f))
+                            FoodLabActionButton("Ricette", Icons.AutoMirrored.Filled.MenuBook, onNavigateToRecipes, Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -625,8 +730,9 @@ private fun FoodsListContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(20.dp))
                                     .background(statusBoxBg)
+                                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
                                     .padding(AppSpacing.Default),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.Default)
@@ -665,12 +771,13 @@ private fun FoodsListContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(20.dp))
                             .background(statusBoxBg)
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
                             .padding(AppSpacing.Section),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("NESSUN ALIMENTO TROVATO", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("NESSUN ALIMENTO TROVATO", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = FoodLabPalette.TextMuted)
                     }
                 }
             } else {
@@ -779,19 +886,19 @@ private fun FoodsSearchInputBar(
     val searchShape = when {
         isNeo -> RoundedCornerShape(10.dp)
         isBento -> RoundedCornerShape(99.dp)
-        else -> RoundedCornerShape(18.dp)
+        else -> RoundedCornerShape(999.dp)
     }
     val searchBorderColor = when {
         isBento -> BentoBorder
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        else -> FoodLabPalette.BorderSoft
     }
     val searchFocusedBorder = when {
         isBento -> BentoBerryPink
-        else -> MaterialTheme.colorScheme.primary
+        else -> FoodLabPalette.Blue
     }
     val searchBg = when {
         isBento -> BentoSurfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceContainer
+        else -> FoodLabPalette.CardElevated
     }
 
     OutlinedTextField(
@@ -801,14 +908,16 @@ private fun FoodsSearchInputBar(
             Text(
                 "Cerca alimento, marca, codice a barre...",
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isBento) BentoCocoa.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isBento) BentoCocoa.copy(alpha = 0.6f) else FoodLabPalette.TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         leadingIcon = {
             Icon(
                 Icons.Default.Search,
                 contentDescription = "Cerca",
-                tint = if (isBento) BentoBerryPink else MaterialTheme.colorScheme.primary
+                tint = if (isBento) BentoBerryPink else Color.White.copy(alpha = 0.72f)
             )
         },
         trailingIcon = if (searchQuery.isNotBlank()) {
@@ -822,7 +931,7 @@ private fun FoodsSearchInputBar(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Cancella ricerca",
-                        tint = if (isBento) BentoCocoa.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (isBento) BentoCocoa.copy(alpha = 0.7f) else FoodLabPalette.TextMuted
                     )
                 }
             }
@@ -836,8 +945,9 @@ private fun FoodsSearchInputBar(
             unfocusedBorderColor = searchBorderColor,
             focusedContainerColor = searchBg,
             unfocusedContainerColor = searchBg,
-            focusedTextColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface,
-            unfocusedTextColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+            focusedTextColor = if (isBento) BentoCocoa else Color.White,
+            unfocusedTextColor = if (isBento) BentoCocoa else Color.White,
+            cursorColor = if (isBento) BentoBerryPink else FoodLabPalette.Blue
         ),
         shape = searchShape
     )
@@ -855,28 +965,136 @@ private fun DatabaseFoodRow(
     val isNothing = MaterialTheme.isNothingOs
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
-    val selectedShape = when {
-        isNothing -> RoundedCornerShape(14.dp)
-        isNeo -> RoundedCornerShape(12.dp)
-        isBento -> RoundedCornerShape(20.dp)
-        else -> RoundedCornerShape(18.dp)
-    }
     val onClick = remember(food) { { onFoodClick(food) } }
     val onFav = remember(food) { { onToggleFavorite(food) } }
-    val rowModifier = if (isSelected) {
-        Modifier
-            .fillMaxWidth()
-            .border(borderWidth, selectedBorderColor, selectedShape)
-    } else {
-        Modifier.fillMaxWidth()
+
+    if (isNothing || isNeo || isBento) {
+        val selectedShape = when {
+            isNothing -> RoundedCornerShape(14.dp)
+            isNeo -> RoundedCornerShape(12.dp)
+            else -> RoundedCornerShape(20.dp)
+        }
+        val rowModifier = if (isSelected) {
+            Modifier
+                .fillMaxWidth()
+                .border(borderWidth, selectedBorderColor, selectedShape)
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        SearchResultCard(
+            food = food,
+            showAddIcon = false,
+            onClick = onClick,
+            onToggleFavorite = onFav,
+            modifier = rowModifier
+        )
+        return
     }
-    SearchResultCard(
-        food = food,
-        showAddIcon = false,
-        onClick = onClick,
-        onToggleFavorite = onFav,
-        modifier = rowModifier
-    )
+
+    val cardShape = RoundedCornerShape(20.dp)
+    val cardBg = if (food.isFavorite) {
+        tintedSurfaceColor(FoodLabPalette.ProteinGreen, FoodLabPalette.CardDark, 0.09f)
+    } else {
+        FoodLabPalette.CardDark
+    }
+    val cardBorder = when {
+        isSelected -> BorderStroke(borderWidth, selectedBorderColor)
+        food.isFavorite -> tintedBorderStroke(FoodLabPalette.ProteinGreen, 0.26f, 1.dp)
+        else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(cardBg)
+            .border(cardBorder.width, cardBorder.brush, cardShape)
+            .applePressEffect(pressedScale = 0.98f, onClick = onClick)
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = food.name,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp
+                ),
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (food.brand.isNotBlank()) {
+                Text(
+                    text = food.brand,
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.sp),
+                    color = FoodLabPalette.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                FoodLabMiniMacroPill(
+                    text = "P ${formatDbMacro(food.proteinPer100g)}g",
+                    accentColor = FoodLabPalette.ProteinGreen
+                )
+                FoodLabMiniMacroPill(
+                    text = "C ${formatDbMacro(food.carbsPer100g)}g",
+                    accentColor = FoodLabPalette.CarbsAmber
+                )
+                FoodLabMiniMacroPill(
+                    text = "F ${formatDbMacro(food.fatPer100g)}g",
+                    accentColor = FoodLabPalette.FatCyan
+                )
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = formatItalianInt(food.caloriesPer100g),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    lineHeight = 20.sp
+                ).tabular,
+                color = Color.White,
+                maxLines = 1
+            )
+            Text(
+                text = "kcal/100g",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = FoodLabPalette.TextMuted,
+                maxLines = 1
+            )
+        }
+
+        IconButton(
+            onClick = onFav,
+            modifier = Modifier
+                .size(48.dp)
+                .applePressEffect(pressedScale = 0.94f)
+        ) {
+            Icon(
+                imageVector = if (food.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (food.isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                tint = if (food.isFavorite) FoodLabPalette.ProteinGreen else FoodLabPalette.TextMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+private fun formatDbMacro(value: Float): String {
+    val rounded = kotlin.math.round(value * 10f) / 10f
+    return if (rounded % 1f == 0f) rounded.toInt().toString() else String.format(java.util.Locale.ITALY, "%.1f", rounded)
 }
 
 

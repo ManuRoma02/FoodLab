@@ -64,7 +64,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import com.example.ui.theme.FoodLabPalette
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.animation.core.tween
@@ -336,6 +339,12 @@ fun DashboardScreen(
         }
     }
 
+    val headerWeightLabel = remember(latestWeight) {
+        latestWeight?.let {
+            String.format(Locale.ITALY, "%.1f kg", it.weightKg)
+        } ?: "+ Peso"
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -343,20 +352,42 @@ fun DashboardScreen(
                 dashboardTopLeftInRoot = coords.positionInRoot()
             }
             .background(MaterialTheme.colorScheme.background)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        FoodLabPalette.Emerald.copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    center = Offset(900f, 220f),
+                    radius = 950f
+                )
+            )
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        FoodLabPalette.FatCyan.copy(alpha = 0.09f),
+                        Color.Transparent
+                    ),
+                    center = Offset(120f, 120f),
+                    radius = 780f
+                )
+            )
     ) {
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // 1. Sticky Horizontal Date Picker at the top
+            // 1. Frameless 1C-1 Header + 5-day Pill Rail
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Micro)
             ) {
                 HorizontalDatePicker(
                     currentDate = currentDate,
                     today = today,
                     streakCount = streakCount,
+                    weightText = headerWeightLabel,
+                    onWeightClick = { showWeightDialog = true },
                     onOpenStreakCalendar = { showStreakCalendarDialog = true },
                     onDateChange = { selectedDate ->
                         onDateChange(selectedDate)

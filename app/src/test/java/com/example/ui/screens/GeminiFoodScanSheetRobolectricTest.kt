@@ -74,9 +74,9 @@ class GeminiFoodScanSheetRobolectricTest {
         composeTestRule.onNodeWithText("Pasta al Pesto").assertIsDisplayed()
         composeTestRule.onNodeWithText("400").assertIsDisplayed()
         composeTestRule.onNodeWithText("200 g").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Proteine").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Carboidrati").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Grassi").assertIsDisplayed()
+        composeTestRule.onNodeWithText("P 12", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("C 56", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("F 14", substring = true).assertIsDisplayed()
 
         // Confirm button
         composeTestRule.onNodeWithText("Aggiungi al pasto").performScrollTo().performClick()

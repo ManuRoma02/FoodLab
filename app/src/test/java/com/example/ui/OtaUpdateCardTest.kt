@@ -50,7 +50,7 @@ class OtaUpdateCardTest {
         }
 
         composeTestRule.onNodeWithText("AGGIORNAMENTI IN-APP (OTA)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("VERIFICA AGGIORNAMENTI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Verifica aggiornamenti").assertIsDisplayed()
     }
 
     @Test
@@ -73,7 +73,7 @@ class OtaUpdateCardTest {
         }
 
         // Initially Idle
-        composeTestRule.onNodeWithText("VERIFICA AGGIORNAMENTI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Verifica aggiornamenti").assertIsDisplayed()
     }
 
     @Test

@@ -79,6 +79,7 @@ import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingTextDisplay
 import com.example.ui.theme.NothingTextPrimary
 import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.isBentoCraft
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
@@ -160,20 +161,20 @@ fun OtaUpdateCard(
         isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
         isNeo -> RoundedCornerShape(12.dp)
         isBento -> RoundedCornerShape(22.dp)
-        else -> RoundedCornerShape(20.dp)
+        else -> RoundedCornerShape(22.dp)
     }
     val cardBorder = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
         isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(2.dp, BentoBorder)
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        else -> BorderStroke(1.dp, FoodLabPalette.BorderSoft)
     }
     val innerRadius = concentricCornerRadius(
         outerRadius = when {
             isNothing -> NothingCornerRadiusCard
             isNeo -> NeoBrutalCornerRadiusCard
             isBento -> 22.dp
-            else -> 20.dp
+            else -> 22.dp
         },
         padding = AppSpacing.Default,
         borderWidth = if (isNeo || isBento) 2.dp else 1.dp
@@ -182,12 +183,14 @@ fun OtaUpdateCard(
         isNothing -> NothingSurface
         isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainer
+        else -> FoodLabPalette.CardDark
     }
+    val accentColor = if (isNeo || isBento) MaterialTheme.colorScheme.primary else FoodLabPalette.Emerald
+    val onAccentColor = if (isNeo || isBento) MaterialTheme.colorScheme.onPrimary else Color.Black
     val innerChipBg = when {
         isNeo -> NeoBrutalSurfaceContainerHigh
         isBento -> BentoSurfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> FoodLabPalette.CardLow
     }
     val primaryTextColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
     val secondaryTextColor = if (isBento) BentoCocoa.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -231,14 +234,14 @@ fun OtaUpdateCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(innerRadius))
-                            .background(if (isNothing) NothingSurfaceRaised else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                            .background(if (isNothing) NothingSurfaceRaised else accentColor.copy(alpha = 0.16f))
                             .then(if (isNothing) Modifier.border(1.dp, NothingBorderVisible, RoundedCornerShape(innerRadius)) else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.SystemUpdate,
                             contentDescription = "OTA Updates",
-                            tint = if (isNothing) NothingTextDisplay else MaterialTheme.colorScheme.primary,
+                            tint = if (isNothing) NothingTextDisplay else accentColor,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -290,7 +293,7 @@ fun OtaUpdateCard(
                         Text(
                             "v${formatMiddleEllipsis(BuildConfig.VERSION_NAME, 18)} (Build ${BuildConfig.VERSION_CODE})",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = accentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -341,12 +344,12 @@ fun OtaUpdateCard(
                                 },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = innerChipBg,
-                                    contentColor = MaterialTheme.colorScheme.primary
+                                    contentColor = accentColor
                                 ),
                                 border = when {
                                     isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
                                     isBento -> BorderStroke(1.5.dp, BentoBorder)
-                                    else -> null
+                                    else -> BorderStroke(1.dp, FoodLabPalette.BorderSoft)
                                 },
                                 shape = RoundedCornerShape(innerRadius),
                                 modifier = Modifier
@@ -360,7 +363,7 @@ fun OtaUpdateCard(
                                 ) {
                                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Text(
-                                        "VERIFICA AGGIORNAMENTI",
+                                        "Verifica aggiornamenti",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                     )
                                 }
@@ -385,7 +388,7 @@ fun OtaUpdateCard(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
                                     strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = accentColor
                                 )
                                 Spacer(Modifier.width(AppSpacing.Tight))
                                 Text(
@@ -554,8 +557,8 @@ fun OtaUpdateCard(
                                     enabled = !isStartingDownload,
                                     contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                        containerColor = accentColor,
+                                        contentColor = onAccentColor
                                     ),
                                     shape = RoundedCornerShape(innerRadius),
                                     modifier = Modifier
@@ -605,7 +608,7 @@ fun OtaUpdateCard(
                                         fontFamily = if (isNothing) NothingMonoFontFamily else null,
                                         fontWeight = FontWeight.Bold
                                     ).tabular,
-                                    color = if (isNothing) NothingTextDisplay else MaterialTheme.colorScheme.primary
+                                    color = if (isNothing) NothingTextDisplay else accentColor
                                 )
                             }
 
@@ -624,7 +627,7 @@ fun OtaUpdateCard(
                                         .fillMaxWidth()
                                         .height(AppSpacing.Tight)
                                         .clip(RoundedCornerShape(AppSpacing.Micro)),
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = accentColor,
                                     trackColor = innerChipBg
                                 )
                             }
@@ -718,7 +721,7 @@ fun OtaUpdateCard(
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFamily = if (isNothing) NothingMonoFontFamily else null
                                                 ),
-                                                color = if (isNothing) NothingTextPrimary else MaterialTheme.colorScheme.primary
+                                                color = if (isNothing) NothingTextPrimary else accentColor
                                             )
                                         }
                                     }
@@ -837,7 +840,7 @@ fun OtaUpdateCard(
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = innerChipBg,
-                                        contentColor = MaterialTheme.colorScheme.primary
+                                        contentColor = accentColor
                                     ),
                                     shape = RoundedCornerShape(innerRadius),
                                     modifier = Modifier

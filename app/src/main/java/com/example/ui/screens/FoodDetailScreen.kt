@@ -53,6 +53,9 @@ import com.example.ui.PedometerViewModel
 import com.example.ui.SessionManager
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.AppleCornerRadiusCard
+import com.example.ui.theme.FoodLabBackButton
+import com.example.ui.theme.FoodLabMacroCapsule
+import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.NeoBrutalCornerRadiusCard
 import com.example.ui.theme.NothingBlack
 import com.example.ui.theme.NothingBorder
@@ -78,10 +81,13 @@ import com.example.ui.theme.NothingTextSecondary
 import com.example.ui.theme.NothingTextField
 import com.example.ui.theme.NothingTypeScale
 import com.example.ui.theme.concentricCornerRadius
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.macroColors
 import com.example.ui.theme.tabular
+import com.example.ui.theme.tintedBorderStroke
+import com.example.ui.theme.tintedSurfaceColor
 import com.example.util.LocalPreferencesManager
 import com.example.util.LocalSoundManager
 import com.example.util.MealTypes
@@ -277,8 +283,9 @@ fun FoodDetailScreen(
             if (isFoodLoading) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(AppleCornerRadiusCard),
-                    color = MaterialTheme.colorScheme.surfaceContainer
+                    shape = RoundedCornerShape(22.dp),
+                    color = FoodLabPalette.CardDark,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -291,14 +298,14 @@ fun FoodDetailScreen(
                                 .fillMaxWidth(0.32f)
                                 .height(20.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .background(FoodLabPalette.CardElevated)
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(0.75f)
                                 .height(26.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .background(FoodLabPalette.CardElevated)
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -309,15 +316,15 @@ fun FoodDetailScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(FoodLabPalette.CardElevated)
                                 )
                             }
                         }
                         Text(
                             "Caricamento alimento…",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = FoodLabPalette.TextMuted,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         )
                     }
@@ -329,11 +336,16 @@ fun FoodDetailScreen(
                     modifier = Modifier.size(88.dp)
                 )
                 Spacer(Modifier.height(AppSpacing.Default))
-                Text("Dettagli alimento non disponibili", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text("Dettagli alimento non disponibili", style = MaterialTheme.typography.titleMedium, color = Color.White)
                 Spacer(Modifier.height(AppSpacing.Tight))
-                Text("Questo può accadere se un risultato online è scaduto. Torna indietro e cerca di nuovo.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text("Questo può accadere se un risultato online è scaduto. Torna indietro e cerca di nuovo.", style = MaterialTheme.typography.bodyMedium, color = FoodLabPalette.TextMuted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(AppSpacing.Default))
-                Button(onClick = onNavigateBack, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("TORNA ALLA RICERCA") }
+                Button(
+                    onClick = onNavigateBack,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = FoodLabPalette.Blue, contentColor = Color.Black)
+                ) { Text("TORNA ALLA RICERCA", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
             }
         }
         return
@@ -750,122 +762,186 @@ fun FoodDetailScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(AppSpacing.Default)
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
             ) {
-                FoodLabScreenHeader(
-                    title = "Registra alimento",
-                    subtitle = "Aggiunta a ${MealTypes.displayName(mealType)}",
-                    onBack = onNavigateBack
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppSpacing.Micro),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    FoodLabBackButton(onClick = onNavigateBack)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Registra alimento",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Aggiunta a ${MealTypes.displayName(mealType)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = FoodLabPalette.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(AppSpacing.Medium))
+                Spacer(modifier = Modifier.height(AppSpacing.Default))
 
                 Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)) {
                 val overAfterLog = (currentCalories - remainingCalories).coerceAtLeast(0)
-                val calorieAccent = calorieOverTargetColor(overAfterLog, MaterialTheme.colorScheme.primary)
-                val servingAccent = if (overAfterLog > 0) calorieAccent else mealAccent
-                val heroCardRadius = if (isNeo) NeoBrutalCornerRadiusCard else 22.dp
-                val heroInnerRadius = concentricCornerRadius(heroCardRadius, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)
+                val calorieAccent = calorieOverTargetColor(overAfterLog, FoodLabPalette.Emerald)
+                val servingAccent = if (overAfterLog > 0) calorieAccent else FoodLabPalette.Blue
+                val heroShape = RoundedCornerShape(24.dp)
+                val cardShape = RoundedCornerShape(22.dp)
+                val pillShape = RoundedCornerShape(999.dp)
+                val heroBgTop = remember(overAfterLog, calorieAccent) {
+                    tintedSurfaceColor(
+                        accent = if (overAfterLog > 0) calorieAccent else FoodLabPalette.Emerald,
+                        base = FoodLabPalette.CardDark,
+                        alpha = 0.08f
+                    )
+                }
 
-                Box(
+                // Hero Calorie Card (Midnight OLED 1C-1)
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(heroCardRadius))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .then(
-                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroCardRadius))
-                            else Modifier
-                        )
+                        .clip(heroShape)
+                        .background(Brush.verticalGradient(listOf(heroBgTop, FoodLabPalette.CardDark)))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), heroShape)
+                        .padding(AppSpacing.Default),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(mealAccent, calorieAccent)
-                                )
-                            )
+                            .clip(pillShape)
+                            .background(tintedSurfaceColor(mealAccent, FoodLabPalette.CardElevated, 0.16f))
+                            .border(1.dp, mealAccent.copy(alpha = 0.30f), pillShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(mealIcon(mealType), contentDescription = null, tint = mealAccent, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            MealTypes.displayName(mealType).uppercase(Locale.getDefault()),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
+                            color = mealAccent
+                        )
+                    }
+                    Text(
+                        currentFood.name,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
+                            lineBreak = LineBreak.Heading
+                        ),
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
                     )
-                    Column(modifier = Modifier.padding(AppSpacing.Default), verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)) {
-                        Row(
-                            modifier = Modifier
-                                .background(mealAccent.copy(alpha = 0.14f), RoundedCornerShape(heroInnerRadius))
-                                .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(mealIcon(mealType), contentDescription = null, tint = mealAccent, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(AppSpacing.Tight))
-                            Text(MealTypes.displayName(mealType).uppercase(Locale.getDefault()), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp), color = mealAccent)
+                    if (currentFood.brand.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Verified, contentDescription = "Verificato", tint = FoodLabPalette.Emerald, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(currentFood.brand, style = MaterialTheme.typography.bodyMedium, color = FoodLabPalette.TextMuted)
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            Column(modifier = Modifier.weight(1f).padding(end = AppSpacing.Tight), verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.Micro),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = AppSpacing.Tight),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (overAfterLog > 0) "+${formatItalianInt(overAfterLog)} kcal oltre l'obiettivo" else "${formatItalianInt(remainingCalories)} kcal disponibili oggi",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).tabular,
+                                color = calorieAccent
+                            )
+                            if (currentMealCalories > 0) {
                                 Text(
-                                    currentFood.name,
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = (-0.3).sp,
-                                        lineBreak = LineBreak.Heading
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.semantics { heading() }
+                                    text = "${formatItalianInt(currentMealCalories)} kcal già in ${MealTypes.displayName(mealType).lowercase()}",
+                                    style = MaterialTheme.typography.labelSmall.tabular,
+                                    color = FoodLabPalette.TextMuted
                                 )
-                                if (currentFood.brand.isNotEmpty()) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Verified, contentDescription = "Verificato", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
-                                        Text(currentFood.brand, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                                Text(
-                                    text = if (overAfterLog > 0) "+$overAfterLog kcal oltre l'obiettivo" else "$remainingCalories kcal disponibili oggi",
-                                    style = MaterialTheme.typography.labelMedium.tabular,
-                                    color = calorieAccent
-                                )
-                                if (currentMealCalories > 0) {
-                                    Text(
-                                        text = "$currentMealCalories kcal già registrate in ${MealTypes.displayName(mealType).lowercase()}",
-                                        style = MaterialTheme.typography.labelSmall.tabular,
-                                        color = mealAccent
-                                    )
-                                }
                             }
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .background(calorieAccent.copy(alpha = if (overAfterLog > 0) 0.18f else 0.14f), RoundedCornerShape(heroInnerRadius))
-                                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("$currentCalories", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold).tabular, color = calorieAccent)
-                                    Text("KCAL", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = formatItalianInt(currentCalories),
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontSize = 36.sp,
+                                    lineHeight = 40.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-1.0).sp
+                                ).tabular,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "KCAL",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.3.sp
+                                ),
+                                color = FoodLabPalette.TextMuted,
+                                modifier = Modifier.padding(bottom = 6.dp)
+                            )
                         }
                     }
                 }
 
-                MacroPreviewCard(
-                    calories = currentCalories,
-                    protein = currentPro,
-                    carbs = currentCarbs,
-                    fat = currentFat,
-                    accent = calorieAccent,
-                    subtitle = "Valori nutrizionali per la porzione"
-                )
+                // 3 Side-by-side Macro Capsules (identical to Home)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FoodLabMacroCapsule(
+                        label = "Proteine",
+                        valueText = "${proFormatted}g",
+                        targetText = "su ${dailyTarget.targetProtein}g",
+                        progress = currentPro / dailyTarget.targetProtein.coerceAtLeast(1).toFloat(),
+                        accentColor = FoodLabPalette.ProteinGreen,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FoodLabMacroCapsule(
+                        label = "Carboidrati",
+                        valueText = "${carbsFormatted}g",
+                        targetText = "su ${dailyTarget.targetCarbs}g",
+                        progress = currentCarbs / dailyTarget.targetCarbs.coerceAtLeast(1).toFloat(),
+                        accentColor = FoodLabPalette.CarbsAmber,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FoodLabMacroCapsule(
+                        label = "Grassi",
+                        valueText = "${fatFormatted}g",
+                        targetText = "su ${dailyTarget.targetFat}g",
+                        progress = currentFat / dailyTarget.targetFat.coerceAtLeast(1).toFloat(),
+                        accentColor = FoodLabPalette.FatCyan,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
                 // Serving Size Card
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(heroCardRadius))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .then(
-                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroCardRadius))
-                            else Modifier
-                        )
+                        .clip(cardShape)
+                        .background(FoodLabPalette.CardDark)
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
                         .padding(AppSpacing.Default)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)) {
@@ -874,7 +950,7 @@ fun FoodDetailScreen(
                         val stepSize = if (isGramPortion) 10f else 0.5f
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("PORZIONE E QUANTITÀ", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp), color = MaterialTheme.colorScheme.onSurface)
+                            Text("PORZIONE E QUANTITÀ", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp), color = FoodLabPalette.TextMuted)
                             Text(
                                 text = if (isGramPortion) "${quantity.toInt()} G" else "${if (quantity == quantity.toInt().toFloat()) "${quantity.toInt()}" else String.format(Locale.getDefault(), "%.2f", quantity)} x ${selectedPortion.name} (${totalGrams.toInt()}g)",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
@@ -882,7 +958,7 @@ fun FoodDetailScreen(
                             )
                         }
 
-                        // Portion selection chips
+                        // Portion selection chips (999.dp pill, selected white/black)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -894,13 +970,11 @@ fun FoodDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(heroInnerRadius))
-                                        .background(
-                                            if (isSelected) servingAccent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh
-                                        )
+                                        .clip(pillShape)
+                                        .background(if (isSelected) Color.White else FoodLabPalette.CardElevated)
                                         .then(
-                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
-                                            else Modifier
+                                            if (isSelected) Modifier
+                                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), pillShape)
                                         )
                                         .applePressEffect(pressedScale = 0.97f) {
                                             selectedPortion = portion
@@ -911,8 +985,8 @@ fun FoodDetailScreen(
                                 ) {
                                     Text(
                                         text = portion.name,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isSelected) servingAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isSelected) Color.Black else FoodLabPalette.TextMuted
                                     )
                                 }
                             }
@@ -943,22 +1017,25 @@ fun FoodDetailScreen(
                                 }
                             },
                             label = { Text("Quantità (${if (isGramPortion) "g" else "porzioni"})", style = MaterialTheme.typography.labelSmall) },
+                            textStyle = LocalTextStyle.current.tabular,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                             singleLine = true,
                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = "Modifica Quantità", tint = servingAccent, modifier = Modifier.size(18.dp)) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(heroInnerRadius),
+                            shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = servingAccent,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                                unfocusedBorderColor = Color.White.copy(alpha = 0.10f),
+                                focusedContainerColor = FoodLabPalette.CardElevated,
+                                unfocusedContainerColor = FoodLabPalette.CardLow,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedLabelColor = servingAccent,
+                                unfocusedLabelColor = FoodLabPalette.TextMuted
                             )
                         )
 
-                        // Quick Preset Chips
+                        // Quick Preset Chips (999.dp pills)
                         val quickPresets = if (isGramPortion) GRAM_QUICK_PRESETS else PORTION_QUICK_PRESETS
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
@@ -971,11 +1048,11 @@ fun FoodDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(heroInnerRadius))
-                                        .background(if (isCurrent) servingAccent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .clip(pillShape)
+                                        .background(if (isCurrent) Color.White else FoodLabPalette.CardElevated)
                                         .then(
-                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
-                                            else Modifier
+                                            if (isCurrent) Modifier
+                                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), pillShape)
                                         )
                                         .applePressEffect(pressedScale = 0.97f) { updateQuantity(p) }
                                         .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
@@ -983,8 +1060,8 @@ fun FoodDetailScreen(
                                 ) {
                                     Text(
                                         text = if (isGramPortion) "${p.toInt()}g" else "${if (p == p.toInt().toFloat()) "${p.toInt()}" else "$p"}x",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
-                                        color = if (isCurrent) servingAccent else MaterialTheme.colorScheme.onSurface
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = if (isCurrent) Color.Black else Color.White
                                     )
                                 }
                             }
@@ -992,39 +1069,33 @@ fun FoodDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(heroInnerRadius))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .then(
-                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
-                                            else Modifier
-                                        )
+                                        .clip(pillShape)
+                                        .background(tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardElevated, 0.16f))
+                                        .border(tintedBorderStroke(FoodLabPalette.Blue, 0.30f), pillShape)
                                         .applePressEffect(pressedScale = 0.97f) { updateQuantity((quantity + 25f).coerceAtMost(5000f)) }
                                         .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "+25g",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
-                                        color = servingAccent
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = FoodLabPalette.Blue
                                     )
                                 }
                                 Box(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(heroInnerRadius))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .then(
-                                            if (isNeo) Modifier.border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(heroInnerRadius))
-                                            else Modifier
-                                        )
+                                        .clip(pillShape)
+                                        .background(tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardElevated, 0.16f))
+                                        .border(tintedBorderStroke(FoodLabPalette.Blue, 0.30f), pillShape)
                                         .applePressEffect(pressedScale = 0.97f) { updateQuantity((quantity + 50f).coerceAtMost(5000f)) }
                                         .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "+50g",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
-                                        color = servingAccent
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = FoodLabPalette.Blue
                                     )
                                 }
                             }
@@ -1069,7 +1140,7 @@ fun FoodDetailScreen(
                                     colors = SliderDefaults.colors(
                                         thumbColor = servingAccent,
                                         activeTrackColor = servingAccent,
-                                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.14f)
                                     )
                                 )
                                 SliderTactileTicks(
@@ -1077,8 +1148,8 @@ fun FoodDetailScreen(
                                     maxRange = maxRange,
                                     isGramPortion = isGramPortion,
                                     activeColor = servingAccent,
-                                    inactiveColor = MaterialTheme.colorScheme.outlineVariant,
-                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    inactiveColor = Color.White.copy(alpha = 0.25f),
+                                    labelColor = FoodLabPalette.TextMuted
                                 )
                             }
 
@@ -1098,30 +1169,30 @@ fun FoodDetailScreen(
                         // Real-time live macro calculator preview
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(heroInnerRadius),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
+                            shape = RoundedCornerShape(16.dp),
+                            color = FoodLabPalette.CardLow,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Default),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = AppSpacing.Default),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Calorie", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("$currentCalories kcal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.calories)
+                                    Text("Calorie", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
+                                    Text("${formatItalianInt(currentCalories)} kcal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = Color.White)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Carboidrati", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${carbsFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.carbs)
+                                    Text("Carboidrati", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
+                                    Text("${carbsFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.CarbsAmber)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Proteine", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${proFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.protein)
+                                    Text("Proteine", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
+                                    Text("${proFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.ProteinGreen)
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Grassi", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${fatFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.fat)
+                                    Text("Grassi", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
+                                    Text("${fatFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.FatCyan)
                                 }
                             }
                         }
@@ -1131,48 +1202,48 @@ fun FoodDetailScreen(
             }
 
             // Bottom CTA
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .navigationBarsPadding()
-                    .padding(AppSpacing.Default)
+                    .background(FoodLabPalette.CardLow)
             ) {
-                val ctaOverAfterLog = (currentCalories - remainingCalories).coerceAtLeast(0)
-                val ctaColor = calorieOverTargetColor(ctaOverAfterLog, MaterialTheme.colorScheme.primary)
-                val warningSurface = MaterialTheme.colorScheme.surfaceContainerHigh
-                val warningContent = if (warningSurface.luminance() < 0.5f) {
-                    warningSurface
-                } else {
-                    MaterialTheme.colorScheme.onBackground
-                }
-                val ctaContentColor = if (ctaOverAfterLog in 1..240) warningContent else MaterialTheme.colorScheme.onPrimary
-                val ctaRadius = concentricCornerRadius(
-                    outerRadius = if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard,
-                    padding = AppSpacing.Default,
-                    borderWidth = if (isNeo) 2.dp else 0.dp
-                )
-                Button(
-                    onClick = {
-                        if (isSubmitting) return@Button
-                        isSubmitting = true
-                        soundManager.playSound("coin")
-                        val gramsToLog = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
-                        viewModel.addMealEntry(currentFood, gramsToLog, mealType, currentDate)
-                        android.widget.Toast.makeText(context, "${currentFood.name} aggiunto", android.widget.Toast.LENGTH_SHORT).show()
-                        onMealLogged()
-                    },
-                    enabled = !isSubmitting && quantity.isFinite() && totalGrams in 1f..5_000f,
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 1.dp)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 50.dp)
-                        .applePressEffect(pressedScale = 0.97f),
-                    shape = RoundedCornerShape(ctaRadius),
-                    colors = ButtonDefaults.buttonColors(containerColor = ctaColor, contentColor = ctaContentColor)
+                        .navigationBarsPadding()
+                        .padding(AppSpacing.Default)
                 ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = "Registra", modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(AppSpacing.Tight))
-                    Text("REGISTRA IN ${MealTypes.displayName(mealType).uppercase()}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                    val ctaOverAfterLog = (currentCalories - remainingCalories).coerceAtLeast(0)
+                    val ctaColor = calorieOverTargetColor(ctaOverAfterLog, FoodLabPalette.Emerald)
+                    val ctaContentColor = if (ctaColor.luminance() > 0.35f) Color.Black else Color.White
+                    Button(
+                        onClick = {
+                            if (isSubmitting) return@Button
+                            isSubmitting = true
+                            soundManager.playSound("coin")
+                            val gramsToLog = (quantity * selectedPortion.weightGrams).roundToInt().coerceIn(1, 5_000)
+                            viewModel.addMealEntry(currentFood, gramsToLog, mealType, currentDate)
+                            android.widget.Toast.makeText(context, "${currentFood.name} aggiunto", android.widget.Toast.LENGTH_SHORT).show()
+                            onMealLogged()
+                        },
+                        enabled = !isSubmitting && quantity.isFinite() && totalGrams in 1f..5_000f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
+                            .applePressEffect(pressedScale = 0.97f),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ctaColor,
+                            contentColor = ctaContentColor,
+                            disabledContainerColor = FoodLabPalette.CardElevated,
+                            disabledContentColor = FoodLabPalette.TextMuted.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = "Registra", modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                        Text("Registra in ${MealTypes.displayName(mealType)}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                    }
                 }
             }
         }

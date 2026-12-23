@@ -22,6 +22,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.FoodLabCircleAddButton
+import com.example.ui.theme.FoodLabMiniMacroPill
+import com.example.ui.theme.FoodLabPalette
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.macroColors
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -161,24 +165,9 @@ fun BottomNavBar(
         return
     }
 
-    val navShape = when {
-        isNothing -> RoundedCornerShape(16.dp)
-        isNeo -> RoundedCornerShape(14.dp)
-        isBento -> RoundedCornerShape(26.dp)
-        else -> RoundedCornerShape(32.dp)
-    }
-    val navColor = when {
-        isNothing -> NothingSurface
-        isNeo -> NeoBrutalSurface
-        isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val navBorder = when {
-        isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-        isNeo -> BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
-        isBento -> BorderStroke(2.dp, BentoBorder)
-        else -> null
-    }
+    val navShape = RoundedCornerShape(999.dp)
+    val navColor = Color(0xEB1A1E1E)
+    val navBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
 
     Box(
         modifier = modifier
@@ -266,32 +255,12 @@ fun BottomNavBar(
                                 .border(1.5.dp, BentoBorder, RoundedCornerShape(pillRadius))
                         )
                     } else {
-                        // Pill container background
-                        val pillRadius = concentricCornerRadius(32.dp, AppSpacing.Tight)
+                        // Sleek 1C-1 emerald-tinted sliding pill
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(pillRadius))
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                                        )
-                                    )
-                                )
-                        )
-                        // Sliding active bar at bottom of the active tab
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = AppSpacing.Micro)
-                                .width(24.dp)
-                                .height(3.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = RoundedCornerShape(99.dp)
-                                )
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(FoodLabPalette.Emerald.copy(alpha = 0.14f))
                         )
                     }
                 }
@@ -529,7 +498,7 @@ fun NavBarItem(
         isNothing -> NothingTextDisplay
         isNeo -> Color.Black
         isBento -> Color.White
-        else -> MaterialTheme.colorScheme.primary
+        else -> FoodLabPalette.Emerald
     }
     val unselectedColor = when {
         isNothing -> NothingTextSecondary
@@ -941,22 +910,24 @@ fun SearchResultCard(
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
+    val isMidnight = !isNothing && !isNeo && !isBento
     val cardShape = when {
         isNothing -> RoundedCornerShape(14.dp)
         isNeo -> RoundedCornerShape(12.dp)
         isBento -> RoundedCornerShape(20.dp)
-        else -> RoundedCornerShape(18.dp)
+        else -> RoundedCornerShape(20.dp)
     }
     val cardBorder = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
         isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
-        else -> null
+        isBento -> null
+        else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     }
     val cardBg = when {
         isNothing -> NothingSurface
         isNeo -> MaterialTheme.colorScheme.surface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainer
+        else -> FoodLabPalette.CardDark
     }
 
     Card(
@@ -1024,62 +995,99 @@ fun SearchResultCard(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    // Line 1: Calories
-                    val calShape = when {
-                        isNothing -> NothingTechnicalShape
-                        isNeo -> RoundedCornerShape(6.dp)
-                        isBento -> RoundedCornerShape(99.dp)
-                        else -> RoundedCornerShape(8.dp)
-                    }
-                    val calColor = when {
-                        isNothing -> NothingSurfaceRaised
-                        isNeo -> NeoBrutalAmber
-                        isBento -> BentoBerryPink.copy(alpha = 0.15f)
-                        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                    }
-                    val calBorder = when {
-                        isNothing -> BorderStroke(1.dp, NothingBorderVisible)
-                        isNeo -> BorderStroke(1.5.dp, Color.Black)
-                        else -> null
-                    }
-                    val calTextColor = when {
-                        isNothing -> NothingTextDisplay
-                        isNeo -> Color.Black
-                        isBento -> BentoBerryPink
-                        else -> MaterialTheme.colorScheme.primary
-                    }
+                    if (isMidnight) {
+                        Text(
+                            text = "${formatItalianInt(food.caloriesPer100g)} kcal/100g",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.1).sp
+                            ).tabular,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        // Line 1: Calories
+                        val calShape = when {
+                            isNothing -> NothingTechnicalShape
+                            isNeo -> RoundedCornerShape(6.dp)
+                            isBento -> RoundedCornerShape(99.dp)
+                            else -> RoundedCornerShape(8.dp)
+                        }
+                        val calColor = when {
+                            isNothing -> NothingSurfaceRaised
+                            isNeo -> NeoBrutalAmber
+                            isBento -> BentoBerryPink.copy(alpha = 0.15f)
+                            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                        }
+                        val calBorder = when {
+                            isNothing -> BorderStroke(1.dp, NothingBorderVisible)
+                            isNeo -> BorderStroke(1.5.dp, Color.Black)
+                            else -> null
+                        }
+                        val calTextColor = when {
+                            isNothing -> NothingTextDisplay
+                            isNeo -> Color.Black
+                            isBento -> BentoBerryPink
+                            else -> MaterialTheme.colorScheme.primary
+                        }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = calShape,
-                            color = calColor,
-                            border = calBorder
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (isNothing) "${food.caloriesPer100g} KCAL/100G" else "${food.caloriesPer100g} kcal/100g",
-                                style = (if (isNothing) NothingTypeScale.Label else MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.ExtraBold,
-                                    letterSpacing = (-0.1).sp
-                                )).tabular,
-                                color = calTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                            )
+                            Surface(
+                                shape = calShape,
+                                color = calColor,
+                                border = calBorder
+                            ) {
+                                Text(
+                                    text = if (isNothing) "${food.caloriesPer100g} KCAL/100G" else "${food.caloriesPer100g} kcal/100g",
+                                    style = (if (isNothing) NothingTypeScale.Label else MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isNeo || isBento) FontWeight.Black else FontWeight.ExtraBold,
+                                        letterSpacing = (-0.1).sp
+                                    )).tabular,
+                                    color = calTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
 
-                    // Line 2: Carbs, Protein & Fats (C -> P -> F)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        MacroBadge(label = "C", value = "${food.carbsPer100g}g", color = MaterialTheme.macroColors.carbs)
-                        MacroBadge(label = "P", value = "${food.proteinPer100g}g", color = MaterialTheme.macroColors.protein)
-                        MacroBadge(label = "F", value = "${food.fatPer100g}g", color = MaterialTheme.macroColors.fat)
+                    // Line 2: Macros
+                    if (isMidnight) {
+                        val pRounded = kotlin.math.round(food.proteinPer100g * 10f) / 10f
+                        val cRounded = kotlin.math.round(food.carbsPer100g * 10f) / 10f
+                        val fRounded = kotlin.math.round(food.fatPer100g * 10f) / 10f
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FoodLabMiniMacroPill(
+                                text = "P ${if (pRounded % 1f == 0f) pRounded.toInt().toString() else String.format(java.util.Locale.ITALY, "%.1f", pRounded)}g",
+                                accentColor = FoodLabPalette.ProteinGreen
+                            )
+                            FoodLabMiniMacroPill(
+                                text = "C ${if (cRounded % 1f == 0f) cRounded.toInt().toString() else String.format(java.util.Locale.ITALY, "%.1f", cRounded)}g",
+                                accentColor = FoodLabPalette.CarbsAmber
+                            )
+                            FoodLabMiniMacroPill(
+                                text = "F ${if (fRounded % 1f == 0f) fRounded.toInt().toString() else String.format(java.util.Locale.ITALY, "%.1f", fRounded)}g",
+                                accentColor = FoodLabPalette.FatCyan
+                            )
+                        }
+                    } else {
+                        // Line 2: Carbs, Protein & Fats (C -> P -> F)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MacroBadge(label = "C", value = "${food.carbsPer100g}g", color = MaterialTheme.macroColors.carbs)
+                            MacroBadge(label = "P", value = "${food.proteinPer100g}g", color = MaterialTheme.macroColors.protein)
+                            MacroBadge(label = "F", value = "${food.fatPer100g}g", color = MaterialTheme.macroColors.fat)
+                        }
                     }
                 }
             }
@@ -1113,19 +1121,27 @@ fun SearchResultCard(
                     }
                 }
                 if (showAddIcon && onAddClick != null) {
-                    IconButton(
-                        onClick = onAddClick,
-                        modifier = if (isNothing) Modifier else Modifier.applePressEffect(pressedScale = 0.96f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add",
-                            tint = when {
-                                isNothing -> NothingTextDisplay
-                                isBento -> BentoBerryPink
-                                else -> MaterialTheme.colorScheme.primary
-                            }
+                    if (isMidnight) {
+                        FoodLabCircleAddButton(
+                            onClick = onAddClick,
+                            accentColor = FoodLabPalette.Blue,
+                            contentDescription = "Aggiungi ${food.name}"
                         )
+                    } else {
+                        IconButton(
+                            onClick = onAddClick,
+                            modifier = if (isNothing) Modifier else Modifier.applePressEffect(pressedScale = 0.96f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add",
+                                tint = when {
+                                    isNothing -> NothingTextDisplay
+                                    isBento -> BentoBerryPink
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                            )
+                        }
                     }
                 }
             }

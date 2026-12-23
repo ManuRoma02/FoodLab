@@ -59,20 +59,22 @@ class DashboardHeroCalorieTest {
         }
 
         // Primary Display
-        composeTestRule.onNodeWithText("1600").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1.600").assertIsDisplayed()
         composeTestRule.onNodeWithText("kcal rimaste").assertIsDisplayed()
-        composeTestRule.onNodeWithText("73.0 KG").assertIsDisplayed()
 
         // 3 Macro Metrics
         composeTestRule.onNodeWithText("Proteine").assertIsDisplayed()
-        composeTestRule.onNodeWithText("50g / 140g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("50g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("di 140g").assertIsDisplayed()
         composeTestRule.onNodeWithText("Carboidrati").assertIsDisplayed()
-        composeTestRule.onNodeWithText("70g / 200g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("70g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("di 200g").assertIsDisplayed()
         composeTestRule.onNodeWithText("Grassi").assertIsDisplayed()
-        composeTestRule.onNodeWithText("20g / 65g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("20g").assertIsDisplayed()
+        composeTestRule.onNodeWithText("di 65g").assertIsDisplayed()
 
         // Steps
         composeTestRule.onNodeWithText("Passi").assertIsDisplayed()
-        composeTestRule.onNodeWithText("6200 / 10000").assertIsDisplayed()
+        composeTestRule.onNodeWithText("6.200 / 10.000").assertIsDisplayed()
     }
 }

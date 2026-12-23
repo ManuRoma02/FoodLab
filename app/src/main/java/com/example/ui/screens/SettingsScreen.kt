@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +77,7 @@ import com.example.util.ThemeSkin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private val SETTINGS_DAY_OPTIONS = listOf("FIXED", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
@@ -99,7 +101,7 @@ private fun IosSectionHeader(
     val isBento = MaterialTheme.isBentoCraft
     val isNothing = MaterialTheme.isNothingOs
     Text(
-        text = title.uppercase(),
+        text = title,
         style = MaterialTheme.typography.labelSmall.copy(
             fontWeight = if (isNothing || isNeo || isBento) FontWeight.Black else FontWeight.SemiBold,
             letterSpacing = if (isNothing) 1.2.sp else 0.8.sp,
@@ -130,19 +132,19 @@ private fun IosGroupCard(
         isNothing -> RoundedCornerShape(NothingCornerRadiusCard)
         isNeo -> RoundedCornerShape(NeoBrutalCornerRadiusCard)
         isBento -> RoundedCornerShape(BentoCraftCornerRadiusCard)
-        else -> RoundedCornerShape(AppleCornerRadiusMedium)
+        else -> RoundedCornerShape(22.dp)
     }
     val border = when {
         isNothing -> BorderStroke(1.dp, NothingBorderVisible)
         isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(1.8.dp, BentoBorder)
-        else -> null
+        else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
     }
     val bg = when {
         isNothing -> NothingSurface
         isNeo -> MaterialTheme.colorScheme.surface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainer
+        else -> FoodLabPalette.CardDark
     }
 
     Card(
@@ -199,8 +201,10 @@ private fun IosIconTile(
         isBento -> RoundedCornerShape(concentricCornerRadius(BentoCraftCornerRadiusCard, AppSpacing.Tight, 1.8.dp))
         else -> RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusMedium, AppSpacing.Tight))
     }
+    val isWhiteMidnightTile = !isNothing && !isNeo && !isBento && backgroundColor == Color.White
     val resolvedTint = iconTint ?: when {
         isNothing -> NothingTextDisplay
+        isWhiteMidnightTile -> Color.White
         isNeo && backgroundColor == NeoBrutalAmber -> MaterialTheme.colorScheme.outline
         backgroundColor == colorScheme.primary -> colorScheme.onPrimary
         backgroundColor == colorScheme.secondary -> colorScheme.onSecondary
@@ -213,7 +217,13 @@ private fun IosIconTile(
         modifier = modifier
             .size(AppSpacing.Section)
             .clip(shape)
-            .background(if (isNothing) NothingSurfaceRaised else backgroundColor)
+            .background(
+                when {
+                    isNothing -> NothingSurfaceRaised
+                    isWhiteMidnightTile -> FoodLabPalette.CardElevated
+                    else -> backgroundColor
+                }
+            )
             .then(
                 when {
                     isNothing -> Modifier.border(1.dp, NothingBorderVisible, shape)
@@ -424,7 +434,7 @@ private fun IosTargetControlRow(
             val stepperBg = when {
                 isNothing -> NothingSurfaceRaised
                 isNeo -> MaterialTheme.colorScheme.surfaceContainerLow
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> FoodLabPalette.CardLow
             }
 
             Row(
@@ -542,7 +552,7 @@ private fun IosTargetControlRow(
                     else -> accentColor
                 },
                 activeTrackColor = if (isNothing) NothingTextDisplay else accentColor,
-                inactiveTrackColor = if (isNothing) NothingBorder else MaterialTheme.colorScheme.surfaceContainerHighest
+                inactiveTrackColor = if (isNothing) NothingBorder else Color.White.copy(alpha = 0.12f)
             )
         )
     }
@@ -608,11 +618,13 @@ fun SettingsScreen(
                 )
 
                 // Segmented Category Switcher (Apple Health Style)
-                val barOuterRadius = if (isNeo) AppSpacing.Tight else 12.dp
+                val barOuterRadius = if (isNeo) AppSpacing.Tight else 999.dp
                 val barShape = RoundedCornerShape(barOuterRadius)
-                val pillShape = RoundedCornerShape(
-                    concentricCornerRadius(barOuterRadius, AppSpacing.Micro, if (isNeo) 2.dp else 0.dp)
-                )
+                val pillShape = if (isNeo) {
+                    RoundedCornerShape(concentricCornerRadius(barOuterRadius, AppSpacing.Micro, 2.dp))
+                } else {
+                    RoundedCornerShape(999.dp)
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -621,10 +633,10 @@ fun SettingsScreen(
                             else Modifier
                         )
                         .clip(barShape)
-                        .background(if (isNeo) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .background(if (isNeo) Color.White else FoodLabPalette.CardLow)
                         .then(
                             if (isNeo) Modifier.border(2.dp, Color.Black, barShape)
-                            else Modifier
+                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), barShape)
                         )
                         .padding(AppSpacing.Micro),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
@@ -632,11 +644,11 @@ fun SettingsScreen(
                     SettingsCategory.entries.forEach { cat ->
                         val isSelected = cat == selectedCategory
                         val pillBg = if (isSelected) {
-                            if (isNeo) NeoBrutalAmber else MaterialTheme.colorScheme.primary
+                            if (isNeo) NeoBrutalAmber else Color.White
                         } else Color.Transparent
                         val pillFg = if (isSelected) {
-                            if (isNeo) Color.Black else MaterialTheme.colorScheme.onPrimary
-                        } else MaterialTheme.colorScheme.onSurfaceVariant
+                            if (isNeo) Color.Black else Color.Black
+                        } else FoodLabPalette.TextMuted
 
                         Box(
                             modifier = Modifier
@@ -648,7 +660,8 @@ fun SettingsScreen(
                                     if (isSelected && isNeo) Modifier.border(1.5.dp, Color.Black, pillShape)
                                     else Modifier
                                 )
-                                .clickable(role = Role.Button) {
+                                .semantics { role = Role.Button }
+                                .applePressEffect(pressedScale = 0.96f) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     soundManager.playSound("click")
                                     selectedCategory = cat
@@ -786,7 +799,7 @@ private fun TargetsSettingsTab(
 
     // 2. Daily Nutritional Goals Card
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
-        IosSectionHeader(title = "Obiettivo Giornaliero (${calories.roundToInt()} kcal)")
+        IosSectionHeader(title = "Obiettivo Giornaliero (${formatItalianInt(calories.roundToInt())} kcal)")
         IosGroupCard {
             Column(modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)) {
                 Text(
@@ -798,7 +811,7 @@ private fun TargetsSettingsTab(
                 val chipShape = when {
                     isNothing -> RoundedCornerShape(NothingCornerRadiusCompact)
                     isNeo -> RoundedCornerShape(AppSpacing.Tight)
-                    else -> RoundedCornerShape(AppSpacing.Tight)
+                    else -> RoundedCornerShape(999.dp)
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
@@ -811,12 +824,12 @@ private fun TargetsSettingsTab(
                         val chipBg = when {
                             isNothing -> if (selected) NothingTextDisplay else NothingSurfaceRaised
                             isNeo -> if (selected) NeoBrutalAmber else Color.White
-                            else -> if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                            else -> if (selected) Color.White else FoodLabPalette.CardLow
                         }
                         val chipText = when {
                             isNothing -> if (selected) NothingBlack else NothingTextSecondary
                             isNeo -> Color.Black
-                            else -> if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                            else -> if (selected) Color.Black else FoodLabPalette.TextMuted
                         }
 
                         Box(
@@ -828,10 +841,10 @@ private fun TargetsSettingsTab(
                                     when {
                                         isNothing -> Modifier.border(1.dp, if (selected) NothingTextDisplay else NothingBorderVisible, chipShape)
                                         isNeo -> Modifier.border(1.5.dp, Color.Black, chipShape)
-                                        else -> Modifier
+                                        else -> if (!selected) Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), chipShape) else Modifier
                                     }
                                 )
-                                .clickable {
+                                .applePressEffect(pressedScale = 0.96f) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     selectedTargetKey = opt
                                 }
@@ -853,10 +866,16 @@ private fun TargetsSettingsTab(
             }
 
             // Macro Distribution Ratio Bar
+            val balanceColor = if (isExact100) FoodLabPalette.ProteinGreen else FoodLabPalette.CarbsAmber
+            val balanceCardShape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Micro)
+                    .clip(balanceCardShape)
+                    .background(tintedSurfaceColor(balanceColor, FoodLabPalette.CardLow, 0.12f))
+                    .border(1.dp, balanceColor.copy(alpha = 0.28f), balanceCardShape)
+                    .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Tight),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 Row(
@@ -864,7 +883,6 @@ private fun TargetsSettingsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val balanceColor = if (isExact100) MaterialTheme.macroColors.protein else MaterialTheme.macroColors.calories
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
                         Icon(
                             imageVector = if (isExact100) Icons.Default.CheckCircle else Icons.Default.Info,
@@ -873,7 +891,7 @@ private fun TargetsSettingsTab(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = if (isExact100) "Bilancio 100% (${calories.roundToInt()} kcal)" else "Macro: $totalMacroPct% (${totalMacroCals.roundToInt()}/${calories.roundToInt()} kcal)",
+                            text = if (isExact100) "Bilancio 100% (${formatItalianInt(calories.roundToInt())} kcal)" else "Macro: $totalMacroPct% (${formatItalianInt(totalMacroCals.roundToInt())}/${formatItalianInt(calories.roundToInt())} kcal)",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
                             color = balanceColor
                         )
@@ -890,7 +908,7 @@ private fun TargetsSettingsTab(
                         .fillMaxWidth()
                         .height(AppSpacing.Tight)
                         .clip(RoundedCornerShape(AppSpacing.Micro))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .background(Color.White.copy(alpha = 0.12f)),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Box(modifier = Modifier.weight(carbsPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(MaterialTheme.macroColors.carbs))
@@ -1125,22 +1143,22 @@ private fun HealthSettingsTab() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(AppleCornerRadiusSmall))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .background(FoodLabPalette.CardLow)
                             .padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Default),
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Passi", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${hcDailyData.steps}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular)
+                            Text(formatItalianInt(hcDailyData.steps.toInt()), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Calorie Bruciate", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${hcDailyData.caloriesBurned.roundToInt()} kcal", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.calories)
+                            Text("${formatItalianInt(hcDailyData.caloriesBurned.roundToInt())} kcal", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.macroColors.calories)
                         }
                         if (hcDailyData.latestWeightKg != null) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Ultimo Peso", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("%.1f kg".format(hcDailyData.latestWeightKg), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.colorScheme.primary)
+                                Text(String.format(Locale.ITALY, "%.1f kg", hcDailyData.latestWeightKg), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -1334,7 +1352,7 @@ private fun AppearanceSettingsTab() {
             }
             IosSettingsRow(
                 icon = Icons.Default.Notifications,
-                iconBg = MaterialTheme.macroColors.calories,
+                iconBg = FoodLabPalette.CarbsAmber,
                 title = "Promemoria Notifiche",
                 subtitle = "Avvisi per la registrazione dei pasti",
                 modifier = Modifier.toggleable(
@@ -1374,8 +1392,9 @@ private fun AnimatedSettingsDialog(
     ) { dismissWithAnimation ->
         Surface(
             shape = RoundedCornerShape(AppleCornerRadiusCard),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
+            color = FoodLabPalette.CardElevated,
+            border = BorderStroke(1.dp, FoodLabPalette.BorderSoft),
+            tonalElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(AppSpacing.Default)

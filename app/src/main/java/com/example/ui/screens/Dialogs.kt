@@ -65,6 +65,8 @@ import com.example.ui.theme.BentoBorder
 import com.example.ui.theme.BentoCocoa
 import com.example.ui.theme.BentoSurface
 import com.example.ui.theme.BentoSurfaceContainerHigh
+import com.example.ui.theme.FoodLabMiniMacroPill
+import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.NeoBrutalSurface
 import com.example.ui.theme.NeoBrutalSurfaceContainerHigh
 import com.example.ui.theme.NothingBlack
@@ -83,6 +85,7 @@ import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingTextDisplay
 import com.example.ui.theme.NothingTextField
 import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.isBentoCraft
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
@@ -162,12 +165,12 @@ private fun DialogCardSurface(
     val border = when {
         isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
         isBento -> BorderStroke(2.dp, BentoBorder)
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        else -> BorderStroke(1.dp, FoodLabPalette.BorderSoft)
     }
     val containerColor = when {
         isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> FoodLabPalette.CardElevated
     }
     val elevationModifier = when {
         isNeo -> Modifier.neoHardShadow(offset = 5.dp, color = MaterialTheme.colorScheme.outline, cornerRadius = 12.dp)
@@ -208,19 +211,19 @@ private fun dialogInnerRadius(): Dp {
 private fun dialogInnerSurfaceColor(): Color = when {
     MaterialTheme.isNeoBrutalist -> NeoBrutalSurfaceContainerHigh
     MaterialTheme.isBentoCraft -> BentoSurfaceContainerHigh
-    else -> MaterialTheme.colorScheme.surfaceContainerHighest
+    else -> FoodLabPalette.CardLow
 }
 
 @Composable
 private fun dialogTextPrimaryColor(): Color = when {
     MaterialTheme.isBentoCraft -> BentoCocoa
-    else -> MaterialTheme.colorScheme.onSurface
+    else -> Color.White
 }
 
 @Composable
 private fun dialogTextSecondaryColor(): Color = when {
     MaterialTheme.isBentoCraft -> BentoCocoa.copy(alpha = 0.72f)
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
+    else -> FoodLabPalette.TextMuted
 }
 
 
@@ -380,17 +383,21 @@ fun RetroScannerDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(innerRadius),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .applePressEffect(pressedScale = 0.97f),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = FoodLabPalette.Emerald,
+                            contentColor = Color.Black
+                        )
                     ) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(AppSpacing.Tight))
-                        Text("SCANSIONA CON FOTOCAMERA", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        Text("Scansiona con fotocamera", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                     }
 
                     Text(
-                        text = "OPPURE INSERISCI CODICE",
+                        text = "Oppure inserisci codice",
                         style = MaterialTheme.typography.labelSmall,
                         color = dialogTextSecondaryColor(),
                         textAlign = TextAlign.Center
@@ -402,7 +409,7 @@ fun RetroScannerDialog(
                             rawInput = it
                             if (it.isNotBlank()) showBlankError = false
                         },
-                        label = { Text("CODICE A BARRE") },
+                        label = { Text("Codice a barre") },
                         textStyle = LocalTextStyle.current.tabular,
                         isError = showBlankError,
                         supportingText = if (showBlankError) {
@@ -626,10 +633,11 @@ fun LogWeightDialog(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(innerRadius)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .applePressEffect(pressedScale = 0.97f),
+                        shape = RoundedCornerShape(999.dp)
                     ) {
-                        Text("ANNULLA")
+                        Text("Annulla")
                     }
                     Button(
                         onClick = { submitWeight() },
@@ -639,8 +647,9 @@ fun LogWeightDialog(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(innerRadius)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .applePressEffect(pressedScale = 0.97f),
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text("Salva peso", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     }
@@ -966,7 +975,7 @@ fun EditMealEntryDialog(
                     border = when {
                         isNeo -> BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
                         isBento -> BorderStroke(1.5.dp, BentoBorder.copy(alpha = 0.3f))
-                        else -> null
+                        else -> BorderStroke(1.dp, FoodLabPalette.BorderSoft)
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -982,8 +991,8 @@ fun EditMealEntryDialog(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                                color = if (isNeo) NeoBrutalSurface else FoodLabPalette.CardDark,
+                                border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, FoodLabPalette.BorderSoft),
                                 modifier = Modifier
                                     .size(48.dp)
                                     .applePressEffect {
@@ -1009,16 +1018,16 @@ fun EditMealEntryDialog(
                                     color = dialogTextPrimaryColor()
                                 )
                                 Text(
-                                    text = "$editedCalories kcal",
+                                    text = "${formatItalianInt(editedCalories)} kcal",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold).tabular,
-                                    color = accent
+                                    color = Color.White
                                 )
                             }
 
                             Surface(
                                 shape = CircleShape,
-                                color = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                                color = if (isNeo) NeoBrutalSurface else FoodLabPalette.CardDark,
+                                border = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, FoodLabPalette.BorderSoft),
                                 modifier = Modifier
                                     .size(48.dp)
                                     .applePressEffect {
@@ -1062,7 +1071,7 @@ fun EditMealEntryDialog(
                         Surface(
                             shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)),
                             color = innerSurface,
-                            border = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
+                            border = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, FoodLabPalette.BorderSoft),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -1090,36 +1099,21 @@ fun EditMealEntryDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
-                    val macroPills = listOf(
-                        Triple("PROTEINE", "${String.format(Locale.US, "%.1f", editedProtein)}g", MaterialTheme.macroColors.protein),
-                        Triple("CARBO", "${String.format(Locale.US, "%.1f", editedCarbs)}g", MaterialTheme.macroColors.carbs),
-                        Triple("GRASSI", "${String.format(Locale.US, "%.1f", editedFat)}g", MaterialTheme.macroColors.fat)
+                    FoodLabMiniMacroPill(
+                        text = "P ${String.format(Locale.US, "%.1f", editedProtein)}g",
+                        accentColor = FoodLabPalette.ProteinGreen,
+                        modifier = Modifier.weight(1f)
                     )
-                    macroPills.forEach { (name, value, color) ->
-                        Surface(
-                            shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)),
-                            color = color.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = AppSpacing.Tight),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
-                            ) {
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                                    color = color
-                                )
-                                Text(
-                                    text = value,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold).tabular,
-                                    color = dialogTextPrimaryColor()
-                                )
-                            }
-                        }
-                    }
+                    FoodLabMiniMacroPill(
+                        text = "C ${String.format(Locale.US, "%.1f", editedCarbs)}g",
+                        accentColor = FoodLabPalette.CarbsAmber,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FoodLabMiniMacroPill(
+                        text = "F ${String.format(Locale.US, "%.1f", editedFat)}g",
+                        accentColor = FoodLabPalette.FatCyan,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 // 6. Direct numeric entry (for exact grams)
@@ -1137,9 +1131,9 @@ fun EditMealEntryDialog(
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = accent,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        focusedContainerColor = innerSurface.copy(alpha = 0.6f),
-                        unfocusedContainerColor = innerSurface.copy(alpha = 0.35f),
+                        unfocusedBorderColor = FoodLabPalette.BorderSoft,
+                        focusedContainerColor = innerSurface,
+                        unfocusedContainerColor = innerSurface,
                         focusedTextColor = dialogTextPrimaryColor(),
                         unfocusedTextColor = dialogTextPrimaryColor()
                     ),
@@ -1460,14 +1454,14 @@ fun CalendarDialog(
                             modifier = Modifier
                                 .aspectRatio(1f)
                                 .clip(CircleShape)
-                                .background(if (isReachedFixed) MaterialTheme.colorScheme.primary else dialogInnerSurfaceColor())
+                                .background(if (isReachedFixed) FoodLabPalette.Emerald else dialogInnerSurfaceColor())
                                 .clickable { onDateSelected(dayStr) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 dayLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
-                                color = if (isReachedFixed) MaterialTheme.colorScheme.onPrimary else dialogTextSecondaryColor()
+                                color = if (isReachedFixed) Color.Black else dialogTextSecondaryColor()
                             )
                         }
                     }

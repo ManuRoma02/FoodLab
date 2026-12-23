@@ -41,10 +41,12 @@ import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.AppleCornerRadiusModal
 import com.example.ui.theme.concentricCornerRadius
 import com.example.ui.theme.AppleGreen
-import com.example.ui.theme.AppleOrange
 import com.example.ui.theme.BentoCocoa
 import com.example.ui.theme.BentoSurface
 import com.example.ui.theme.BentoSurfaceContainerHigh
+import com.example.ui.theme.FoodLabMiniMacroPill
+import com.example.ui.theme.FoodLabPalette
+import com.example.ui.theme.FoodLabSheetHandle
 import com.example.ui.theme.NeoBrutalSurface
 import com.example.ui.theme.NeoBrutalSurfaceContainerHigh
 import com.example.ui.theme.NothingBlack
@@ -67,11 +69,14 @@ import com.example.ui.theme.NothingSurfaceRaised
 import com.example.ui.theme.NothingTextDisplay
 import com.example.ui.theme.NothingTextPrimary
 import com.example.ui.theme.NothingTextSecondary
+import com.example.ui.theme.formatItalianInt
 import com.example.ui.theme.isBentoCraft
 import com.example.ui.theme.isNeoBrutalist
 import com.example.ui.theme.isNothingOs
 import com.example.ui.theme.macroColors
 import com.example.ui.theme.tabular
+import com.example.ui.theme.tintedBorderStroke
+import com.example.ui.theme.tintedSurfaceColor
 import com.example.util.MealTypes
 
 private val PORTION_DELTAS = listOf(-50, -10, 10, 50)
@@ -114,7 +119,7 @@ fun GeminiFoodScanSheet(
         isNothing -> NothingSurface
         isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> FoodLabPalette.CardElevated
     }
 
     ModalBottomSheet(
@@ -133,9 +138,9 @@ fun GeminiFoodScanSheet(
                         .background(NothingBorderVisible)
                 )
             } else {
-                BottomSheetDefaults.DragHandle(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                )
+                Box(modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+                    FoodLabSheetHandle()
+                }
             }
         },
         shape = RoundedCornerShape(
@@ -174,10 +179,8 @@ fun GeminiFoodScanSheetContent(
     val appleHaptics = rememberAppleHaptics()
     val isNothing = MaterialTheme.isNothingOs
     val isBento = MaterialTheme.isBentoCraft
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val tertiaryColor = MaterialTheme.colorScheme.tertiary
-    val headerBrush = remember(primaryColor, tertiaryColor) {
-        Brush.linearGradient(listOf(primaryColor, tertiaryColor))
+    val headerBrush = remember {
+        Brush.linearGradient(listOf(FoodLabPalette.Emerald, FoodLabPalette.Blue))
     }
     var selectedMealType by remember(currentMealType) {
         mutableStateOf(MealTypes.canonicalize(currentMealType))
@@ -219,7 +222,7 @@ fun GeminiFoodScanSheetContent(
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = "Scansione alimenti",
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = Color.Black,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -227,7 +230,7 @@ fun GeminiFoodScanSheetContent(
                         text = "Gemini Food Scanner",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
+                        color = if (isBento) BentoCocoa else Color.White
                     )
                 }
 
@@ -241,7 +244,7 @@ fun GeminiFoodScanSheetContent(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Chiudi",
-                        tint = if (isBento) BentoCocoa.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (isBento) BentoCocoa.copy(alpha = 0.72f) else FoodLabPalette.TextMuted
                     )
                 }
             }
@@ -323,8 +326,8 @@ private fun AnalyzingView(progressHint: String) {
     }
 
     val motionAllowed = animatorDurationScale() > 0f
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+    val primaryColor = FoodLabPalette.Emerald
+    val tertiaryColor = FoodLabPalette.Blue
     val coreOrbBrush = remember(primaryColor, tertiaryColor) {
         Brush.linearGradient(listOf(primaryColor, tertiaryColor))
     }
@@ -403,7 +406,7 @@ private fun AnalyzingView(progressHint: String) {
                 Icon(
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = Color.Black,
                     modifier = Modifier.size(34.dp)
                 )
             }
@@ -413,7 +416,7 @@ private fun AnalyzingView(progressHint: String) {
             text = progressHint,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
-            color = if (MaterialTheme.isBentoCraft) BentoCocoa else MaterialTheme.colorScheme.onSurface,
+            color = if (MaterialTheme.isBentoCraft) BentoCocoa else Color.White,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = AppSpacing.Default)
         )
@@ -425,7 +428,7 @@ private fun AnalyzingView(progressHint: String) {
                     .height(AppSpacing.Micro)
                     .clip(CircleShape),
                 color = primaryColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                trackColor = Color.White.copy(alpha = 0.12f)
             )
         } else {
             LinearProgressIndicator(
@@ -435,7 +438,7 @@ private fun AnalyzingView(progressHint: String) {
                     .height(AppSpacing.Micro)
                     .clip(CircleShape),
                 color = primaryColor,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                trackColor = Color.White.copy(alpha = 0.12f)
             )
         }
     }
@@ -459,18 +462,22 @@ private fun SuccessView(
     val innerCardBg = when {
         isNeo -> NeoBrutalSurfaceContainerHigh
         isBento -> BentoSurfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> FoodLabPalette.CardDark
     }
     val innerChipBg = when {
         isNeo -> NeoBrutalSurface
         isBento -> BentoSurface
-        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+        else -> FoodLabPalette.CardLow
     }
-    val innerCardBorder = if (isNeo) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
-    val primaryTextColor = if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
-    val secondaryTextColor = if (isBento) BentoCocoa.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
-    val modalCardRadius = concentricCornerRadius(AppleCornerRadiusModal, AppSpacing.Default)
-    val modalChipRadius = concentricCornerRadius(modalCardRadius, AppSpacing.Tight)
+    val innerCardBorder = if (isNeo) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+    } else {
+        BorderStroke(1.dp, FoodLabPalette.BorderSoft)
+    }
+    val primaryTextColor = if (isBento) BentoCocoa else Color.White
+    val secondaryTextColor = if (isBento) BentoCocoa.copy(alpha = 0.72f) else FoodLabPalette.TextMuted
+    val modalCardRadius = 20.dp
+    val modalChipRadius = 12.dp
     val nothingCardRadius = concentricCornerRadius(NothingCornerRadiusModal, AppSpacing.Default, 1.dp)
     val nothingChipRadius = concentricCornerRadius(nothingCardRadius, AppSpacing.Tight, 1.dp)
 
@@ -715,13 +722,14 @@ private fun SuccessView(
                     Spacer(modifier = Modifier.width(AppSpacing.Tight))
                     Surface(
                         shape = CircleShape,
-                        color = AppleGreen.copy(alpha = 0.16f)
+                        color = tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.16f),
+                        border = tintedBorderStroke(FoodLabPalette.Emerald, 0.30f)
                     ) {
                         Text(
                             text = result.confidence,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = AppleGreen,
+                            color = FoodLabPalette.Emerald,
                             modifier = Modifier.padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
                         )
                     }
@@ -778,17 +786,17 @@ private fun SuccessView(
                 ) {
                     Column {
                         Text(
-                            text = "STIMA NUTRIZIONALE",
+                            text = "Stima nutrizionale",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = secondaryTextColor
                         )
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = "${result.calories}",
+                                text = formatItalianInt(result.calories),
                                 style = MaterialTheme.typography.headlineLarge.tabular,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = primaryTextColor
+                                color = Color.White
                             )
                             Spacer(modifier = Modifier.width(AppSpacing.Micro))
                             Text(
@@ -804,7 +812,7 @@ private fun SuccessView(
                         text = "${state.adjustedGrams} g",
                         style = MaterialTheme.typography.titleMedium.tabular,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = FoodLabPalette.Emerald
                     )
                 }
 
@@ -813,25 +821,19 @@ private fun SuccessView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
-                    MacroPill(
-                        label = "Proteine",
-                        grams = result.protein,
-                        color = MaterialTheme.macroColors.protein,
-                        cornerRadius = modalChipRadius,
+                    FoodLabMiniMacroPill(
+                        text = "P ${proteinStr}g",
+                        accentColor = FoodLabPalette.ProteinGreen,
                         modifier = Modifier.weight(1f)
                     )
-                    MacroPill(
-                        label = "Carboidrati",
-                        grams = result.carbs,
-                        color = MaterialTheme.macroColors.carbs,
-                        cornerRadius = modalChipRadius,
+                    FoodLabMiniMacroPill(
+                        text = "C ${carbsStr}g",
+                        accentColor = FoodLabPalette.CarbsAmber,
                         modifier = Modifier.weight(1f)
                     )
-                    MacroPill(
-                        label = "Grassi",
-                        grams = result.fat,
-                        color = MaterialTheme.macroColors.fat,
-                        cornerRadius = modalChipRadius,
+                    FoodLabMiniMacroPill(
+                        text = "F ${fatStr}g",
+                        accentColor = FoodLabPalette.FatCyan,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -850,7 +852,7 @@ private fun SuccessView(
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 Text(
-                    text = "REGOLA PORZIONE",
+                    text = "Regola porzione",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = secondaryTextColor
@@ -902,7 +904,8 @@ private fun SuccessView(
                         Surface(
                             onClick = { onSelectMealType(type) },
                             shape = RoundedCornerShape(modalChipRadius),
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else innerChipBg,
+                            color = if (isSelected) tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardLow, 0.18f) else innerChipBg,
+                            border = if (isSelected) tintedBorderStroke(FoodLabPalette.Blue, 0.42f) else BorderStroke(1.dp, FoodLabPalette.BorderSoft),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -915,7 +918,7 @@ private fun SuccessView(
                                     text = label,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else secondaryTextColor,
+                                    color = if (isSelected) Color.White else secondaryTextColor,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -937,9 +940,10 @@ private fun SuccessView(
         Button(
             onClick = onConfirm,
             enabled = !state.isSaving,
-            shape = RoundedCornerShape(modalCardRadius),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary
+                containerColor = FoodLabPalette.Emerald,
+                contentColor = Color.Black
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -949,7 +953,7 @@ private fun SuccessView(
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    color = Color.Black
                 )
                 Spacer(modifier = Modifier.width(AppSpacing.Tight))
                 Text(
@@ -975,50 +979,11 @@ private fun SuccessView(
 }
 
 @Composable
-private fun MacroPill(
-    label: String,
-    grams: Float,
-    color: Color,
-    cornerRadius: Dp = concentricCornerRadius(
-        concentricCornerRadius(AppleCornerRadiusModal, AppSpacing.Default),
-        AppSpacing.Tight
-    ),
-    modifier: Modifier = Modifier
-) {
-    val formattedGrams = remember(grams) { "%.1fg".format(grams) }
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(cornerRadius),
-        color = color.copy(alpha = 0.14f)
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Micro),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = color
-            )
-            Text(
-                text = formattedGrams,
-                style = MaterialTheme.typography.bodyMedium.tabular,
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
-        }
-    }
-}
-
-@Composable
 private fun PortionChip(
     label: String,
     chipBg: Color,
     textColor: Color,
-    cornerRadius: Dp = concentricCornerRadius(
-        concentricCornerRadius(AppleCornerRadiusModal, AppSpacing.Default),
-        AppSpacing.Tight
-    ),
+    cornerRadius: Dp = 12.dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1026,6 +991,7 @@ private fun PortionChip(
         onClick = onClick,
         shape = RoundedCornerShape(cornerRadius),
         color = chipBg,
+        border = BorderStroke(1.dp, FoodLabPalette.BorderSoft),
         modifier = modifier.defaultMinSize(minHeight = 48.dp)
     ) {
         Box(
@@ -1105,13 +1071,13 @@ private fun ErrorView(
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(AppleOrange.copy(alpha = 0.15f)),
+                .background(FoodLabPalette.CarbsAmber.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Warning,
                 contentDescription = "Errore",
-                tint = AppleOrange,
+                tint = FoodLabPalette.CarbsAmber,
                 modifier = Modifier.size(32.dp)
             )
         }
@@ -1119,7 +1085,7 @@ private fun ErrorView(
         Text(
             text = message,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (MaterialTheme.isBentoCraft) BentoCocoa else MaterialTheme.colorScheme.onSurface,
+            color = if (MaterialTheme.isBentoCraft) BentoCocoa else Color.White,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = AppSpacing.Medium)
         )
@@ -1130,7 +1096,9 @@ private fun ErrorView(
         ) {
             OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusModal, AppSpacing.Default)),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, FoodLabPalette.BorderSoft),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 48.dp)
@@ -1141,9 +1109,10 @@ private fun ErrorView(
             if (canRetry) {
                 Button(
                     onClick = onRetry,
-                    shape = RoundedCornerShape(concentricCornerRadius(AppleCornerRadiusModal, AppSpacing.Default)),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
+                        containerColor = FoodLabPalette.Blue,
+                        contentColor = Color.Black
                     ),
                     modifier = Modifier
                         .weight(1f)
