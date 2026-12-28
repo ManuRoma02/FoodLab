@@ -367,7 +367,7 @@ private fun IosTargetControlRow(
         }
     }
     val commitTextInput: () -> Unit = {
-        val parsed = textValue.toFloatOrNull()
+        val parsed = textValue.trim().replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() }
         if (parsed != null) {
             val clamped = parsed.coerceIn(valueRange.start, valueRange.endInclusive)
             textValue = clamped.roundToInt().toString()
@@ -1399,11 +1399,11 @@ private fun AnimatedSettingsDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(AppSpacing.Default)
-                .navigationBarsPadding()
-                .imePadding()
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = AppSpacing.Medium, vertical = 14.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppSpacing.Medium, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
                 Box(
@@ -1507,9 +1507,6 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
             },
             content = {
                 Column(
-                    modifier = Modifier
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     Text(
@@ -1557,9 +1554,6 @@ private fun DataSettingsTab(viewModel: SettingsViewModel) {
             },
             content = {
                 Column(
-                    modifier = Modifier
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     Text(

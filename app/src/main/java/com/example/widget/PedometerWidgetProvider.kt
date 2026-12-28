@@ -41,7 +41,9 @@ class PedometerWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updatePedometerWidget(context, appWidgetManager, appWidgetId, StepCounterStore.savedSteps(context))
         }
-        startAsyncRefreshes(context)
+        if (PreferencesManager.getInstance(context).syncSteps.value) {
+            startAsyncRefreshes(context)
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -63,7 +65,7 @@ class PedometerWidgetProvider : AppWidgetProvider() {
             for (id in appWidgetIds) {
                 updatePedometerWidget(context, appWidgetManager, id, saved)
             }
-            if (intent.action != "com.example.UPDATE_WIDGETS") {
+            if (intent.action != "com.example.UPDATE_WIDGETS" && PreferencesManager.getInstance(context).syncSteps.value) {
                 startAsyncRefreshes(context)
             }
         }
@@ -137,6 +139,7 @@ class PedometerWidgetProvider : AppWidgetProvider() {
     }
 
     private fun triggerHealthConnectSync(context: Context, coordinator: SharedPendingResult) {
+        if (!PreferencesManager.getInstance(context).syncSteps.value) return
         val now = System.currentTimeMillis()
         if (now - lastHcSyncTimeMs < HC_SYNC_DEBOUNCE_MS) return
         lastHcSyncTimeMs = now
@@ -145,6 +148,7 @@ class PedometerWidgetProvider : AppWidgetProvider() {
         val hcManager = app.healthConnectManager
         if (hcManager.checkAvailability() != com.example.util.HealthConnectAvailability.AVAILABLE) return
 
+        val targetDate = StepCounterStore.today()
         val done = coordinator.register()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
@@ -153,15 +157,17 @@ class PedometerWidgetProvider : AppWidgetProvider() {
                         val result = hcManager.syncDailyData()
                         result.onSuccess { data ->
                             val hcSteps = data.steps.toInt()
-                            val currentSteps = StepCounterStore.savedSteps(context)
+                            val currentSteps = StepCounterStore.savedSteps(context, targetDate)
                             if (hcSteps > currentSteps) {
-                                StepCounterStore.setSteps(context, hcSteps)
-                                val appWidgetManager = AppWidgetManager.getInstance(context)
-                                val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PedometerWidgetProvider::class.java))
-                                for (id in appWidgetIds) {
-                                    updatePedometerWidget(context, appWidgetManager, id, hcSteps)
+                                StepCounterStore.setSteps(context, hcSteps, targetDate)
+                                if (targetDate == StepCounterStore.today()) {
+                                    val appWidgetManager = AppWidgetManager.getInstance(context)
+                                    val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PedometerWidgetProvider::class.java))
+                                    for (id in appWidgetIds) {
+                                        updatePedometerWidget(context, appWidgetManager, id, hcSteps)
+                                    }
+                                    com.example.util.WidgetUpdater.updateAllWidgets(context)
                                 }
-                                com.example.util.WidgetUpdater.updateAllWidgets(context)
                             }
                         }
                     }
@@ -252,6 +258,7 @@ internal fun updatePedometerWidget(context: Context, appWidgetManager: AppWidget
             10000
         }
         views.setTextViewText(R.id.steps_text, WidgetVisualRenderer.styledText(steps.toString(), isNothing))
+        views.setContentDescription(R.id.steps_text, "Passi: $steps su $stepGoal")
         views.setTextViewText(
             R.id.steps_goal_text,
             WidgetVisualRenderer.styledText("Obiettivo: %,d".format(Locale.ITALY, stepGoal), isNothing)

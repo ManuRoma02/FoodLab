@@ -377,4 +377,161 @@ class OtaUpdateManagerTest {
 
         assertTrue("Download on manager otaScope should finish ReadyToInstall", manager.state.value is OtaUpdateState.ReadyToInstall)
     }
+
+    @Test
+    fun testDefaultClient_hasCallTimeoutConfigured() {
+        val client = OtaUpdateManager.defaultClient()
+        assertEquals(5 * 60 * 1000, client.callTimeoutMillis)
+    }
+
+    @Test
+    fun testMoveTempApkToDestination_whenRenameFails_fallsBackToCopyAndDelete() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val updatesDir = File(context.cacheDir, "ota_move_test").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val tempFile = File(updatesDir, "FoodLab_v2.0.0.apk.tmp").apply { writeText("apk-payload") }
+        val destination = File(updatesDir, "FoodLab_v2.0.0.apk")
+
+        val manager = OtaUpdateManager()
+        manager.moveTempApkToDestination(tempFile, destination, renameAction = { _, _ -> false })
+
+        assertTrue(destination.exists())
+        assertEquals("apk-payload", destination.readText())
+        assertFalse(tempFile.exists())
+        updatesDir.deleteRecursively()
+    }
+
+    @Test
+    fun testMoveTempApkToDestination_whenTempMissing_throwsIOException() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val updatesDir = File(context.cacheDir, "ota_missing_test").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val missingTemp = File(updatesDir, "missing.apk.tmp")
+        val destination = File(updatesDir, "dest.apk")
+
+        val manager = OtaUpdateManager()
+        try {
+            manager.moveTempApkToDestination(missingTemp, destination)
+            fail("Expected IOException")
+        } catch (e: java.io.IOException) {
+            assertTrue(e.message!!.contains("mancante"))
+        } finally {
+            updatesDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testCleanupStaleFiles_removesOldApksAndOrphanedTmpFiles() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val updatesDir = File(context.cacheDir, "ota_cleanup_test").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val oldApk = File(updatesDir, "FoodLab_v1.0.0.apk").apply { writeText("old") }
+        val orphanTmp = File(updatesDir, "FoodLab_v1.0.1.apk.tmp").apply { writeText("orphan") }
+        val activeDest = File(updatesDir, "FoodLab_v1.0.2.apk").apply { writeText("current") }
+        val activeTmp = File(updatesDir, "FoodLab_v1.0.2.apk.tmp").apply { writeText("current-tmp") }
+
+        val manager = OtaUpdateManager()
+        manager.cleanupStaleFiles(updatesDir, activeDest, activeTmp)
+
+        assertFalse(oldApk.exists())
+        assertFalse(orphanTmp.exists())
+        assertTrue(activeDest.exists())
+        assertTrue(activeTmp.exists())
+        updatesDir.deleteRecursively()
+    }
+
+    @Test
+    fun testCheckForUpdates_rejectsInvalidManifestAndGitHubReleaseWithoutSha256() = runTest {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                val body = if (url.contains("api.github.com")) {
+                    """
+                    {
+                      "tag_name": "v2.0.0",
+                      "body": "versionCode: 99\nNo checksum provided",
+                      "assets": [
+                        {
+                          "name": "FoodLab.apk",
+                          "browser_download_url": "https://example.com/FoodLab.apk"
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                } else {
+                    """{"versionCode": 0, "versionName": "invalid", "apkUrl": ""}"""
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val manager = OtaUpdateManager(client = client)
+        val result = manager.checkForUpdates(currentCode = 30)
+
+        assertTrue(result.isFailure)
+        assertTrue(manager.state.value is OtaUpdateState.Error)
+    }
+
+    @Test
+    fun testDownloadUpdate_whenCancelled_restoresPreviousUpdateAvailableState() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manifestJson = """
+            {
+                "versionCode": 99,
+                "versionName": "1.0.99",
+                "apkUrl": "https://example.com/app-v1.0.99.apk",
+                "changelog": "Cancel restore test",
+                "sha256": "${"a".repeat(64)}"
+            }
+        """.trimIndent()
+        val mockBytes = ByteArray(32 * 1024) { 1 }
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val isApk = chain.request().url.toString().endsWith(".apk")
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(
+                        if (isApk) {
+                            mockBytes.toResponseBody("application/vnd.android.package-archive".toMediaType())
+                        } else {
+                            manifestJson.toResponseBody("application/json".toMediaType())
+                        }
+                    )
+                    .build()
+            }
+            .build()
+
+        val manager = OtaUpdateManager(client = client)
+        val checkInfo = manager.checkForUpdates(currentCode = 30).getOrThrow()
+        assertTrue(manager.state.value is OtaUpdateState.UpdateAvailable)
+
+        val job = launch {
+            try {
+                manager.downloadUpdate(context, checkInfo) { _, _, _ ->
+                    throw CancellationException("User cancelled download")
+                }
+            } catch (_: CancellationException) {
+            }
+        }
+        job.join()
+
+        val restored = manager.state.value
+        assertTrue("Expected UpdateAvailable restored, got $restored", restored is OtaUpdateState.UpdateAvailable)
+        assertEquals(checkInfo, (restored as OtaUpdateState.UpdateAvailable).info)
+    }
 }

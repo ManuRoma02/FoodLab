@@ -83,6 +83,66 @@ private fun requestBarcodeModuleInstall(
     }
 }
 
+internal sealed class BarcodeScanFailureAction {
+    data object IgnoreCancelled : BarcodeScanFailureAction()
+    data class RequestModuleInstall(val errorCode: Int?) : BarcodeScanFailureAction()
+    data class ShowMessage(val message: String) : BarcodeScanFailureAction()
+}
+
+internal fun classifyBarcodeScanError(
+    mlKitErrorCode: Int?,
+    rawMessage: String?
+): BarcodeScanFailureAction {
+    val rawMsg = rawMessage.orEmpty()
+
+    // Evaluate explicit ML Kit error codes BEFORE substring fallbacks so codes like
+    // CODE_SCANNER_APP_NAME_UNAVAILABLE or CODE_SCANNER_CAMERA_PERMISSION_NOT_GRANTED
+    // are never misclassified as scanner module download errors.
+    when (mlKitErrorCode) {
+        MlKitException.CODE_SCANNER_CANCELLED ->
+            return BarcodeScanFailureAction.IgnoreCancelled
+        MlKitException.CODE_SCANNER_UNAVAILABLE,
+        MlKitException.UNAVAILABLE ->
+            return BarcodeScanFailureAction.RequestModuleInstall(mlKitErrorCode)
+        MlKitException.CODE_SCANNER_TASK_IN_PROGRESS ->
+            return BarcodeScanFailureAction.ShowMessage(
+                "Scanner già aperto. Chiudi la scansione precedente e riprova."
+            )
+        MlKitException.CODE_SCANNER_CAMERA_PERMISSION_NOT_GRANTED ->
+            return BarcodeScanFailureAction.ShowMessage(
+                "Permesso fotocamera negato a Google Play Services. Abilitalo nelle impostazioni."
+            )
+        MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD ->
+            return BarcodeScanFailureAction.ShowMessage(
+                "Google Play Services non aggiornato. Aggiornalo dal Play Store."
+            )
+        MlKitException.CODE_SCANNER_APP_NAME_UNAVAILABLE ->
+            return BarcodeScanFailureAction.ShowMessage(
+                "Nome app non leggibile da Google Play Services (cod. $mlKitErrorCode)."
+            )
+        null -> Unit
+        else ->
+            return BarcodeScanFailureAction.ShowMessage(
+                "Scansione non riuscita (cod. $mlKitErrorCode). Puoi inserire il codice manualmente."
+            )
+    }
+
+    if (rawMsg.contains("cancel", ignoreCase = true)) {
+        return BarcodeScanFailureAction.IgnoreCancelled
+    }
+    if (
+        rawMsg.contains("module", ignoreCase = true) ||
+        rawMsg.contains("waiting", ignoreCase = true) ||
+        rawMsg.contains("unavailable", ignoreCase = true)
+    ) {
+        return BarcodeScanFailureAction.RequestModuleInstall(null)
+    }
+
+    return BarcodeScanFailureAction.ShowMessage(
+        "Scansione non riuscita${if (rawMsg.isNotBlank()) ": $rawMsg" else ""}. Inserisci il codice manualmente."
+    )
+}
+
 /**
  * Launches Google Code Scanner (Play Services) using an unwrapped Activity context,
  * automatically requesting the `barcode_ui` optional module when unavailable, and
@@ -107,53 +167,26 @@ fun launchGmsBarcodeScan(
             .addOnFailureListener { e ->
                 Log.w(tag, "GMS barcode scan failed or cancelled", e)
                 val mlKitErrorCode = (e as? MlKitException)?.errorCode
-                val rawMsg = e.message.orEmpty()
-
-                val isCancelled = mlKitErrorCode == MlKitException.CODE_SCANNER_CANCELLED ||
-                    rawMsg.contains("cancel", ignoreCase = true)
-                if (isCancelled) {
-                    return@addOnFailureListener
-                }
-
-                val isModuleUnavailable = mlKitErrorCode == MlKitException.CODE_SCANNER_UNAVAILABLE ||
-                    mlKitErrorCode == MlKitException.UNAVAILABLE ||
-                    rawMsg.contains("module", ignoreCase = true) ||
-                    rawMsg.contains("waiting", ignoreCase = true) ||
-                    rawMsg.contains("unavailable", ignoreCase = true)
-
-                if (isModuleUnavailable) {
-                    val installClient = ModuleInstall.getClient(hostContext)
-                    requestBarcodeModuleInstall(installClient, scanner, tag) { started ->
-                        if (started) {
-                            onError(
-                                "Modulo scanner in download tramite Google Play Services " +
-                                    "(cod. ${mlKitErrorCode ?: "N/D"}). Attendi qualche secondo e riprova."
-                            )
-                        } else {
-                            onError(
-                                "Modulo scanner non disponibile (cod. ${mlKitErrorCode ?: "N/D"}). " +
-                                    "Verifica connessione e Google Play Services, oppure inserisci il codice manualmente."
-                            )
+                when (val action = classifyBarcodeScanError(mlKitErrorCode, e.message)) {
+                    BarcodeScanFailureAction.IgnoreCancelled -> return@addOnFailureListener
+                    is BarcodeScanFailureAction.RequestModuleInstall -> {
+                        val installClient = ModuleInstall.getClient(hostContext)
+                        requestBarcodeModuleInstall(installClient, scanner, tag) { started ->
+                            if (started) {
+                                onError(
+                                    "Modulo scanner in download tramite Google Play Services " +
+                                        "(cod. ${action.errorCode ?: "N/D"}). Attendi qualche secondo e riprova."
+                                )
+                            } else {
+                                onError(
+                                    "Modulo scanner non disponibile (cod. ${action.errorCode ?: "N/D"}). " +
+                                        "Verifica connessione e Google Play Services, oppure inserisci il codice manualmente."
+                                )
+                            }
                         }
                     }
-                    return@addOnFailureListener
+                    is BarcodeScanFailureAction.ShowMessage -> onError(action.message)
                 }
-
-                val userMessage = when (mlKitErrorCode) {
-                    MlKitException.CODE_SCANNER_TASK_IN_PROGRESS ->
-                        "Scanner già aperto. Chiudi la scansione precedente e riprova."
-                    MlKitException.CODE_SCANNER_CAMERA_PERMISSION_NOT_GRANTED ->
-                        "Permesso fotocamera negato a Google Play Services. Abilitalo nelle impostazioni."
-                    MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD ->
-                        "Google Play Services non aggiornato. Aggiornalo dal Play Store."
-                    MlKitException.CODE_SCANNER_APP_NAME_UNAVAILABLE ->
-                        "Nome app non leggibile da Google Play Services (cod. $mlKitErrorCode)."
-                    null ->
-                        "Scansione non riuscita${if (rawMsg.isNotBlank()) ": $rawMsg" else ""}. Inserisci il codice manualmente."
-                    else ->
-                        "Scansione non riuscita (cod. $mlKitErrorCode). Puoi inserire il codice manualmente."
-                }
-                onError(userMessage)
             }
     } catch (e: Exception) {
         Log.w(tag, "GMS scanner initiation failed", e)

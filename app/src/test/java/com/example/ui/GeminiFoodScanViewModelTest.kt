@@ -1,7 +1,12 @@
 package com.example.ui
 
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import com.example.FoodLabApplication
 import com.example.data.GeminiFoodScanResult
@@ -28,7 +33,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowContentResolver
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -73,7 +83,8 @@ class GeminiFoodScanViewModelTest {
             scannerService = fakeScannerService,
             repository = app.repository,
             widgetUpdater = { widgetUpdatedCount++ },
-            defaultDispatcher = testDispatcher
+            defaultDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher
         )
     }
 
@@ -327,7 +338,8 @@ class GeminiFoodScanViewModelTest {
             scannerService = suspendingService,
             repository = app.repository,
             widgetUpdater = { widgetUpdatedCount++ },
-            defaultDispatcher = testDispatcher
+            defaultDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher
         )
 
         val scanJob = viewModel.analyzeImageBytes(byteArrayOf(1, 2, 3))
@@ -361,7 +373,8 @@ class GeminiFoodScanViewModelTest {
             scannerService = service,
             repository = app.repository,
             widgetUpdater = { widgetUpdatedCount++ },
-            defaultDispatcher = testDispatcher
+            defaultDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher
         )
 
         val firstJob = viewModel.analyzeImageBytes(byteArrayOf(1, 2))
@@ -402,6 +415,122 @@ class GeminiFoodScanViewModelTest {
             .filter { it.foodName == "Pasta al Pesto" }
         assertEquals(1, mealsForDate.size)
         assertEquals(1, widgetUpdatedCount)
+    }
+
+    @Test
+    fun testDecodeAndCompressUri_corruptOrMissingOrSecurityExceptionReturnsNull() {
+        // Under Robolectric, ShadowBitmapFactory fabricates 100x100 bounds without calling InputStream.read().
+        // Register a ContentProvider whose openAssetFile/openFile throws real SecurityException / FileNotFoundException.
+        val missingUri = Uri.fromFile(File(app.cacheDir, "does_not_exist.jpg"))
+        assertNull(
+            GeminiFoodScanViewModel.decodeAndCompressUri(app, missingUri, 1024, 85)
+        )
+
+        val authority = "com.example.foodlab.test.failing_images"
+        ShadowContentResolver.registerProviderInternal(authority, object : ContentProvider() {
+            override fun onCreate(): Boolean = true
+            override fun query(
+                uri: Uri, projection: Array<out String>?, selection: String?,
+                selectionArgs: Array<out String>?, sortOrder: String?
+            ): Cursor? = null
+            override fun getType(uri: Uri): String? = null
+            override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+            override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+            override fun update(
+                uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?
+            ): Int = 0
+            override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
+                return when (uri.lastPathSegment) {
+                    "forbidden" -> throw SecurityException("Permission denied")
+                    "io_error" -> throw FileNotFoundException("Corrupt image stream")
+                    else -> null
+                }
+            }
+        })
+
+        assertNull(
+            GeminiFoodScanViewModel.decodeAndCompressUri(
+                app,
+                Uri.parse("content://$authority/io_error"),
+                1024,
+                85
+            )
+        )
+        assertNull(
+            GeminiFoodScanViewModel.decodeAndCompressUri(
+                app,
+                Uri.parse("content://$authority/forbidden"),
+                1024,
+                85
+            )
+        )
+    }
+
+    @Test
+    fun testAnalyzeImageUri_invalidUriTransitionsToError() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        val missingUri = Uri.fromFile(File(app.cacheDir, "missing_selected_image.jpg"))
+
+        val job = viewModel.analyzeImageUri(missingUri)
+        job.join()
+        testScheduler.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val state = viewModel.uiState.value as GeminiScanUiState.Error
+        assertEquals("Impossibile leggere l'immagine selezionata", state.message)
+        assertFalse(state.canRetry)
+    }
+
+    @Test
+    fun testConfirmAndLogMeal_saveErrorPreservesSuccessStateAndClearsIsSaving() = runTest(testDispatcher) {
+        val viewModel = GeminiFoodScanViewModel(
+            application = app,
+            scannerService = fakeScannerService,
+            repository = app.repository,
+            widgetUpdater = { throw RuntimeException("Widget update failed") },
+            defaultDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher
+        )
+
+        viewModel.analyzeImageBytes(byteArrayOf(1, 2, 3))
+        testScheduler.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val job = viewModel.confirmAndLogMeal(sampleScanResult, 200, "LUNCH", "2026-10-08")
+        job.join()
+        testScheduler.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val state = viewModel.uiState.value
+        assertTrue("Expected Success state preserved on save failure, got $state", state is GeminiScanUiState.Success)
+        val successState = state as GeminiScanUiState.Success
+        assertFalse(successState.isSaving)
+        assertEquals("Widget update failed", successState.saveError)
+        assertEquals("Pasta al Pesto", successState.result.foodName)
+    }
+
+    @Test
+    fun testResetState_duringSavePreventsOverwritingIdle() = runTest(testDispatcher) {
+        lateinit var viewModel: GeminiFoodScanViewModel
+        viewModel = GeminiFoodScanViewModel(
+            application = app,
+            scannerService = fakeScannerService,
+            repository = app.repository,
+            widgetUpdater = { viewModel.resetState() },
+            defaultDispatcher = testDispatcher,
+            ioDispatcher = testDispatcher
+        )
+
+        viewModel.analyzeImageBytes(byteArrayOf(1, 2, 3))
+        testScheduler.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val job = viewModel.confirmAndLogMeal(sampleScanResult, 200, "LUNCH", "2026-10-08")
+        job.join()
+        testScheduler.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(GeminiScanUiState.Idle, viewModel.uiState.value)
     }
 }
 

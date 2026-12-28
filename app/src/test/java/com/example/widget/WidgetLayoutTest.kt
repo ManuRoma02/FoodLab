@@ -4,9 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.text.Layout
+import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.example.R
@@ -83,6 +85,55 @@ class WidgetLayoutTest {
             assertTrue("Macro '$value' must be a compact gram value", value.matches(Regex("\\d+g")))
             assertFalse("Macro '$value' must not show a consumed/target pair", value.contains('/'))
         }
+    }
+
+    @Test
+    fun pedometerRefreshButtonRendersAboveRingAndUsesFlexibleTextContainer() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val root = LayoutInflater.from(context).inflate(R.layout.widget_pedometer, null)
+        val refresh = root.findViewById<View>(R.id.widget_refresh)
+        val ringContainer = root.findViewById<View>(R.id.steps_ring_container)
+        val parent = refresh.parent as FrameLayout
+
+        assertTrue(
+            "widget_refresh must appear after steps_ring_container for top z-order",
+            parent.indexOfChild(refresh) > parent.indexOfChild(ringContainer)
+        )
+
+        val stepsTextContainer = root.findViewById<View>(R.id.steps_text_container)
+        assertEquals(
+            "steps_text_container must not use a fixed narrow width",
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            stepsTextContainer.layoutParams.width
+        )
+
+        val unitText = root.findViewById<TextView>(R.id.steps_unit_text)
+        assertEquals(TextUtils.TruncateAt.END, unitText.ellipsize)
+        assertEquals(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, unitText.autoSizeTextType)
+    }
+
+    @Test
+    fun petStatusMacroLabelsHaveEllipsizeEnd() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val root = LayoutInflater.from(context).inflate(R.layout.widget_pet_status, null)
+        listOf(R.id.carbs_label, R.id.protein_label, R.id.fat_label).forEach { id ->
+            val label = root.findViewById<TextView>(id)
+            assertEquals("Label $id must ellipsize with END", TextUtils.TruncateAt.END, label.ellipsize)
+            assertEquals("Label $id must enable uniform autoSize", TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, label.autoSizeTextType)
+        }
+    }
+
+    @Test
+    fun dailyCaloriesAutoSizeMinTextSizeAllowsShrinking() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val density = context.resources.displayMetrics.density
+        val root = LayoutInflater.from(context).inflate(R.layout.widget_daily_calories, null)
+        val calories = root.findViewById<TextView>(R.id.calories_text)
+        assertEquals(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM, calories.autoSizeTextType)
+        assertTrue(
+            "calories_text autoSizeMinTextSize should allow shrinking to <= 10dp",
+            calories.autoSizeMinTextSize <= (10f * density + 1f).toInt()
+        )
     }
 
     private fun verifyAndCapture(

@@ -274,53 +274,58 @@ fun RetroScannerDialog(
             onDismissRequest = onDismiss,
             title = "SCANNER PRODOTTO",
             subtitle = "BARCODE · EAN · UPC",
-            modifier = Modifier
-                .padding(AppSpacing.Default)
-                .imePadding()
+            modifier = Modifier.padding(AppSpacing.Default)
         ) {
-            if (isLoading) {
-                NothingLoadingIndicator(
-                    label = "RICERCA CODICE...",
-                    segments = 16,
-                    modifier = Modifier.padding(vertical = AppSpacing.Medium)
-                )
-            } else {
-                if (errorMessage != null) {
-                    Text(
-                        text = "[ERROR] $errorMessage",
-                        color = NothingRed,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = NothingMonoFontFamily)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            ) {
+                if (isLoading) {
+                    NothingLoadingIndicator(
+                        label = "RICERCA CODICE...",
+                        segments = 16,
+                        modifier = Modifier.padding(vertical = AppSpacing.Medium)
+                    )
+                } else {
+                    if (errorMessage != null) {
+                        Text(
+                            text = "[ERROR] $errorMessage",
+                            color = NothingRed,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = NothingMonoFontFamily)
+                        )
+                    }
+                    NothingPillButton(
+                        text = "SCANSIONA CON FOTOCAMERA",
+                        onClick = {
+                            soundManager.playSound("click")
+                            onLaunchCamera()
+                        },
+                        isPrimary = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        minHeight = 48.dp
+                    )
+                    NothingTextField(
+                        value = rawInput,
+                        onValueChange = {
+                            rawInput = it
+                            if (it.isNotBlank()) showBlankError = false
+                        },
+                        label = "CODICE A BARRE",
+                        errorMessage = if (showBlankError) "Inserisci un codice a barre" else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submitBarcode() }),
+                        modifier = Modifier.graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
+                    )
+                    NothingPillButton(
+                        text = "CERCA CODICE",
+                        onClick = { submitBarcode() },
+                        isPrimary = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        minHeight = 48.dp
                     )
                 }
-                NothingPillButton(
-                    text = "SCANSIONA CON FOTOCAMERA",
-                    onClick = {
-                        soundManager.playSound("click")
-                        onLaunchCamera()
-                    },
-                    isPrimary = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    minHeight = 48.dp
-                )
-                NothingTextField(
-                    value = rawInput,
-                    onValueChange = {
-                        rawInput = it
-                        if (it.isNotBlank()) showBlankError = false
-                    },
-                    label = "CODICE A BARRE",
-                    errorMessage = if (showBlankError) "Inserisci un codice a barre" else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submitBarcode() }),
-                    modifier = Modifier.graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
-                )
-                NothingPillButton(
-                    text = "CERCA CODICE",
-                    onClick = { submitBarcode() },
-                    isPrimary = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    minHeight = 48.dp
-                )
             }
         }
         return
@@ -332,13 +337,12 @@ fun RetroScannerDialog(
         fromBottom = true
     ) { dismissWithAnimation ->
         DialogCardSurface(
-            modifier = Modifier
-                .padding(AppSpacing.Default)
-                .imePadding()
+            modifier = Modifier.padding(AppSpacing.Default)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(AppSpacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -543,47 +547,52 @@ fun LogWeightDialog(
             onDismissRequest = onDismiss,
             title = "REGISTRA PESO",
             subtitle = "RANGE 20–400 KG",
-            modifier = Modifier
-                .padding(AppSpacing.Default)
-                .imePadding()
+            modifier = Modifier.padding(AppSpacing.Default)
         ) {
-            NothingTextField(
-                value = newWeight,
-                onValueChange = { newValue ->
-                    val normalized = newValue.replace(',', '.').take(6)
-                    if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
-                        newWeight = normalized
-                    }
-                },
-                label = "PESO (KG)",
-                errorMessage = if (showWeightError) "Valore tra 20 e 400 kg" else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submitWeight() }),
+            Column(
                 modifier = Modifier
-                    .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
-                    .onFocusChanged { handleFocusChange(it.isFocused) }
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
-                NothingPillButton(
-                    text = "ANNULLA",
-                    onClick = {
-                        soundManager.playSound("click")
-                        onDismiss()
+                NothingTextField(
+                    value = newWeight,
+                    onValueChange = { newValue ->
+                        val normalized = newValue.replace(',', '.').take(6)
+                        if (normalized.isEmpty() || normalized.matches(WEIGHT_INPUT_REGEX)) {
+                            newWeight = normalized
+                        }
                     },
-                    isPrimary = false,
-                    modifier = Modifier.weight(1f),
-                    minHeight = 48.dp
+                    label = "PESO (KG)",
+                    errorMessage = if (showWeightError) "Valore tra 20 e 400 kg" else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitWeight() }),
+                    modifier = Modifier
+                        .graphicsLayer { translationX = shakeOffsetDp.value.dp.toPx() }
+                        .onFocusChanged { handleFocusChange(it.isFocused) }
                 )
-                NothingPillButton(
-                    text = "SALVA PESO",
-                    onClick = { submitWeight() },
-                    isPrimary = true,
-                    modifier = Modifier.weight(1f),
-                    minHeight = 48.dp
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    NothingPillButton(
+                        text = "ANNULLA",
+                        onClick = {
+                            soundManager.playSound("click")
+                            onDismiss()
+                        },
+                        isPrimary = false,
+                        modifier = Modifier.weight(1f),
+                        minHeight = 48.dp
+                    )
+                    NothingPillButton(
+                        text = "SALVA PESO",
+                        onClick = { submitWeight() },
+                        isPrimary = true,
+                        modifier = Modifier.weight(1f),
+                        minHeight = 48.dp
+                    )
+                }
             }
         }
         return
@@ -603,14 +612,13 @@ fun LogWeightDialog(
         }
 
         DialogCardSurface(
-            modifier = Modifier
-                .padding(horizontal = AppSpacing.Tight)
-                .imePadding(),
+            modifier = Modifier.padding(horizontal = AppSpacing.Tight),
             accentColor = FoodLabPalette.Emerald
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -851,9 +859,7 @@ fun EditMealEntryDialog(
             onDismissRequest = onDismiss,
             title = meal.foodName.uppercase(),
             subtitle = "PASTO · ${MealTypes.displayName(meal.mealType).uppercase()}",
-            modifier = Modifier
-                .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight)
-                .imePadding()
+            modifier = Modifier.padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight)
         ) {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1009,9 +1015,7 @@ fun EditMealEntryDialog(
         fromBottom = true
     ) { dismissWithAnimation ->
         DialogCardSurface(
-            modifier = Modifier
-                .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight)
-                .imePadding(),
+            modifier = Modifier.padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight),
             accentColor = accent
         ) {
             Column(
@@ -1331,27 +1335,34 @@ fun StepOptionsDialog(
             title = "PASSI GIORNALIERI",
             subtitle = "OBIETTIVO $stepGoal"
         ) {
-            Text(
-                text = "$currentSteps",
-                style = MaterialTheme.typography.displayMedium.copy(
-                    fontFamily = NothingDisplayFontFamily,
-                    fontWeight = FontWeight.Bold
-                ).tabular,
-                color = NothingTextDisplay
-            )
-            NothingStatRow(label = "TARGET GIORNALIERO", value = "$stepGoal", unit = "PASSI", showDivider = false)
-            NothingPillButton(
-                text = "AZZERA PASSI DI OGGI",
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    soundManager.playSound("click")
-                    onResetTodaySteps()
-                    onDismiss()
-                },
-                isDestructive = true,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = 48.dp
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            ) {
+                Text(
+                    text = "$currentSteps",
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontFamily = NothingDisplayFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ).tabular,
+                    color = NothingTextDisplay
+                )
+                NothingStatRow(label = "TARGET GIORNALIERO", value = "$stepGoal", unit = "PASSI", showDivider = false)
+                NothingPillButton(
+                    text = "AZZERA PASSI DI OGGI",
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        soundManager.playSound("click")
+                        onResetTodaySteps()
+                        onDismiss()
+                    },
+                    isDestructive = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = 48.dp
+                )
+            }
         }
         return
     }
@@ -1365,6 +1376,7 @@ fun StepOptionsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(AppSpacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -1477,53 +1489,59 @@ fun CalendarDialog(
             title = "CRONOLOGIA CALENDARIO",
             subtitle = "ULTIMI 28 GIORNI"
         ) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(7),
-                modifier = Modifier.fillMaxWidth().height(250.dp),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             ) {
-                items(
-                    count = daysList.size,
-                    key = { index -> daysList[index] },
-                    contentType = { "calendar_day" }
-                ) { index ->
-                    val dayStr = daysList[index]
-                    val cals = dailyCaloriesByDate[dayStr] ?: 0
-                    val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
-                    val isOverTarget = cals > dailyTarget.targetCalories
-                    val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
-                    Box(
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                when {
-                                    isReachedFixed -> NothingTextDisplay
-                                    isOverTarget -> NothingRedSubtle
-                                    else -> NothingSurfaceRaised
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(7),
+                    modifier = Modifier.fillMaxWidth().height(250.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+                ) {
+                    items(
+                        count = daysList.size,
+                        key = { index -> daysList[index] },
+                        contentType = { "calendar_day" }
+                    ) { index ->
+                        val dayStr = daysList[index]
+                        val cals = dailyCaloriesByDate[dayStr] ?: 0
+                        val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
+                        val isOverTarget = cals > dailyTarget.targetCalories
+                        val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
+                        Box(
+                            modifier = Modifier
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    when {
+                                        isReachedFixed -> NothingTextDisplay
+                                        isOverTarget -> NothingRedSubtle
+                                        else -> NothingSurfaceRaised
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isOverTarget) NothingRed else if (isReachedFixed) NothingTextDisplay else NothingBorder,
+                                    RoundedCornerShape(4.dp)
+                                )
+                                .clickable { onDateSelected(dayStr) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                dayLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = NothingMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ).tabular,
+                                color = when {
+                                    isReachedFixed -> NothingBlack
+                                    isOverTarget -> NothingRed
+                                    else -> NothingTextSecondary
                                 }
                             )
-                            .border(
-                                1.dp,
-                                if (isOverTarget) NothingRed else if (isReachedFixed) NothingTextDisplay else NothingBorder,
-                                RoundedCornerShape(4.dp)
-                            )
-                            .clickable { onDateSelected(dayStr) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            dayLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = NothingMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ).tabular,
-                            color = when {
-                                isReachedFixed -> NothingBlack
-                                isOverTarget -> NothingRed
-                                else -> NothingTextSecondary
-                            }
-                        )
+                        }
                     }
                 }
             }
@@ -1540,6 +1558,7 @@ fun CalendarDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(AppSpacing.Medium),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)

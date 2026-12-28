@@ -33,6 +33,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +52,7 @@ import com.example.ui.DashboardViewModel
 import com.example.ui.FoodSearchViewModel
 import com.example.ui.PedometerViewModel
 import com.example.ui.SessionManager
+import com.example.ui.foundation.safeBottomInsetPadding
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.AppleCornerRadiusCard
 import com.example.ui.theme.FoodLabBackButton
@@ -102,6 +104,16 @@ import kotlinx.coroutines.withContext
 
 private val GRAM_QUICK_PRESETS = listOf(50f, 80f, 100f, 150f, 200f)
 private val PORTION_QUICK_PRESETS = listOf(0.5f, 1f, 1.5f, 2f)
+
+/**
+ * Selects high-contrast CTA foreground ink using the WCAG 2.1 relative-luminance
+ * crossover point (~0.179) so both black and white inks maximize contrast ratio.
+ */
+internal fun ctaContentColorForLuminance(luminance: Float): Color =
+    if (luminance > 0.179f) Color.Black else Color.White
+
+internal fun ctaContentColorFor(bg: Color): Color =
+    ctaContentColorForLuminance(bg.luminance())
 
 private data class FoodDetailLoadState(
     val food: FoodItem? = null,
@@ -244,9 +256,15 @@ fun FoodDetailScreen(
                     .background(NothingBlack)
             ) {
                 if (isFoodLoading) {
+                    NothingScreenTopBar(
+                        title = "Dettagli alimento",
+                        subtitle = "Caricamento…",
+                        onBackClick = onNavigateBack
+                    )
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .weight(1f)
+                            .fillMaxWidth()
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -276,10 +294,39 @@ fun FoodDetailScreen(
             return
         }
         Column(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+            ) {
+                FoodLabBackButton(onClick = onNavigateBack)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Registra alimento",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
             if (isFoodLoading) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -347,12 +394,13 @@ fun FoodDetailScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = FoodLabPalette.Blue, contentColor = Color.Black)
                 ) { Text("TORNA ALLA RICERCA", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)) }
             }
+            }
         }
         return
     }
 
     val totalGrams = quantity * selectedPortion.weightGrams
-    val finalGrams = totalGrams.roundToInt().coerceIn(1, 5_000)
+    val finalGrams = if (!totalGrams.isFinite() || totalGrams <= 0f) 0 else totalGrams.roundToInt().coerceIn(1, 5_000)
     val nutrition = remember(finalGrams, currentFood) {
         NutritionCalculator.fromPer100g(
             quantityGrams = finalGrams,
@@ -383,7 +431,6 @@ fun FoodDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(NothingBlack)
-                .imePadding()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 NothingScreenTopBar(
@@ -543,7 +590,7 @@ fun FoodDetailScreen(
                     NothingSurfaceCard {
                         NothingSectionHeader(
                             title = "Porzione e quantità",
-                            trailingText = if (isGramPortion) "${quantity.toInt()} G" else "${totalGrams.toInt()} G"
+                            trailingText = if (isGramPortion) "${quantity.roundToInt()} G" else "${totalGrams.roundToInt()} G"
                         )
                         Spacer(modifier = Modifier.height(AppSpacing.Tight))
 
@@ -653,6 +700,7 @@ fun FoodDetailScreen(
                                     .clip(NothingTechnicalShape)
                                     .background(NothingSurfaceRaised)
                                     .border(1.dp, NothingBorderVisible, NothingTechnicalShape)
+                                    .semantics { contentDescription = "Diminuisci quantità" }
                                     .applePressEffect(pressedScale = 0.97f) {
                                         val minQty = if (isGramPortion) 1f else 0.1f
                                         updateQuantity((quantity - stepSize).coerceAtLeast(minQty))
@@ -708,6 +756,7 @@ fun FoodDetailScreen(
                                     .clip(NothingTechnicalShape)
                                     .background(NothingSurfaceRaised)
                                     .border(1.dp, NothingBorderVisible, NothingTechnicalShape)
+                                    .semantics { contentDescription = "Aumenta quantità" }
                                     .applePressEffect(pressedScale = 0.97f) {
                                         val maxQty = if (isGramPortion) 5000f else 100f
                                         updateQuantity((quantity + stepSize).coerceAtMost(maxQty))
@@ -728,10 +777,10 @@ fun FoodDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(NothingBlack)
-                        .navigationBarsPadding()
+                        .safeBottomInsetPadding(extra = AppSpacing.Tight, includeIme = true)
                 ) {
                     NothingDivider()
-                    Box(modifier = Modifier.padding(AppSpacing.Default)) {
+                    Box(modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)) {
                         NothingPillButton(
                             text = "Registra in ${MealTypes.displayName(mealType)}",
                             onClick = {
@@ -756,7 +805,7 @@ fun FoodDetailScreen(
     }
 
     val isNeo = MaterialTheme.isNeoBrutalist
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -850,9 +899,17 @@ fun FoodDetailScreen(
                     )
                     if (currentFood.brand.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Verified, contentDescription = "Verificato", tint = FoodLabPalette.Emerald, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(currentFood.brand, style = MaterialTheme.typography.bodyMedium, color = FoodLabPalette.TextMuted)
+                            if (!currentFood.isUserCreated) {
+                                Icon(Icons.Default.Verified, contentDescription = "Verificato", tint = FoodLabPalette.Emerald, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Text(
+                                currentFood.brand,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = FoodLabPalette.TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                     Row(
@@ -1112,6 +1169,7 @@ fun FoodDetailScreen(
                                 },
                                 modifier = Modifier
                                     .size(48.dp)
+                                    .semantics { contentDescription = "Diminuisci quantità" }
                                     .applePressEffect(pressedScale = 0.97f)
                             ) {
                                 Text("-", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = servingAccent)
@@ -1160,6 +1218,7 @@ fun FoodDetailScreen(
                                 },
                                 modifier = Modifier
                                     .size(48.dp)
+                                    .semantics { contentDescription = "Aumenta quantità" }
                                     .applePressEffect(pressedScale = 0.97f)
                             ) {
                                 Text("+", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = servingAccent)
@@ -1175,24 +1234,36 @@ fun FoodDetailScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = AppSpacing.Default),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Calorie", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
-                                    Text("${formatItalianInt(currentCalories)} kcal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = Color.White)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("Calorie", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${formatItalianInt(currentCalories)} kcal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Carboidrati", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
-                                    Text("${carbsFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.CarbsAmber)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("Carboidrati", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${carbsFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.CarbsAmber, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Proteine", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
-                                    Text("${proFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.ProteinGreen)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("Proteine", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${proFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.ProteinGreen, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Grassi", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted)
-                                    Text("${fatFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.FatCyan)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("Grassi", style = MaterialTheme.typography.labelSmall, color = FoodLabPalette.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${fatFormatted}g", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular, color = FoodLabPalette.FatCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1211,12 +1282,12 @@ fun FoodDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(AppSpacing.Default)
+                        .safeBottomInsetPadding(extra = AppSpacing.Tight, includeIme = true)
+                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
                 ) {
                     val ctaOverAfterLog = (currentCalories - remainingCalories).coerceAtLeast(0)
                     val ctaColor = calorieOverTargetColor(ctaOverAfterLog, FoodLabPalette.Emerald)
-                    val ctaContentColor = if (ctaColor.luminance() > 0.35f) Color.Black else Color.White
+                    val ctaContentColor = ctaContentColorFor(ctaColor)
                     Button(
                         onClick = {
                             if (isSubmitting) return@Button
@@ -1240,7 +1311,7 @@ fun FoodDetailScreen(
                             disabledContentColor = FoodLabPalette.TextMuted.copy(alpha = 0.5f)
                         )
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = "Registra", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(AppSpacing.Tight))
                         Text("Registra in ${MealTypes.displayName(mealType)}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                     }

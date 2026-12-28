@@ -135,4 +135,71 @@ class MealDragDropTest {
         assertFalse(state.isDragging)
         assertNull(state.draggedMeal)
     }
+
+    @Test
+    fun testUnregisterMealBoundsRespectsOwner() {
+        val state = MealDragDropState()
+        val oldRect = Rect(0f, 100f, 500f, 300f)
+        val newRect = Rect(0f, 150f, 500f, 350f)
+
+        state.registerMealBounds("breakfast", oldRect, owner = "2026-09-24")
+        state.registerMealBounds("breakfast", newRect, owner = "2026-09-25")
+
+        // Stale page disposing must not clear the active page's bounds
+        state.unregisterMealBounds("breakfast", owner = "2026-09-24")
+        assertEquals(newRect, state.targetBoundsMap["breakfast"])
+
+        // Matching owner removes the bounds
+        state.unregisterMealBounds("breakfast", owner = "2026-09-25")
+        assertNull(state.targetBoundsMap["breakfast"])
+    }
+
+    @Test
+    fun testSourceMealTypePreservedDuringSettleUntilCompleteSettle() {
+        val state = MealDragDropState()
+        val meal = createSampleMeal(mealType = "breakfast")
+
+        state.registerMealBounds("breakfast", Rect(0f, 100f, 500f, 300f))
+        state.registerMealBounds("lunch", Rect(0f, 350f, 500f, 550f))
+
+        // Drop path
+        state.onDragStart(
+            meal = meal,
+            sourceMealType = "breakfast",
+            itemTopLeftInRoot = Offset(20f, 120f),
+            itemWidthPx = 460f,
+            itemHeightPx = 60f,
+            touchPositionInRoot = Offset(50f, 150f)
+        )
+        state.onDragTo(Offset(50f, 400f))
+        assertEquals("lunch", state.hoveredMealType)
+        state.onDragEnd()
+
+        assertTrue(state.isSettling)
+        assertTrue(state.wasDropped)
+        assertEquals("breakfast", state.sourceMealType)
+
+        state.completeSettle()
+        assertFalse(state.isSettling)
+        assertNull(state.sourceMealType)
+
+        // Cancel path
+        state.onDragStart(
+            meal = meal,
+            sourceMealType = "dinner",
+            itemTopLeftInRoot = Offset(20f, 120f),
+            itemWidthPx = 460f,
+            itemHeightPx = 60f,
+            touchPositionInRoot = Offset(50f, 150f)
+        )
+        state.onDragCancel()
+
+        assertTrue(state.isSettling)
+        assertFalse(state.wasDropped)
+        assertEquals("dinner", state.sourceMealType)
+
+        state.completeSettle()
+        assertFalse(state.isSettling)
+        assertNull(state.sourceMealType)
+    }
 }

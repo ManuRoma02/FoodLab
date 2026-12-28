@@ -17,7 +17,7 @@ object SearchOptimizer {
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val DIACRITICS_REGEX = Regex("\\p{M}")
     private val NON_ALPHANUMERIC_REGEX = Regex("[^a-z0-9]")
-    private val APOSTROPHE_REGEX = Regex("['’`]")
+    private val APOSTROPHE_REGEX = Regex("['\u2018\u2019`]")
     private val GENERIC_BRANDS = setOf("generic", "custom", "openfoodfacts", "crea", "generico")
 
     // Common Italian food synonyms, abbreviations, and colloquial search terms
@@ -209,7 +209,7 @@ object SearchOptimizer {
     }
 
     private fun isTokenDelimiter(ch: Char): Boolean {
-        return ch <= ' ' || ch == '/' || ch == '-' || ch == '.' || ch == ',' || ch == '\'' || ch == '\u2019' || ch == '`'
+        return ch <= ' ' || ch == '/' || ch == '-' || ch == '.' || ch == ',' || ch == '\'' || ch == '\u2018' || ch == '\u2019' || ch == '`'
     }
 
     private fun emitExpandedToken(token: String, out: MutableList<String>) {
@@ -227,6 +227,10 @@ object SearchOptimizer {
             .replace('-', ' ')
             .replace('.', ' ')
             .replace(',', ' ')
+            .replace('\'', ' ')
+            .replace('\u2018', ' ')
+            .replace('\u2019', ' ')
+            .replace('`', ' ')
         val norm = normalizeDiacriticsLegacy(WHITESPACE_REGEX.replace(sanitized.trim(), " ")).lowercase(Locale.ROOT)
         val tokens = norm.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
         val expanded = mutableListOf<String>()
@@ -521,7 +525,7 @@ object SearchOptimizer {
         for (i in trimmed.indices) {
             val ch = trimmed[i]
             if (ch.code >= 128) hasNonAscii = true
-            if (ch == '\'' || ch == '\u2019' || ch == '`') hasApostrophe = true
+            if (ch == '\'' || ch == '\u2018' || ch == '\u2019' || ch == '`') hasApostrophe = true
         }
         val withoutAccents = if (!hasNonAscii) {
             trimmed
@@ -562,7 +566,7 @@ object SearchOptimizer {
     private fun foldLatin1Lower(ch: Char): Char {
         if (ch in 'a'..'z' || ch in '0'..'9' || ch == ' ') return ch
         if (ch in 'A'..'Z') return (ch.code + 32).toChar()
-        if (ch == '\'' || ch == '\u2019' || ch == '`') return ' '
+        if (ch == '\'' || ch == '\u2018' || ch == '\u2019' || ch == '`') return ' '
         val code = ch.code
         if (code < 128) return ch
         return when (code) {

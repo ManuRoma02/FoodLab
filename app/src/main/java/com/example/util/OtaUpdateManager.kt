@@ -24,6 +24,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -55,30 +56,55 @@ class OtaUpdateManager(
     val state: StateFlow<OtaUpdateState> = _state.asStateFlow()
 
     private val otaScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
     private var activeCheckJob: Job? = null
+    @Volatile
     private var activeDownloadJob: Job? = null
 
     fun startCheckForUpdates(
         currentCode: Int = BuildConfig.VERSION_CODE,
         currentName: String = BuildConfig.VERSION_NAME,
         manifestUrl: String = DEFAULT_MANIFEST_URL
-    ): Job {
-        activeCheckJob?.takeIf { it.isActive }?.let { return it }
-        return otaScope.launch {
-            checkForUpdates(currentCode, currentName, manifestUrl)
-        }.also { activeCheckJob = it }
+    ): Job = synchronized(this) {
+        if (activeDownloadJob?.isActive == true) {
+            return@synchronized Job().apply { complete() }
+        }
+        activeCheckJob?.takeIf { it.isActive }?.let { return@synchronized it }
+        lateinit var job: Job
+        job = otaScope.launch {
+            try {
+                checkForUpdates(currentCode, currentName, manifestUrl)
+            } finally {
+                if (activeCheckJob === job) {
+                    activeCheckJob = null
+                }
+            }
+        }
+        activeCheckJob = job
+        job
     }
 
     fun startDownloadUpdate(
         context: Context,
         info: OtaUpdateInfo,
         onProgress: ((Float, Long, Long) -> Unit)? = null
-    ): Job {
-        activeDownloadJob?.takeIf { it.isActive }?.let { return it }
+    ): Job = synchronized(this) {
+        activeDownloadJob?.takeIf { it.isActive }?.let { return@synchronized it }
+        activeCheckJob?.cancel()
+        activeCheckJob = null
         val appContext = context.applicationContext ?: context
-        return otaScope.launch {
-            downloadUpdate(appContext, info, onProgress)
-        }.also { activeDownloadJob = it }
+        lateinit var job: Job
+        job = otaScope.launch {
+            try {
+                downloadUpdate(appContext, info, onProgress)
+            } finally {
+                if (activeDownloadJob === job) {
+                    activeDownloadJob = null
+                }
+            }
+        }
+        activeDownloadJob = job
+        job
     }
 
     companion object {
@@ -88,7 +114,6 @@ class OtaUpdateManager(
         private val VERSION_CODE_REGEX = Regex("""(?:versionCode[:=]|Build)\s*(\d+)""", RegexOption.IGNORE_CASE)
         private val SHA256_EXTRACT_REGEX = Regex("""(?:sha256[:=]|SHA-256:\s*)([a-fA-F0-9]{64})""", RegexOption.IGNORE_CASE)
         private val SHA256_VALID_REGEX = Regex("^[a-fA-F0-9]{64}$")
-        private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
         @Volatile
         private var instance: OtaUpdateManager? = null
@@ -102,6 +127,7 @@ class OtaUpdateManager(
             return OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(5, TimeUnit.MINUTES)
                 .retryOnConnectionFailure(true)
                 .build()
         }
@@ -112,9 +138,15 @@ class OtaUpdateManager(
         currentName: String = BuildConfig.VERSION_NAME,
         manifestUrl: String = DEFAULT_MANIFEST_URL
     ): Result<OtaUpdateInfo> = withContext(Dispatchers.IO) {
+        if (activeDownloadJob?.isActive == true || _state.value is OtaUpdateState.Downloading) {
+            return@withContext Result.failure(IllegalStateException("Download aggiornamento già in corso"))
+        }
         _state.value = OtaUpdateState.Checking
         try {
             val info = fetchManifest(manifestUrl) ?: fetchFromGitHubReleases()
+            if (activeDownloadJob?.isActive == true || _state.value is OtaUpdateState.Downloading) {
+                return@withContext Result.failure(IllegalStateException("Download aggiornamento già in corso"))
+            }
             if (info == null) {
                 val err = "Impossibile reperire informazioni sulla nuova versione"
                 _state.value = OtaUpdateState.Error(err)
@@ -131,10 +163,15 @@ class OtaUpdateManager(
             }
             Result.success(resultInfo)
         } catch (e: CancellationException) {
+            if (_state.value is OtaUpdateState.Checking) {
+                _state.value = OtaUpdateState.Idle
+            }
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error checking for updates", e)
-            _state.value = OtaUpdateState.Error(e.message ?: "Errore sconosciuto")
+            if (activeDownloadJob?.isActive != true && _state.value !is OtaUpdateState.Downloading) {
+                _state.value = OtaUpdateState.Error(e.message ?: "Errore sconosciuto")
+            }
             Result.failure(e)
         }
     }
@@ -146,10 +183,16 @@ class OtaUpdateManager(
                 if (!resp.isSuccessful) return null
                 val body = resp.body?.string() ?: return null
                 val json = JSONObject(body)
+                val versionCode = json.optInt("versionCode", 0)
+                val apkUrl = json.optString("apkUrl", "").trim()
+                if (versionCode <= 0 || apkUrl.isBlank()) {
+                    Log.w(TAG, "Invalid manifest payload: versionCode=$versionCode, apkUrl blank=${apkUrl.isBlank()}")
+                    return null
+                }
                 OtaUpdateInfo(
-                    versionCode = json.optInt("versionCode", 0),
+                    versionCode = versionCode,
                     versionName = json.optString("versionName", ""),
-                    apkUrl = json.optString("apkUrl", ""),
+                    apkUrl = apkUrl,
                     changelog = json.optString("changelog", "Miglioramenti generali e correzioni di bug."),
                     releaseDate = json.optString("releaseDate", ""),
                     forceUpdate = json.optBoolean("forceUpdate", false),
@@ -191,10 +234,10 @@ class OtaUpdateManager(
                 val codeMatch = VERSION_CODE_REGEX.find(changelog)
                 val code = codeMatch?.groupValues?.get(1)?.toIntOrNull()
                     ?: tagName.substringAfterLast(".").toIntOrNull()
-                    ?: 1
+                    ?: 0
                 val sha256Match = SHA256_EXTRACT_REGEX.find(changelog)
-                val sha256 = sha256Match?.groupValues?.get(1) ?: ""
-                if (apkDownloadUrl.isNotBlank()) {
+                val sha256 = sha256Match?.groupValues?.get(1)?.trim() ?: ""
+                if (apkDownloadUrl.isNotBlank() && code > 0 && SHA256_VALID_REGEX.matches(sha256)) {
                     OtaUpdateInfo(
                         versionCode = code,
                         versionName = tagName,
@@ -203,6 +246,7 @@ class OtaUpdateManager(
                         sha256 = sha256
                     )
                 } else {
+                    Log.w(TAG, "Skipping GitHub release: missing APK URL, valid versionCode, or SHA-256")
                     null
                 }
             }
@@ -219,6 +263,7 @@ class OtaUpdateManager(
         info: OtaUpdateInfo,
         onProgress: ((Float, Long, Long) -> Unit)? = null
     ): Result<File> = withContext(Dispatchers.IO) {
+        val previousState = _state.value
         _state.value = OtaUpdateState.Downloading(0f, 0L, 0L)
         // 1. Sanitize version name against path traversal (CWE-22)
         val cleanVersionName = info.versionName.filter { it.isLetterOrDigit() || it == '.' || it == '-' }
@@ -283,23 +328,19 @@ class OtaUpdateManager(
                 return@withContext Result.failure(SecurityException(err))
             }
 
-            val computedHash = calculateSha256(tempDestination)
-            if (!computedHash.equals(info.sha256, ignoreCase = true)) {
+            val computedHashBytes = calculateSha256Bytes(tempDestination)
+            val expectedHashBytes = hexToBytes(info.sha256)
+            if (!MessageDigest.isEqual(computedHashBytes, expectedHashBytes)) {
                 try { tempDestination.delete() } catch (_: Exception) {}
                 val err = "Verifica integrità fallita: SHA-256 non corrispondente"
                 _state.value = OtaUpdateState.Error(err)
                 return@withContext Result.failure(SecurityException(err))
             }
 
-            // Cleanup older APKs to prevent cache bloat
-            updatesDir.listFiles()?.filter { it.name.endsWith(".apk") && it.name != destination.name }?.forEach {
-                try { it.delete() } catch (_: Exception) {}
-            }
+            // Cleanup older APKs and orphaned .apk.tmp files to prevent cache bloat
+            cleanupStaleFiles(updatesDir, destination, tempDestination)
 
-            if (tempDestination.exists()) {
-                if (destination.exists()) destination.delete()
-                tempDestination.renameTo(destination)
-            }
+            moveTempApkToDestination(tempDestination, destination)
 
             _state.value = OtaUpdateState.ReadyToInstall(destination, info)
             Result.success(destination)
@@ -307,6 +348,13 @@ class OtaUpdateManager(
             try {
                 if (tempDestination.exists()) tempDestination.delete()
             } catch (_: Exception) {}
+            if (_state.value is OtaUpdateState.Downloading) {
+                _state.value = if (previousState is OtaUpdateState.UpdateAvailable) {
+                    previousState
+                } else {
+                    OtaUpdateState.Idle
+                }
+            }
             throw e
         } catch (e: Exception) {
             try {
@@ -358,7 +406,50 @@ class OtaUpdateManager(
         _state.value = OtaUpdateState.Idle
     }
 
-    private fun calculateSha256(file: File): String {
+    internal fun cleanupStaleFiles(
+        updatesDir: File,
+        destination: File,
+        tempDestination: File? = null
+    ) {
+        updatesDir.listFiles()?.filter {
+            (it.name.endsWith(".apk") || it.name.endsWith(".apk.tmp")) &&
+                it.name != destination.name &&
+                (tempDestination == null || it.name != tempDestination.name)
+        }?.forEach {
+            try { it.delete() } catch (_: Exception) {}
+        }
+    }
+
+    internal fun moveTempApkToDestination(
+        tempFile: File,
+        destination: File,
+        renameAction: (File, File) -> Boolean = { src, dst -> src.renameTo(dst) }
+    ) {
+        if (!tempFile.exists()) {
+            throw IOException("File temporaneo APK mancante dopo il download")
+        }
+        if (destination.exists() && !destination.delete()) {
+            Log.w(TAG, "Unable to delete previous APK before replacing: ${destination.name}")
+        }
+        if (renameAction(tempFile, destination)) {
+            return
+        }
+        try {
+            tempFile.copyTo(destination, overwrite = true)
+            if (!destination.exists() || destination.length() != tempFile.length()) {
+                throw IOException("Dimensione file APK copiato non corrispondente")
+            }
+            if (!tempFile.delete()) {
+                Log.w(TAG, "Unable to delete temporary APK after copy fallback: ${tempFile.name}")
+            }
+        } catch (e: Exception) {
+            try { if (tempFile.exists()) tempFile.delete() } catch (_: Exception) {}
+            try { if (destination.exists()) destination.delete() } catch (_: Exception) {}
+            throw IOException("Impossibile finalizzare il file APK scaricato", e)
+        }
+    }
+
+    private fun calculateSha256Bytes(file: File): ByteArray {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(32 * 1024)
@@ -367,13 +458,16 @@ class OtaUpdateManager(
                 digest.update(buffer, 0, bytesRead)
             }
         }
-        val bytes = digest.digest()
-        val chars = CharArray(bytes.size * 2)
-        for (i in bytes.indices) {
-            val v = bytes[i].toInt() and 0xFF
-            chars[i * 2] = HEX_CHARS[v ushr 4]
-            chars[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+        return digest.digest()
+    }
+
+    private fun hexToBytes(hex: String): ByteArray {
+        val result = ByteArray(hex.length / 2)
+        for (i in result.indices) {
+            val hi = Character.digit(hex[i * 2], 16)
+            val lo = Character.digit(hex[i * 2 + 1], 16)
+            result[i] = ((hi shl 4) or lo).toByte()
         }
-        return String(chars)
+        return result
     }
 }

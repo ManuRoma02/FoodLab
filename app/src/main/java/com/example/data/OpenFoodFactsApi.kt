@@ -10,6 +10,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import okhttp3.Cache
 import okhttp3.CacheControl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import java.io.IOException
 
@@ -60,6 +61,39 @@ interface OpenFoodFactsApi {
     companion object {
         const val BASE_URL = "https://world.openfoodfacts.org/"
 
+        internal fun createOfflineFallbackInterceptor(hasCache: Boolean): Interceptor = Interceptor { chain ->
+            val request = chain.request()
+            try {
+                chain.proceed(request)
+            } catch (networkError: IOException) {
+                if (chain.call().isCanceled() || !hasCache) {
+                    throw networkError
+                }
+                chain.proceed(
+                    request.newBuilder()
+                        .cacheControl(
+                            CacheControl.Builder()
+                                .onlyIfCached()
+                                .maxStale(7, TimeUnit.DAYS)
+                                .build()
+                        )
+                        .build()
+                )
+            }
+        }
+
+        internal fun createCacheHeaderInterceptor(): Interceptor = Interceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (!response.isSuccessful) {
+                return@Interceptor response
+            }
+            response.newBuilder()
+                .removeHeader("Pragma")
+                .removeHeader("Cache-Control")
+                .header("Cache-Control", "public, max-age=86400")
+                .build()
+        }
+
         @JvmOverloads
         fun create(
             cacheDir: File? = null,
@@ -81,34 +115,11 @@ interface OpenFoodFactsApi {
                         .build()
                     chain.proceed(request)
                 }
-                .addInterceptor { chain ->
-                    val request = chain.request()
-                    try {
-                        chain.proceed(request)
-                    } catch (networkError: IOException) {
-                        chain.proceed(
-                            request.newBuilder()
-                                .cacheControl(
-                                    CacheControl.Builder()
-                                        .onlyIfCached()
-                                        .maxStale(7, TimeUnit.DAYS)
-                                        .build()
-                                )
-                                .build()
-                        )
-                    }
-                }
+                .addInterceptor(createOfflineFallbackInterceptor(hasCache = cacheDir != null))
 
             cacheDir?.let { directory ->
                 clientBuilder.cache(Cache(File(directory, "open_food_facts_http"), 25L * 1024L * 1024L))
-                clientBuilder.addNetworkInterceptor { chain ->
-                    val response = chain.proceed(chain.request())
-                    response.newBuilder()
-                        .removeHeader("Pragma")
-                        .removeHeader("Cache-Control")
-                        .header("Cache-Control", "public, max-age=86400")
-                        .build()
-                }
+                clientBuilder.addNetworkInterceptor(createCacheHeaderInterceptor())
             }
 
             val okHttpClient = clientBuilder.build()

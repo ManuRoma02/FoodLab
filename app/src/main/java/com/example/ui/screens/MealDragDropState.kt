@@ -104,13 +104,18 @@ class MealDragDropState {
         private set
 
     val targetBoundsMap = mutableStateMapOf<String, Rect>()
+    private val targetOwnersMap = mutableMapOf<String, Any?>()
 
-    fun registerMealBounds(mealType: String, bounds: Rect) {
+    fun registerMealBounds(mealType: String, bounds: Rect, owner: Any? = null) {
         targetBoundsMap[mealType] = bounds
+        targetOwnersMap[mealType] = owner
     }
 
-    fun unregisterMealBounds(mealType: String) {
-        targetBoundsMap.remove(mealType)
+    fun unregisterMealBounds(mealType: String, owner: Any? = null) {
+        if (owner == null || targetOwnersMap[mealType] == owner) {
+            targetBoundsMap.remove(mealType)
+            targetOwnersMap.remove(mealType)
+        }
     }
 
     fun onDragStart(
@@ -138,6 +143,11 @@ class MealDragDropState {
 
     fun onDrag(dragAmount: Offset) {
         dragPosition += dragAmount
+        updateHoveredMeal(dragPosition)
+    }
+
+    fun onDragTo(positionInRoot: Offset) {
+        dragPosition = positionInRoot
         updateHoveredMeal(dragPosition)
     }
 
@@ -169,7 +179,6 @@ class MealDragDropState {
         if (meal != null) {
             isDragging = false
             draggedMeal = null
-            sourceMealType = null
             hoveredMealType = null
             settlingMeal = meal
             wasDropped = dropped
@@ -184,7 +193,6 @@ class MealDragDropState {
         if (meal != null) {
             isDragging = false
             draggedMeal = null
-            sourceMealType = null
             hoveredMealType = null
             settlingMeal = meal
             wasDropped = false

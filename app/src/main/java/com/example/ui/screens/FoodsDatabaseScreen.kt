@@ -90,7 +90,7 @@ private val DB_FILTER_KEYS = listOf("TUTTI", "I MIEI CIBI", "RICETTE", "PREFERIT
 private val DB_FILTER_LABELS = listOf("Tutti", "Miei", "Ricette", "Preferiti")
 private val DB_FILTER_OPTIONS = listOf(
     "TUTTI" to "Tutti",
-    "I MIEI CIBI" to "Miei Cibi",
+    "I MIEI CIBI" to "Miei",
     "RICETTE" to "Ricette",
     "PREFERITI" to "Preferiti"
 )
@@ -238,7 +238,7 @@ fun FoodsDatabaseScreen(
                                     IconButton(onClick = { viewModel.toggleFavorite(currentDetailFood) }) {
                                         Icon(
                                             imageVector = if (currentDetailFood.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                            contentDescription = "Preferito",
+                                            contentDescription = if (currentDetailFood.isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
                                             tint = if (currentDetailFood.isFavorite) NothingRed else NothingTextSecondary
                                         )
                                     }
@@ -253,7 +253,7 @@ fun FoodsDatabaseScreen(
                                     IconButton(onClick = { viewModel.toggleFavorite(currentDetailFood) }) {
                                         Icon(
                                             imageVector = if (currentDetailFood.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                            contentDescription = "Preferito",
+                                            contentDescription = if (currentDetailFood.isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
                                             tint = if (currentDetailFood.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -457,7 +457,7 @@ private fun FoodsListContent(
                     }
                 }
 
-                if (isSearchLoading) {
+                if (isSearchLoading && displayedResults.isEmpty()) {
                     item(key = "database_loading", contentType = "database_loading") {
                         NothingSurfaceCard {
                             NothingLoadingIndicator(label = "RICERCA DATABASE...")
@@ -522,10 +522,7 @@ private fun FoodsListContent(
                 .fillMaxWidth()
                 .clip(containerShape)
                 .background(containerBg)
-                .then(
-                    if (containerBorder != null) Modifier.border(containerBorder.width, containerBorder.brush, containerShape)
-                    else Modifier
-                )
+                .border(containerBorder.width, containerBorder.brush, containerShape)
                 .padding(AppSpacing.Micro),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
         ) {
@@ -578,7 +575,8 @@ private fun FoodsListContent(
                             )
                         },
                         color = fg,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -720,7 +718,7 @@ private fun FoodsListContent(
                 }
             }
 
-            if (isSearchLoading) {
+            if (isSearchLoading && displayedResults.isEmpty()) {
                 item(key = "database_loading", contentType = "database_loading") {
                     Column(
                         modifier = Modifier.fillMaxWidth(),

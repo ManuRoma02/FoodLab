@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.FoodItem
 import com.example.ui.FoodSearchViewModel
+import com.example.ui.foundation.safeBottomInsetPadding
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.AppleCornerRadiusCard
 import com.example.ui.theme.BentoCraftCornerRadiusCard
@@ -356,14 +357,13 @@ fun FoodDetailCardContent(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
                 QuickPortionGrams.forEach { grams ->
                     val ratio = grams / 100f
-                    val pillShape = RoundedCornerShape(999.dp)
+                    val chipShape = RoundedCornerShape(14.dp)
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 56.dp)
-                            .clip(pillShape)
-                            .background(FoodLabPalette.CardElevated)
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), pillShape)
+                            .clip(chipShape)
+                            .background(FoodLabPalette.CardLow)
+                            .border(1.dp, Color.White.copy(alpha = 0.05f), chipShape)
                             .padding(vertical = 10.dp, horizontal = AppSpacing.Tight),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -418,23 +418,59 @@ fun FoodDatabaseDetailScreen(
             return
         }
         if (isNothing) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(NothingBlack)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
             ) {
-                NothingLoadingIndicator(label = "LOADING FOOD DATA...")
+                NothingScreenTopBar(
+                    title = "Dettagli alimento",
+                    subtitle = "Caricamento…",
+                    onBackClick = onNavigateBack
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    NothingLoadingIndicator(label = "LOADING FOOD DATA...")
+                }
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
-                    .padding(AppSpacing.Default),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    FoodLabBackButton(onClick = onNavigateBack)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Dettagli alimento",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(AppSpacing.Default),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+                ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
@@ -485,6 +521,7 @@ fun FoodDatabaseDetailScreen(
                             )
                         }
                     }
+                }
                 }
             }
         }
@@ -574,7 +611,6 @@ fun FoodDatabaseDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(NothingBlack)
-                .imePadding()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 NothingScreenTopBar(
@@ -582,17 +618,20 @@ fun FoodDatabaseDetailScreen(
                     subtitle = "Valori nutrizionali · 100g",
                     onBackClick = onNavigateBack
                 )
-                FoodDetailCardContent(food = currentFood, modifier = Modifier.weight(1f))
+                FoodDetailCardContent(
+                    food = currentFood,
+                    modifier = if (onLogFood == null) Modifier.weight(1f).navigationBarsPadding() else Modifier.weight(1f)
+                )
 
                 if (onLogFood != null) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(NothingBlack)
-                            .navigationBarsPadding()
+                            .safeBottomInsetPadding(extra = AppSpacing.Tight, includeIme = true)
                     ) {
                         NothingDivider()
-                        Box(modifier = Modifier.padding(16.dp)) {
+                        Box(modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)) {
                             NothingPillButton(
                                 text = "Registra nel diario",
                                 onClick = { onLogFood(currentFood.id) },
@@ -608,7 +647,7 @@ fun FoodDatabaseDetailScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -638,7 +677,10 @@ fun FoodDatabaseDetailScreen(
                     )
                 }
             }
-            FoodDetailCardContent(food = currentFood, modifier = Modifier.weight(1f))
+            FoodDetailCardContent(
+                food = currentFood,
+                modifier = if (onLogFood == null) Modifier.weight(1f).navigationBarsPadding() else Modifier.weight(1f)
+            )
 
             if (onLogFood != null) {
                 Column(
@@ -650,8 +692,8 @@ fun FoodDatabaseDetailScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(AppSpacing.Default)
+                            .safeBottomInsetPadding(extra = AppSpacing.Tight, includeIme = true)
+                            .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight)
                     ) {
                         Button(
                             onClick = { onLogFood(currentFood.id) },

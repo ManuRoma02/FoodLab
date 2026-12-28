@@ -158,6 +158,7 @@ import com.example.ui.theme.tintedSurfaceColor
 import com.example.util.LocalPreferencesManager
 import com.example.util.LocalSoundManager
 import com.example.util.WidgetUpdater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -534,8 +535,6 @@ fun OnboardingScreen(
         calculatedTargets
     }
 
-    val todayStr = remember { SessionManager.formatDate(Date()) }
-
     fun saveAndFinish(useCustom: Boolean) {
         if (!OnboardingCalculator.canCompleteOnboarding(privacyAccepted, isSaving)) return
         isSaving = true
@@ -544,6 +543,7 @@ fun OnboardingScreen(
         val appContext = context.applicationContext
         val targetsToSave = if (useCustom) calculatedTargets else OnboardingCalculator.STANDARD_TARGETS
         val targetWeight = parsedWeight
+        val todayStr = SessionManager.formatDate(Date())
 
         scope.launch {
             try {
@@ -573,6 +573,8 @@ fun OnboardingScreen(
                     WidgetUpdater.updateAllWidgets(appContext)
                 }
                 onFinishOnboarding()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Throwable) {
                 isSaving = false
                 saveErrorMessage = "Impossibile salvare il profilo. Riprova."

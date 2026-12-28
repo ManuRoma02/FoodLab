@@ -96,6 +96,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -681,9 +683,15 @@ fun MealItemRow(
     val haptic = LocalHapticFeedback.current
     val isNeo = MaterialTheme.isNeoBrutalist
     val isBento = MaterialTheme.isBentoCraft
+    val isNothing = MaterialTheme.isNothingOs
     val effectiveTextColor = textColor ?: if (isBento) BentoCocoa else MaterialTheme.colorScheme.onSurface
     val effectiveSecondaryColor = secondaryTextColor ?: if (isBento) BentoCocoa.copy(alpha = 0.70f) else MaterialTheme.colorScheme.onSurfaceVariant
-    val effectiveRowBg = rowBackgroundColor ?: if (isBento) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
+    val effectiveRowBg = rowBackgroundColor ?: when {
+        isBento -> BentoSurface
+        isNothing -> NothingSurface
+        isNeo -> MaterialTheme.colorScheme.surfaceContainer
+        else -> FoodLabPalette.CardDark
+    }
     var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val currentMeal by rememberUpdatedState(meal)
     val isBeingDragged by remember(dragDropState, meal.id) {
@@ -718,22 +726,28 @@ fun MealItemRow(
         enableDismissFromEndToStart = !isBeingDragged && !isAnyDragging,
         modifier = modifier.fillMaxWidth(),
         backgroundContent = {
-            val color = when (dismissState.targetValue) {
-                SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
-                else -> Color.Transparent
+            val isSwipingLeft = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart ||
+                dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
+            val color = if (isSwipingLeft) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                Color.Transparent
             }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .clip(RoundedCornerShape(14.dp))
                     .background(color)
                     .padding(horizontal = AppSpacing.Default),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete meal",
-                    tint = MaterialTheme.colorScheme.onErrorContainer
-                )
+                if (isSwipingLeft) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Elimina pasto",
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
             }
         },
         content = {
@@ -777,7 +791,12 @@ fun MealItemRow(
                                         onDrag = { change, dragAmount ->
                                             change.consume()
                                             velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                            dragDropState.onDrag(dragAmount)
+                                            val coords = itemCoordinates
+                                            if (coords != null && coords.isAttached) {
+                                                dragDropState.onDragTo(coords.localToRoot(change.position))
+                                            } else {
+                                                dragDropState.onDrag(dragAmount)
+                                            }
                                         },
                                         onDragEnd = {
                                             val v = velocityTracker.calculateVelocity()
@@ -3068,7 +3087,8 @@ private fun NothingMealsCard(
     onQuickLog: ((FoodItem) -> Unit)? = null,
     onDeleteMeal: ((MealEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    dragDropState: MealDragDropState? = null
+    dragDropState: MealDragDropState? = null,
+    boundsOwner: Any? = null
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -3177,9 +3197,9 @@ private fun NothingMealsCard(
             }
 
             if (dragDropState != null) {
-                DisposableEffect(typeKey) {
+                DisposableEffect(typeKey, boundsOwner) {
                     onDispose {
-                        dragDropState.unregisterMealBounds(typeKey)
+                        dragDropState.unregisterMealBounds(typeKey, boundsOwner)
                     }
                 }
             }
@@ -3192,7 +3212,7 @@ private fun NothingMealsCard(
                     .border(1.dp, NothingBorderVisible, RoundedCornerShape(14.dp))
                     .nothingDotGridBackground(dotColor = NothingBorderVisible.copy(alpha = 0.18f))
                     .onPlaced { coords ->
-                        dragDropState?.registerMealBounds(typeKey, coords.boundsInRoot())
+                        dragDropState?.registerMealBounds(typeKey, coords.boundsInRoot(), boundsOwner)
                     }
                     .padding(AppSpacing.Default)
             ) {
@@ -3425,7 +3445,8 @@ fun UnifiedMealsCard(
     onQuickLog: ((FoodItem) -> Unit)? = null,
     onDeleteMeal: ((MealEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    dragDropState: MealDragDropState? = null
+    dragDropState: MealDragDropState? = null,
+    boundsOwner: Any? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val isNeo = MaterialTheme.isNeoBrutalist
@@ -3441,7 +3462,8 @@ fun UnifiedMealsCard(
             onQuickLog = onQuickLog,
             onDeleteMeal = onDeleteMeal,
             modifier = modifier,
-            dragDropState = dragDropState
+            dragDropState = dragDropState,
+            boundsOwner = boundsOwner
         )
         return
     }
@@ -3584,9 +3606,9 @@ fun UnifiedMealsCard(
             )
 
             if (dragDropState != null) {
-                DisposableEffect(typeKey) {
+                DisposableEffect(typeKey, boundsOwner) {
                     onDispose {
-                        dragDropState.unregisterMealBounds(typeKey)
+                        dragDropState.unregisterMealBounds(typeKey, boundsOwner)
                     }
                 }
             }
@@ -3628,7 +3650,7 @@ fun UnifiedMealsCard(
                         scaleY = s
                     }
                     .onPlaced { coordinates ->
-                        dragDropState?.registerMealBounds(typeKey, coordinates.boundsInRoot())
+                        dragDropState?.registerMealBounds(typeKey, coordinates.boundsInRoot(), boundsOwner)
                     }
                     .clip(mealCardShape)
                     .background(mealBgBrush)
@@ -3753,7 +3775,7 @@ fun UnifiedMealsCard(
                                             dragDropState = dragDropState,
                                             textColor = Color.White,
                                             secondaryTextColor = Color(0xFFB4B8BC),
-                                            rowBackgroundColor = Color.Transparent
+                                            rowBackgroundColor = FoodLabPalette.CardDark
                                         )
                                         if (index < meals.lastIndex) {
                                             Box(
@@ -3873,7 +3895,6 @@ fun MonthlyStreakDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .border(dialogBorder.width, dialogBorder.brush, dialogShape),
             shape = dialogShape,
             colors = CardDefaults.cardColors(containerColor = FoodLabPalette.CardElevated, contentColor = Color.White)
@@ -3881,6 +3902,7 @@ fun MonthlyStreakDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = AppSpacing.Default, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
@@ -4304,10 +4326,10 @@ fun MonthlyStreakDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
                         .clip(confirmShape)
                         .background(FoodLabPalette.CardElevated)
                         .border(1.dp, FoodLabPalette.BorderSoft, confirmShape)
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = AppSpacing.Medium, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                 ) {

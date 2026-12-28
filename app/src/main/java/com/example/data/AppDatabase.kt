@@ -138,14 +138,17 @@ abstract class AppDatabase : RoomDatabase() {
 
         private val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                try {
+                val hasWeightEntries = db.query(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='weight_entries'"
+                ).use { cursor ->
+                    cursor.moveToFirst()
+                }
+                if (hasWeightEntries) {
                     db.execSQL("""
                         INSERT INTO `weight_logs` (`dateString`, `weightKg`, `timestamp`)
                         SELECT `date`, `weightKg`, `timestamp` FROM `weight_entries`
                         WHERE `timestamp` NOT IN (SELECT `timestamp` FROM `weight_logs`)
                     """)
-                } catch (e: Exception) {
-                    android.util.Log.w("AppDatabase", "Migration 9->10 notice", e)
                 }
             }
         }

@@ -189,7 +189,7 @@ fun GeminiFoodScanSheetContent(
 
     Column(
         modifier = modifier
-            .safeBottomInsetPadding(extra = AppSpacing.Default, includeIme = true)
+            .safeBottomInsetPadding(extra = AppSpacing.Default, includeIme = false)
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

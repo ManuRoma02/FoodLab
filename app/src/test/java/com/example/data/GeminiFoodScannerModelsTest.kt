@@ -325,4 +325,117 @@ class GeminiFoodScannerModelsTest {
             assertTrue(e.message!!.contains("RECITATION"))
         }
     }
+
+    @Test
+    fun parseScanResult_handlesNaNAndInfinityValuesSafely() {
+        val json = """
+            {
+              "foodName": "Test Non Finite",
+              "estimatedGrams": "NaN",
+              "calories": "Infinity",
+              "protein": "NaN",
+              "carbs": "-Infinity",
+              "fat": "1e39",
+              "confidence": "HIGH"
+            }
+        """.trimIndent()
+
+        val result = GeminiFoodScannerService.parseScanResult(json)
+
+        assertEquals("Test Non Finite", result.foodName)
+        assertEquals(100, result.estimatedGrams)
+        assertEquals(0, result.calories)
+        assertEquals(0f, result.protein, 0.001f)
+        assertEquals(0f, result.carbs, 0.001f)
+        assertEquals(0f, result.fat, 0.001f)
+        assertEquals(0, result.calculateCaloriesFromMacros())
+    }
+
+    @Test
+    fun scanResult_nanAndInfinityInNormalizedScaledAndCalories() {
+        val corrupted = GeminiFoodScanResult(
+            foodName = "Corrupted",
+            estimatedGrams = 100,
+            calories = 0,
+            protein = Float.NaN,
+            carbs = Float.POSITIVE_INFINITY,
+            fat = Float.NEGATIVE_INFINITY,
+            confidence = "HIGH"
+        )
+
+        val normalized = corrupted.normalized()
+        assertEquals(0f, normalized.protein, 0.001f)
+        assertEquals(0f, normalized.carbs, 0.001f)
+        assertEquals(0f, normalized.fat, 0.001f)
+        assertEquals(0, normalized.calories)
+        assertEquals(0, corrupted.calculateCaloriesFromMacros())
+
+        val scaled = corrupted.scaledToGrams(250)
+        assertEquals(0, scaled.calories)
+        assertEquals(0f, scaled.protein, 0.001f)
+        assertEquals(0f, scaled.carbs, 0.001f)
+        assertEquals(0f, scaled.fat, 0.001f)
+        assertEquals(0f, corrupted.proteinPer100g, 0.001f)
+        assertEquals(0f, corrupted.carbsPer100g, 0.001f)
+        assertEquals(0f, corrupted.fatPer100g, 0.001f)
+    }
+
+    @Test
+    fun parseScanResult_nullJson_throwsIOExceptionInsteadOfMock() {
+        try {
+            GeminiFoodScannerService.parseScanResult("null")
+            fail("Expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("non valida"))
+        }
+    }
+
+    @Test
+    fun parseScanResponse_proseWrappedMarkdownFence_extractsJson() {
+        val envelopeJson = """
+            {
+              "candidates": [
+                {
+                  "content": {
+                    "parts": [
+                      {
+                        "text": "Ecco l'analisi nutrizionale:\n```json\n{\"foodName\":\"Pizza Margherita\",\"estimatedGrams\":280,\"calories\":720,\"protein\":28.0,\"carbs\":90.0,\"fat\":24.0,\"confidence\":\"HIGH\",\"detectedItems\":[\"Impasto\",\"Pomodoro\",\"Mozzarella\"]}\n```\nBuon appetito!"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val result = GeminiFoodScannerService.parseScanResponse(envelopeJson)
+        assertEquals("Pizza Margherita", result.foodName)
+        assertEquals(280, result.estimatedGrams)
+        assertEquals(720, result.calories)
+    }
+
+    @Test
+    fun formatHttpError_sanitizesEnvelopeMessageAndTruncatesTo200Chars() {
+        val longMessage = "Rate limit exceeded\n\t" + "X".repeat(300)
+        val body = """{"error":{"code":429,"message":"${longMessage.replace("\n", "\\n").replace("\t", "\\t")}"}}"""
+        val formatted = GeminiFoodScannerService.formatHttpError(429, body, "Too Many Requests")
+
+        assertTrue(formatted.startsWith("Gemini API error (HTTP 429): "))
+        assertTrue("Expected length <= 200 but was ${formatted.length}", formatted.length <= 200)
+        assertTrue(formatted.endsWith("..."))
+        assertTrue(formatted.none { it.isISOControl() })
+    }
+
+    @Test
+    fun create_withMissingKeyAndMockDisabled_returnsFailure() {
+        val service = GeminiFoodScannerService.create(
+            apiKey = "MY_GEMINI_API_KEY",
+            enableMockOnMissingKey = false
+        )
+        val result = kotlinx.coroutines.runBlocking {
+            service.analyzeFoodImage(byteArrayOf(1, 2, 3))
+        }
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is IllegalStateException)
+    }
 }

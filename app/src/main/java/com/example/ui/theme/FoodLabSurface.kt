@@ -125,7 +125,8 @@ fun FoodLabMacroCapsule(
                     lineHeight = 22.sp
                 ).tabular,
                 color = Color.White,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = targetText,
@@ -134,7 +135,8 @@ fun FoodLabMacroCapsule(
                     lineHeight = 13.sp
                 ).tabular,
                 color = FoodLabPalette.TextMuted,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Box(
@@ -180,7 +182,8 @@ fun FoodLabMiniMacroPill(
                 fontSize = 11.sp
             ).tabular,
             color = accentColor,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

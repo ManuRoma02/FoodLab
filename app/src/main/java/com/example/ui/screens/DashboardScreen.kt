@@ -510,6 +510,7 @@ fun DashboardScreen(
                             mealsByType = pageSummary.mealsByType,
                             favoriteFoods = favoriteFoods,
                             dragDropState = if (isCurrentPage) dragDropState else null,
+                            boundsOwner = pageDate,
                             onAddMealClick = { mealType ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onNavigateToSearch(mealType)

@@ -57,6 +57,7 @@ class PedometerWidgetProviderTest {
         val boundView = shadow.getViewFor(widgetId)
         assertNotNull(boundView)
         assertEquals("5420", boundView.findViewById<TextView>(R.id.steps_text).text.toString())
+        assertEquals("Passi: 5420 su 8000", boundView.findViewById<TextView>(R.id.steps_text).contentDescription.toString())
         assertEquals("Obiettivo: 8.000", boundView.findViewById<TextView>(R.id.steps_goal_text).text.toString())
     }
 
@@ -105,5 +106,26 @@ class PedometerWidgetProviderTest {
         val provider = PedometerWidgetProvider()
         val intent = Intent("ACTION_REFRESH_STEPS")
         provider.onReceive(context, intent)
+    }
+
+    @Test
+    fun syncStepsDisabled_isRespectedOnUpdateAndRefresh() {
+        val prefs = PreferencesManager.getInstance(context)
+        val previous = prefs.syncSteps.value
+        try {
+            prefs.setSyncSteps(false)
+            StepCounterStore.setSteps(context, 1234)
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val shadow = shadowOf(appWidgetManager)
+            val widgetId = shadow.createWidget(PedometerWidgetProvider::class.java, R.layout.widget_pedometer)
+
+            val provider = PedometerWidgetProvider()
+            provider.onUpdate(context, appWidgetManager, intArrayOf(widgetId))
+            provider.onReceive(context, Intent("ACTION_REFRESH_STEPS"))
+
+            assertEquals(1234, StepCounterStore.savedSteps(context))
+        } finally {
+            prefs.setSyncSteps(previous)
+        }
     }
 }

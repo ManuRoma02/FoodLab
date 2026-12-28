@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class FoodSearchViewModel(application: Application) : AndroidViewModel(application) {
@@ -64,7 +65,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch(Dispatchers.IO) {
             val servings = templateWithItems.template.servings.coerceAtLeast(1)
             val entries = templateWithItems.items.map { item ->
-                val quantity = (item.quantityGrams / servings).coerceIn(1, 5_000)
+                val quantity = (item.quantityGrams.toFloat() / servings).roundToInt().coerceIn(1, 5_000)
                 val nutrition = NutritionCalculator.fromPer100g(
                     quantityGrams = quantity,
                     caloriesPer100g = item.caloriesPer100g,
@@ -255,7 +256,7 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
 
         val cached = tempPortions[food.id]
         val promoted = if (existing != null) {
-            val targetFavorite = if (markFavorite) !food.isFavorite else existing.isFavorite
+            val targetFavorite = if (markFavorite) !existing.isFavorite else existing.isFavorite
             if (markFavorite && existing.isFavorite != targetFavorite) {
                 repository.setFavorite(existing.id, targetFavorite)
             }

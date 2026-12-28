@@ -189,7 +189,7 @@ private fun AppleHighlightTile(
             )
             .clip(shape)
             .background(bg)
-            .then(if (border != null) Modifier.border(border.width, border.brush, shape) else Modifier)
+            .border(border.width, border.brush, shape)
             .padding(AppSpacing.Default)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
@@ -453,7 +453,7 @@ fun AnalyticsScreen(
                             )
                             .clip(buttonShape)
                             .background(buttonBg)
-                            .then(if (buttonBorder != null) Modifier.border(buttonBorder.width, buttonBorder.brush, buttonShape) else Modifier)
+                            .border(buttonBorder.width, buttonBorder.brush, buttonShape)
                             .applePressEffect(pressedScale = 0.97f) {
                                 soundManager.playSound("click")
                                 showLogWeightDialog = true
@@ -478,7 +478,7 @@ fun AnalyticsScreen(
                             )
                             .clip(buttonShape)
                             .background(buttonBg)
-                            .then(if (buttonBorder != null) Modifier.border(buttonBorder.width, buttonBorder.brush, buttonShape) else Modifier)
+                            .border(buttonBorder.width, buttonBorder.brush, buttonShape)
                             .applePressEffect(pressedScale = 0.97f) {
                                 soundManager.playSound("click")
                                 showCustomizationSheet = true
@@ -1655,7 +1655,8 @@ private fun CustomizationBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .safeBottomInsetPadding(extra = AppSpacing.Default, includeIme = true)
+                .safeBottomInsetPadding(extra = AppSpacing.Default, includeIme = false)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {

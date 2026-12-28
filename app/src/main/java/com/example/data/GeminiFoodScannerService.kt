@@ -88,7 +88,7 @@ interface GeminiFoodScannerService {
             apiKey: String = BuildConfig.GEMINI_API_KEY,
             okHttpClient: OkHttpClient? = null,
             model: String = DEFAULT_MODEL,
-            enableMockOnMissingKey: Boolean = true
+            enableMockOnMissingKey: Boolean = BuildConfig.DEBUG
         ): GeminiFoodScannerService {
             return RealGeminiFoodScannerService(
                 apiKey = apiKey,
@@ -157,7 +157,8 @@ interface GeminiFoodScannerService {
                 return parsedRaw.toScanResult()
             }
 
-            val directResult = directResultAdapter.fromJson(cleanJson) ?: createMockResult("Pasto non riconosciuto")
+            val directResult = directResultAdapter.fromJson(cleanJson)
+                ?: throw IOException("Risposta JSON non valida o vuota")
             return directResult.normalized()
         }
 
@@ -188,17 +189,53 @@ interface GeminiFoodScannerService {
             return parseScanResult(cleanJson)
         }
 
+        internal fun formatHttpError(
+            statusCode: Int,
+            responseBody: String?,
+            statusMessage: String
+        ): String {
+            val detailFromEnvelope = responseBody
+                ?.takeIf { it.isNotBlank() }
+                ?.let { body ->
+                    try {
+                        envelopeAdapter.fromJson(stripMarkdownCodeFences(body))?.error?.message
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            val rawDetail = detailFromEnvelope?.takeIf { it.isNotBlank() }
+                ?: statusMessage.takeIf { it.isNotBlank() }
+                ?: "Risposta vuota"
+            val sanitizedDetail = rawDetail
+                .replace(Regex("\\s+"), " ")
+                .filter { !it.isISOControl() }
+                .trim()
+            val full = "Gemini API error (HTTP $statusCode): $sanitizedDetail"
+            return if (full.length > 200) {
+                full.take(197) + "..."
+            } else {
+                full
+            }
+        }
+
         private fun stripMarkdownCodeFences(text: String): String {
             var trimmed = text.trim()
-            if (trimmed.startsWith("```json")) {
-                trimmed = trimmed.removePrefix("```json")
+            if (trimmed.startsWith("```json", ignoreCase = true)) {
+                trimmed = trimmed.drop(7)
             } else if (trimmed.startsWith("```")) {
                 trimmed = trimmed.removePrefix("```")
             }
             if (trimmed.endsWith("```")) {
                 trimmed = trimmed.removeSuffix("```")
             }
-            return trimmed.trim()
+            trimmed = trimmed.trim()
+            val firstBrace = trimmed.indexOf('{')
+            val lastBrace = trimmed.lastIndexOf('}')
+            return if (firstBrace != -1 && lastBrace > firstBrace) {
+                trimmed.substring(firstBrace, lastBrace + 1).trim()
+            } else {
+                trimmed
+            }
         }
     }
 }
@@ -207,7 +244,7 @@ class RealGeminiFoodScannerService(
     private val apiKey: String = BuildConfig.GEMINI_API_KEY,
     private val okHttpClient: OkHttpClient = GeminiFoodScannerService.defaultOkHttpClient(),
     private val model: String = GeminiFoodScannerService.DEFAULT_MODEL,
-    private val enableMockOnMissingKey: Boolean = true
+    private val enableMockOnMissingKey: Boolean = BuildConfig.DEBUG
 ) : GeminiFoodScannerService {
 
     override suspend fun analyzeFoodImage(jpegBytes: ByteArray): Result<GeminiFoodScanResult> = withContext(Dispatchers.IO) {
@@ -239,7 +276,11 @@ class RealGeminiFoodScannerService(
                 val responseBody = response.body?.string()
 
                 if (!response.isSuccessful || responseBody.isNullOrBlank()) {
-                    val errorMsg = "Gemini API error (HTTP ${response.code}): ${responseBody ?: response.message}"
+                    val errorMsg = GeminiFoodScannerService.formatHttpError(
+                        statusCode = response.code,
+                        responseBody = responseBody,
+                        statusMessage = response.message
+                    )
                     throw IOException(errorMsg)
                 }
 

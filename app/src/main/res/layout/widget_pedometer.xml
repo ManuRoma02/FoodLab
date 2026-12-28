@@ -14,27 +14,6 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <FrameLayout
-            android:id="@+id/widget_refresh"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="top|end"
-            android:background="@android:color/transparent"
-            android:minWidth="48dp"
-            android:minHeight="48dp">
-
-            <ImageView
-                android:id="@+id/pedometer_refresh_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_gravity="top|end"
-                android:background="@drawable/widget_refresh_circle_bg"
-                android:contentDescription="@string/widget_refresh_steps"
-                android:padding="5dp"
-                android:src="@drawable/ic_widget_refresh"
-                android:tint="#C8C8D0" />
-        </FrameLayout>
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -71,6 +50,7 @@
 
         <!-- Center Hero: Apple Fitness Ring / Nothing 32-Tick Glyph Dial -->
         <RelativeLayout
+            android:id="@+id/steps_ring_container"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_gravity="center"
@@ -94,19 +74,21 @@
                 android:visibility="gone" />
 
             <LinearLayout
-                android:layout_width="54dp"
+                android:id="@+id/steps_text_container"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_centerInParent="true"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingHorizontal="18dp">
 
                 <TextView
                     android:id="@+id/steps_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:autoSizeMaxTextSize="20sp"
-                    android:autoSizeMinTextSize="9sp"
-                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeMaxTextSize="20dp"
+                    android:autoSizeMinTextSize="9dp"
+                    android:autoSizeStepGranularity="1dp"
                     android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
@@ -121,9 +103,15 @@
 
                 <TextView
                     android:id="@+id/steps_unit_text"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="8dp"
+                    android:autoSizeMinTextSize="5dp"
+                    android:autoSizeStepGranularity="1dp"
+                    android:autoSizeTextType="uniform"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif"
+                    android:gravity="center"
                     android:includeFontPadding="false"
                     android:letterSpacing="0.04"
                     android:maxLines="1"
@@ -132,6 +120,28 @@
                     android:textSize="8sp" />
             </LinearLayout>
         </RelativeLayout>
+
+        <!-- Refresh button placed last for guaranteed top z-order -->
+        <FrameLayout
+            android:id="@+id/widget_refresh"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|end"
+            android:background="@android:color/transparent"
+            android:minWidth="48dp"
+            android:minHeight="48dp">
+
+            <ImageView
+                android:id="@+id/pedometer_refresh_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="top|end"
+                android:background="@drawable/widget_refresh_circle_bg"
+                android:contentDescription="@string/widget_refresh_steps"
+                android:padding="5dp"
+                android:src="@drawable/ic_widget_refresh"
+                android:tint="#C8C8D0" />
+        </FrameLayout>
     </FrameLayout>
 
     <!-- Bottom Target Subtitle -->
@@ -140,9 +150,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:autoSizeMaxTextSize="10sp"
-        android:autoSizeMinTextSize="6sp"
-        android:autoSizeStepGranularity="1sp"
+        android:autoSizeMaxTextSize="10dp"
+        android:autoSizeMinTextSize="6dp"
+        android:autoSizeStepGranularity="1dp"
         android:autoSizeTextType="uniform"
         android:ellipsize="end"
         android:fontFamily="sans-serif"

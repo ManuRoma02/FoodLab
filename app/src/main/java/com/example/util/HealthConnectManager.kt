@@ -15,6 +15,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -112,6 +113,8 @@ class HealthConnectManager(private val context: Context) {
             val hasPermission = granted.any { permissions.contains(it) }
             _isAuthorized.value = hasPermission
             hasPermission
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(tag, "Error checking Health Connect permissions", e)
             _isAuthorized.value = false
@@ -148,6 +151,15 @@ class HealthConnectManager(private val context: Context) {
         }
     }
 
+    internal fun dayBounds(
+        targetDate: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Pair<Instant, Instant> {
+        val startOfDay = targetDate.atStartOfDay(zoneId).toInstant()
+        val endOfDay = targetDate.plusDays(1).atStartOfDay(zoneId).toInstant()
+        return startOfDay to endOfDay
+    }
+
     /**
      * Syncs health data for a given date (defaulting to today).
      */
@@ -155,11 +167,16 @@ class HealthConnectManager(private val context: Context) {
         val client = getOrCreateClient()
             ?: return@withContext Result.failure(IllegalStateException("Health Connect is not available on this device"))
 
-        val startOfDay = targetDate.atStartOfDay(ZoneId.systemDefault()).toInstant()
-        val endOfDay = startOfDay.plus(1, ChronoUnit.DAYS)
+        val (startOfDay, endOfDay) = dayBounds(targetDate)
 
         try {
-            val granted = try { client.permissionController.getGrantedPermissions() } catch (_: Exception) { emptySet() }
+            val granted = try {
+                client.permissionController.getGrantedPermissions()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptySet()
+            }
             _isAuthorized.value = granted.any { permissions.contains(it) }
             if (granted.isEmpty()) {
                 val emptyData = HealthConnectDailyData(lastSyncTime = Instant.now())
@@ -201,6 +218,8 @@ class HealthConnectManager(private val context: Context) {
             )
             _dailyData.value = updatedData
             Result.success(updatedData)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(tag, "Failed to sync Health Connect daily data", e)
             Result.failure(e)
@@ -223,6 +242,8 @@ class HealthConnectManager(private val context: Context) {
                 )
             )
             response[StepsRecord.COUNT_TOTAL] ?: 0L
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(tag, "Error reading steps from Health Connect", e)
             0L
@@ -262,6 +283,8 @@ class HealthConnectManager(private val context: Context) {
             val active = if (includeActive) response[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories else null
 
             total ?: active ?: 0.0
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(tag, "Error reading calories burned from Health Connect", e)
             0.0
@@ -282,6 +305,8 @@ class HealthConnectManager(private val context: Context) {
                 )
             )
             response.records.firstOrNull()?.weight?.inKilograms
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(tag, "Error reading weight from Health Connect", e)
             null
@@ -307,6 +332,8 @@ class HealthConnectManager(private val context: Context) {
             )
             client.insertRecords(listOf(record))
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(tag, "Failed to write weight to Health Connect", e)
             Result.failure(e)

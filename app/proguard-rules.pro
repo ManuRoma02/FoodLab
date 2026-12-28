@@ -39,9 +39,17 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 
-# Google Play Services Code Scanner & ML Kit ModuleInstall
--keep class com.google.mlkit.vision.codescanner.** { *; }
--keep class com.google.mlkit.common.MlKitException { *; }
+# Google Play Services Code Scanner, ML Kit & Firebase Components/Encoders (R8 Full Mode)
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keep class com.google.mlkit.** { *; }
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+    public java.util.List getComponents();
+}
+-keep class com.google.firebase.components.** { *; }
+-keep class com.google.firebase.encoders.** { *; }
 -keep class com.google.android.gms.common.moduleinstall.** { *; }
+-keep class com.google.android.gms.common.api.OptionalModuleApi { *; }
 -keep class com.google.android.gms.internal.mlkit_code_scanner.** { *; }
+-keep class com.google.android.gms.internal.mlkit_common.** { *; }
 

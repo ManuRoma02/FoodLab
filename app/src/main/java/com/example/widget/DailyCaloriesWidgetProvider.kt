@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Date
+import kotlin.math.roundToInt
 
 class DailyCaloriesWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -110,7 +111,7 @@ internal fun scheduleMidnightRefresh(context: Context) {
 
 private fun dailyPercentageOf(consumed: Int, target: Int): Int {
     if (target <= 0) return 0
-    return ((consumed.toFloat() / target.toFloat()) * 100).toInt().coerceIn(0, 100)
+    return ((consumed.toFloat() / target.toFloat()) * 100).roundToInt().coerceIn(0, 100)
 }
 
 internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {

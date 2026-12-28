@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.util.CreaDatabaseImporter
 import com.example.util.PreferencesManager
 import com.example.util.NotificationScheduler
 import com.example.util.StepCounterStore
@@ -36,14 +37,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun wipeAllData() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                repository.wipeMeals()
-                repository.wipeTemplates()
-                repository.wipeFoods()
-                repository.wipeTargets()
-                repository.wipeWeights()
+                repository.wipeAllLocalData()
                 val context = getApplication<Application>()
                 PreferencesManager.getInstance(context).reset()
                 StepCounterStore.clear(context)
+                context.getSharedPreferences(CreaDatabaseImporter.IMPORT_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                    .edit(commit = true) { clear() }
                 context.getSharedPreferences("rpg_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
                 context.getSharedPreferences("sound_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
                 NotificationScheduler.scheduleReminders(context, false)

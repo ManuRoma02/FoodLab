@@ -5,6 +5,9 @@ import com.squareup.moshi.JsonClass
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private fun safeNonNegative(value: Float): Float =
+    if (value.isFinite()) value.coerceAtLeast(0f) else 0f
+
 @JsonClass(generateAdapter = true)
 data class GeminiFoodScanResult(
     @param:Json(name = "foodName") val foodName: String = "Pasto stimato",
@@ -22,7 +25,8 @@ data class GeminiFoodScanResult(
      * 4 kcal/g protein, 4 kcal/g carbohydrates, 9 kcal/g fat.
      */
     fun calculateCaloriesFromMacros(): Int {
-        return (protein * 4f + carbs * 4f + fat * 9f).roundToInt()
+        val total = safeNonNegative(protein) * 4f + safeNonNegative(carbs) * 4f + safeNonNegative(fat) * 9f
+        return if (total.isFinite()) total.roundToInt() else 0
     }
 
     /**
@@ -30,40 +34,39 @@ data class GeminiFoodScanResult(
      */
     val caloriesPer100g: Int
         get() = if (estimatedGrams > 0) {
-            ((calories.toFloat() / estimatedGrams.toFloat()) * 100f).roundToInt()
+            val scaled = (calories.coerceAtLeast(0).toFloat() / estimatedGrams.toFloat()) * 100f
+            if (scaled.isFinite()) scaled.roundToInt() else 0
         } else {
-            calories
+            calories.coerceAtLeast(0)
         }
 
     /**
      * Protein in grams per 100g of estimated portion.
      */
     val proteinPer100g: Float
-        get() = if (estimatedGrams > 0) {
-            (protein / estimatedGrams.toFloat()) * 100f
-        } else {
-            protein
-        }
+        get() = macroPer100g(protein)
 
     /**
      * Carbohydrates in grams per 100g of estimated portion.
      */
     val carbsPer100g: Float
-        get() = if (estimatedGrams > 0) {
-            (carbs / estimatedGrams.toFloat()) * 100f
-        } else {
-            carbs
-        }
+        get() = macroPer100g(carbs)
 
     /**
      * Fat in grams per 100g of estimated portion.
      */
     val fatPer100g: Float
-        get() = if (estimatedGrams > 0) {
-            (fat / estimatedGrams.toFloat()) * 100f
+        get() = macroPer100g(fat)
+
+    private fun macroPer100g(value: Float): Float {
+        val safe = safeNonNegative(value)
+        return if (estimatedGrams > 0) {
+            val scaled = (safe / estimatedGrams.toFloat()) * 100f
+            if (scaled.isFinite()) scaled else 0f
         } else {
-            fat
+            safe
         }
+    }
 
     /**
      * Scale calories and macros proportionally to a target weight in grams.
@@ -73,12 +76,18 @@ data class GeminiFoodScanResult(
             return copy(estimatedGrams = targetGrams.coerceAtLeast(0))
         }
         val ratio = targetGrams.toFloat() / estimatedGrams.toFloat()
+        if (!ratio.isFinite()) {
+            return normalized().copy(estimatedGrams = targetGrams)
+        }
+        val safeCalories = calories.coerceAtLeast(0)
+        val scaledCaloriesRaw = safeCalories * ratio
+        val scaledCalories = if (scaledCaloriesRaw.isFinite()) scaledCaloriesRaw.roundToInt().coerceAtLeast(0) else 0
         return copy(
             estimatedGrams = targetGrams,
-            calories = (calories * ratio).roundToInt(),
-            protein = protein * ratio,
-            carbs = carbs * ratio,
-            fat = fat * ratio
+            calories = scaledCalories,
+            protein = safeNonNegative(safeNonNegative(protein) * ratio),
+            carbs = safeNonNegative(safeNonNegative(carbs) * ratio),
+            fat = safeNonNegative(safeNonNegative(fat) * ratio)
         )
     }
 
@@ -92,12 +101,13 @@ data class GeminiFoodScanResult(
             else -> "MEDIUM"
         }
         val safeGrams = estimatedGrams.coerceAtLeast(1)
-        val safeProtein = protein.coerceAtLeast(0f)
-        val safeCarbs = carbs.coerceAtLeast(0f)
-        val safeFat = fat.coerceAtLeast(0f)
+        val safeProtein = safeNonNegative(protein)
+        val safeCarbs = safeNonNegative(carbs)
+        val safeFat = safeNonNegative(fat)
         var safeCalories = calories.coerceAtLeast(0)
         if (safeCalories == 0 && (safeProtein > 0f || safeCarbs > 0f || safeFat > 0f)) {
-            safeCalories = (safeProtein * 4f + safeCarbs * 4f + safeFat * 9f).roundToInt()
+            val total = safeProtein * 4f + safeCarbs * 4f + safeFat * 9f
+            safeCalories = if (total.isFinite()) total.roundToInt() else 0
         }
         val safeFoodName = foodName.trim()
             .filter { !it.isISOControl() }
@@ -177,16 +187,16 @@ data class GeminiFoodScanRawDto(
             confidence = conf,
             notes = notes?.trim()?.ifEmpty { null },
             detectedItems = items
-        )
+        ).normalized()
     }
 
     private fun parseNumber(value: Any?): Float? {
         if (value == null) return null
         return when (value) {
-            is Number -> value.toFloat()
+            is Number -> value.toFloat().takeIf { it.isFinite() }
             is String -> {
                 val clean = value.trim().replace(',', '.')
-                clean.toFloatOrNull()
+                clean.toFloatOrNull()?.takeIf { it.isFinite() }
             }
             else -> null
         }

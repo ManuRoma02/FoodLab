@@ -7,6 +7,8 @@ import com.example.data.FoodItem
 import com.example.data.FoodPortion
 import com.example.data.Repository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
@@ -17,28 +19,30 @@ object CreaDatabaseImporter {
     private const val TAG = "CreaDatabaseImporter"
     internal const val IMPORT_PREFS_NAME = "foodlab_import_prefs"
     private const val LEGACY_PREFS_NAME = "foodlab_prefs"
-    private const val PREF_KEY_MASTER_IMPORTED = "foodlab_master_dataset_v5"
-    private const val PREF_KEY_CREA_IMPORTED = "crea_imported_v3_enhanced"
+    internal const val PREF_KEY_MASTER_IMPORTED = "foodlab_master_dataset_v5"
+    internal const val PREF_KEY_CREA_IMPORTED = "crea_imported_v3_enhanced"
+    private val importMutex = Mutex()
 
     suspend fun importIfNeeded(context: Context, repository: Repository) {
         withContext(Dispatchers.IO) {
+            importMutex.withLock {
             val prefs = context.getSharedPreferences(IMPORT_PREFS_NAME, Context.MODE_PRIVATE)
             if (prefs.getBoolean(PREF_KEY_MASTER_IMPORTED, false)) {
                 Log.d(TAG, "Master Italian food dataset already imported.")
-                return@withContext
+                return@withLock
             }
             val legacyPrefs = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
             if (!prefs.contains(PREF_KEY_MASTER_IMPORTED) && legacyPrefs.getBoolean(PREF_KEY_MASTER_IMPORTED, false)) {
                 prefs.edit()
                     .putBoolean(PREF_KEY_MASTER_IMPORTED, true)
                     .putBoolean(PREF_KEY_CREA_IMPORTED, legacyPrefs.getBoolean(PREF_KEY_CREA_IMPORTED, true))
-                    .apply()
+                    .commit()
                 Log.d(TAG, "Master Italian food dataset already imported.")
-                return@withContext
+                return@withLock
             } else if (!prefs.contains(PREF_KEY_CREA_IMPORTED) && legacyPrefs.getBoolean(PREF_KEY_CREA_IMPORTED, false)) {
                 prefs.edit()
                     .putBoolean(PREF_KEY_CREA_IMPORTED, true)
-                    .apply()
+                    .commit()
             }
 
             // Check if foodlab_master.db.gz exists in assets
@@ -114,14 +118,16 @@ object CreaDatabaseImporter {
                     if (committed) {
                         // Raw writableDatabase inserts bypass Room DAO hooks; notify observers after commit.
                         appDb.invalidationTracker.refreshVersionsAsync()
+                        val saved = prefs.edit()
+                            .putBoolean(PREF_KEY_MASTER_IMPORTED, true)
+                            .putBoolean(PREF_KEY_CREA_IMPORTED, true)
+                            .commit()
+                        if (!saved) {
+                            Log.w(TAG, "Failed to synchronously commit master import completion flag.")
+                        }
+                        Log.i(TAG, "Master Italian food dataset (218k foods) successfully imported into Room!")
+                        return@withLock
                     }
-
-                    prefs.edit()
-                        .putBoolean(PREF_KEY_MASTER_IMPORTED, true)
-                        .putBoolean(PREF_KEY_CREA_IMPORTED, true)
-                        .apply()
-                    Log.i(TAG, "Master Italian food dataset (218k foods) successfully imported into Room!")
-                    return@withContext
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed importing foodlab_master.db.gz, falling back to JSON...", e)
                 } finally {
@@ -132,7 +138,7 @@ object CreaDatabaseImporter {
             // Fallback for minimal test environments or when master asset is omitted
             if (prefs.getBoolean(PREF_KEY_CREA_IMPORTED, false)) {
                 Log.d(TAG, "Enhanced CREA/Chains/Scientific dataset already imported.")
-                return@withContext
+                return@withLock
             }
 
             try {
@@ -208,10 +214,14 @@ object CreaDatabaseImporter {
                     }
                 }
 
-                prefs.edit().putBoolean(PREF_KEY_CREA_IMPORTED, true).apply()
+                val saved = prefs.edit().putBoolean(PREF_KEY_CREA_IMPORTED, true).commit()
+                if (!saved) {
+                    Log.w(TAG, "Failed to synchronously commit CREA import completion flag.")
+                }
                 Log.i(TAG, "Successfully imported ${foodList.size} new foods into Room database!")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to import food dataset", e)
+            }
             }
         }
     }

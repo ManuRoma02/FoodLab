@@ -2,8 +2,11 @@ package com.example.data
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteProgram
 import androidx.sqlite.db.SupportSQLiteQuery
 import androidx.test.core.app.ApplicationProvider
+import com.example.ui.SearchOptimizer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
@@ -11,12 +14,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import retrofit2.HttpException
+import retrofit2.Response as RetrofitResponse
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -123,6 +131,200 @@ class RepositorySearchAndChunkTest {
         }
     }
 
+    @Test
+    fun searchFoods_parameterizesQuotesEmojiAndInjectionPayloadsInBothPaths() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val prevFastPath = SearchOptimizer.fastPathEnabled
+        val payloads = listOf(
+            "l'olio",
+            "l\u2018olio",
+            "pasta 🍝",
+            "' OR 1=1 --",
+            "olio' OR '1'='1"
+        )
+        try {
+            val roomRepo = createRoomRepository(db)
+            roomRepo.insertInitialFoods(
+                listOf(
+                    FoodItem(
+                        name = "Olio Extra Vergine",
+                        brand = "Test",
+                        caloriesPer100g = 884,
+                        proteinPer100g = 0f,
+                        carbsPer100g = 0f,
+                        fatPer100g = 100f
+                    ),
+                    FoodItem(
+                        name = "Pasta Integrale",
+                        brand = "Test",
+                        caloriesPer100g = 350,
+                        proteinPer100g = 12f,
+                        carbsPer100g = 68f,
+                        fatPer100g = 2f
+                    )
+                )
+            )
+
+            for (fastPath in listOf(true, false)) {
+                SearchOptimizer.fastPathEnabled = fastPath
+                val fakeFoodDao = FakeFoodDao()
+                val fakeRepo = createFakeRepository(foodDao = fakeFoodDao)
+
+                for (payload in payloads) {
+                    fakeFoodDao.rawQueries.clear()
+                    fakeFoodDao.rawBindArgs.clear()
+                    fakeRepo.searchFoods(payload).first()
+                    assertTrue("Expected parameterized SQL for '$payload' (fastPath=$fastPath)", fakeFoodDao.rawQueries.isNotEmpty())
+                    fakeFoodDao.rawQueries.forEach { sql ->
+                        assertFalse("Raw SQL must not contain payload '$payload': $sql", sql.contains("OR 1=1", ignoreCase = true))
+                        assertFalse("Raw SQL must not contain '--': $sql", sql.contains("--"))
+                        assertFalse("Raw SQL must not contain emoji: $sql", sql.contains("🍝"))
+                        assertFalse("Raw SQL must not contain curly quote: $sql", sql.contains('\u2018'))
+                        assertTrue("Raw SQL must use bind placeholders: $sql", sql.contains("LIKE ? ESCAPE '\\'"))
+                    }
+                    assertTrue(
+                        "Expected bind args for '$payload' (fastPath=$fastPath)",
+                        fakeFoodDao.rawBindArgs.isNotEmpty()
+                    )
+
+                    // Execute against real in-memory SQLite Room DB: must never throw SQLiteException or dump all rows on injection
+                    val results = roomRepo.searchFoods(payload).first()
+                    if (payload == "' OR 1=1 --") {
+                        assertTrue("Injection payload must not return unrelated rows (fastPath=$fastPath)", results.isEmpty())
+                    }
+                    if (payload == "l'olio" || payload == "l\u2018olio") {
+                        assertTrue(
+                            "Expected Olio match for '$payload' (fastPath=$fastPath)",
+                            results.any { it.name.contains("Olio", ignoreCase = true) }
+                        )
+                    }
+                }
+            }
+        } finally {
+            SearchOptimizer.fastPathEnabled = prevFastPath
+            db.close()
+        }
+    }
+
+    @Test
+    fun wipeAllLocalData_removesAllTablesIncludingShoppingItems() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = createRoomRepository(db)
+            val foodId = repo.insertFood(
+                FoodItem(
+                    name = "Mela",
+                    brand = "Test",
+                    caloriesPer100g = 52,
+                    proteinPer100g = 0.3f,
+                    carbsPer100g = 14f,
+                    fatPer100g = 0.2f
+                )
+            ).toInt()
+            repo.insertMeal(
+                MealEntry(
+                    dateString = "2026-12-28",
+                    mealType = "BREAKFAST",
+                    foodId = foodId,
+                    foodName = "Mela",
+                    quantityGrams = 100,
+                    calories = 52,
+                    protein = 0.3f,
+                    carbs = 14f,
+                    fat = 0.2f
+                )
+            )
+            repo.insertTarget(DailyTarget(dateString = "FIXED"))
+            repo.insertWeight(WeightLog(dateString = "2026-12-28", weightKg = 75f))
+            repo.insertTemplateWithItems(MealTemplate(name = "Colazione"), emptyList())
+            repo.insertShoppingItem(ShoppingItem(name = "Avena"))
+
+            repo.wipeAllLocalData()
+
+            assertEquals(0, db.foodDao().getFoodCount())
+            assertTrue(repo.getAllMeals().first().isEmpty())
+            assertTrue(repo.allTargets.first().isEmpty())
+            assertTrue(repo.allWeights.first().isEmpty())
+            assertTrue(repo.allTemplates.first().isEmpty())
+            assertTrue(repo.allShoppingItems.first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun searchRemoteFoods_propagatesIoAnd5xx_returnsEmptyFor404() = runBlocking {
+        // IOException propagates after retry
+        val ioRepo = createFakeRepository(openFoodFactsApi = FakeOpenFoodFactsApi { throw IOException("offline") })
+        var ioThrown = false
+        try {
+            ioRepo.searchRemoteFoods("pasta")
+        } catch (_: IOException) {
+            ioThrown = true
+        }
+        assertTrue(ioThrown)
+
+        // HTTP 504 propagates immediately (no pointless retry)
+        var calls504 = 0
+        val timeoutRepo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi {
+                calls504++
+                throw HttpException(RetrofitResponse.error<OFFResponse>(504, "".toResponseBody(null)))
+            }
+        )
+        var timeoutThrown = false
+        try {
+            timeoutRepo.searchRemoteFoods("pasta")
+        } catch (e: HttpException) {
+            timeoutThrown = e.code() == 504
+        }
+        assertTrue(timeoutThrown)
+        assertEquals(1, calls504)
+
+        // HTTP 500 propagates after retry
+        var calls500 = 0
+        val serverErrRepo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi {
+                calls500++
+                throw HttpException(RetrofitResponse.error<OFFResponse>(500, "".toResponseBody(null)))
+            }
+        )
+        var serverErrThrown = false
+        try {
+            serverErrRepo.searchRemoteFoods("pasta")
+        } catch (e: HttpException) {
+            serverErrThrown = e.code() == 500
+        }
+        assertTrue(serverErrThrown)
+        assertEquals(2, calls500)
+
+        // HTTP 404 returns emptyList()
+        val notFoundRepo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi {
+                throw HttpException(RetrofitResponse.error<OFFResponse>(404, "".toResponseBody(null)))
+            }
+        )
+        assertTrue(notFoundRepo.searchRemoteFoods("pasta").isEmpty())
+
+        // CancellationException propagates
+        val cancelRepo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi { throw CancellationException("cancelled") }
+        )
+        var cancelled = false
+        try {
+            cancelRepo.searchRemoteFoods("pasta")
+        } catch (_: CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
+    }
+
     private fun createRoomRepository(db: AppDatabase) = Repository(
         foodDao = db.foodDao(),
         mealDao = db.mealEntryDao(),
@@ -137,7 +339,8 @@ class RepositorySearchAndChunkTest {
 
     private fun createFakeRepository(
         foodDao: FoodDao = FakeFoodDao(),
-        targetDao: DailyTargetDao = FakeDailyTargetDao()
+        targetDao: DailyTargetDao = FakeDailyTargetDao(),
+        openFoodFactsApi: OpenFoodFactsApi? = null
     ) = Repository(
         foodDao = foodDao,
         mealDao = FakeMealEntryDao(),
@@ -146,19 +349,39 @@ class RepositorySearchAndChunkTest {
         templateDao = FakeMealTemplateDao(),
         portionDao = FakeFoodPortionDao(),
         shoppingDao = null,
-        openFoodFactsApi = null,
+        openFoodFactsApi = openFoodFactsApi,
         database = null
     )
+
+    private class FakeOpenFoodFactsApi(
+        private val onSearch: suspend (String) -> OFFResponse
+    ) : OpenFoodFactsApi {
+        override suspend fun searchFoods(query: String): OFFResponse = onSearch(query)
+        override suspend fun getProductByBarcode(barcode: String): OFFBarcodeResponse =
+            OFFBarcodeResponse(product = null, status = 0)
+    }
 
     private class FakeFoodDao : FoodDao {
         val getFoodsByIdsBatches = mutableListOf<List<Int>>()
         val incrementUseCountsBatches = mutableListOf<List<Int>>()
         val rawQueries = mutableListOf<String>()
+        val rawBindArgs = mutableListOf<List<String?>>()
 
         override fun getAllFoods(): Flow<List<FoodItem>> = flowOf(emptyList())
         override fun searchFoods(query: String): Flow<List<FoodItem>> = flowOf(emptyList())
         override fun searchFoodsRaw(query: SupportSQLiteQuery): Flow<List<FoodItem>> {
             rawQueries += query.sql
+            val args = mutableListOf<String?>()
+            query.bindTo(object : SupportSQLiteProgram {
+                override fun bindNull(index: Int) { args += null }
+                override fun bindLong(index: Int, value: Long) { args += value.toString() }
+                override fun bindDouble(index: Int, value: Double) { args += value.toString() }
+                override fun bindString(index: Int, value: String) { args += value }
+                override fun bindBlob(index: Int, value: ByteArray) { args += value.size.toString() }
+                override fun clearBindings() { args.clear() }
+                override fun close() = Unit
+            })
+            rawBindArgs += args
             return flowOf(emptyList())
         }
         override suspend fun getAllFoodNames(): List<String> = emptyList()

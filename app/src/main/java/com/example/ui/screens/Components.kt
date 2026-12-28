@@ -105,7 +105,8 @@ fun BottomNavBar(
     currentRoute: String?,
     onNavigateToRoute: (String) -> Unit,
     modifier: Modifier = Modifier,
-    selectedPageFraction: Float? = null
+    selectedPageFraction: Float? = null,
+    selectedPageFractionProvider: (() -> Float)? = null
 ) {
     val soundManager = LocalSoundManager.current
     val isNeo = MaterialTheme.isNeoBrutalist
@@ -215,6 +216,7 @@ fun BottomNavBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
                     .padding(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
                     .onSizeChanged { containerWidthPx = it.width }
             ) {
@@ -222,9 +224,12 @@ fun BottomNavBar(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.25f)
-                        .height(48.dp)
+                        .fillMaxHeight()
+                        .align(Alignment.CenterStart)
                         .graphicsLayer {
-                            val liveIdx = selectedPageFraction ?: animatedIndexState.value
+                            val liveIdx = selectedPageFractionProvider?.invoke()
+                                ?: selectedPageFraction
+                                ?: animatedIndexState.value
                             translationX = liveIdx * (containerWidthPx / 4f)
                         }
                         .padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Micro),
@@ -338,8 +343,8 @@ fun BottomNavBar(
 
 @Composable
 fun FoodLabNavigationRail(
-    navController: NavController,
     currentRoute: String?,
+    onNavigateToRoute: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val soundManager = LocalSoundManager.current
@@ -386,11 +391,7 @@ fun FoodLabNavigationRail(
                             )
                             .clickable {
                                 soundManager.playSound("click")
-                                navController.navigate(route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                onNavigateToRoute(route)
                             }
                             .padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Micro),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -400,7 +401,8 @@ fun FoodLabNavigationRail(
                             text = if (selected) "[$label]" else label,
                             style = NothingTypeScale.Label.copy(fontSize = 11.sp),
                             color = if (selected) NothingTextDisplay else NothingTextSecondary,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Box(
                             modifier = Modifier
@@ -429,60 +431,66 @@ fun FoodLabNavigationRail(
         Spacer(modifier = Modifier.height(AppSpacing.Default))
         NavigationRailItem(
             icon = { Icon(Icons.Default.DateRange, contentDescription = "Diario") },
-            label = { Text("Diario", style = MaterialTheme.typography.labelSmall) },
+            label = { Text("Diario", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.Dashboard,
             onClick = {
                 soundManager.playSound("click")
-                navController.navigate(Routes.Dashboard) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                onNavigateToRoute(Routes.Dashboard)
             }
         )
         Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.Restaurant, contentDescription = "Alimenti") },
-            label = { Text("Alimenti", style = MaterialTheme.typography.labelSmall) },
+            label = { Text("Alimenti", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.FoodsDatabase || currentRoute?.startsWith("foods_database_detail") == true || currentRoute == Routes.CreateFood,
             onClick = {
                 soundManager.playSound("click")
-                navController.navigate(Routes.FoodsDatabase) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                onNavigateToRoute(Routes.FoodsDatabase)
             }
         )
         Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.BarChart, contentDescription = "Progressi") },
-            label = { Text("Progressi", style = MaterialTheme.typography.labelSmall) },
+            label = { Text("Progressi", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.Stats || currentRoute == Routes.Analytics,
             onClick = {
                 soundManager.playSound("click")
-                navController.navigate(Routes.Stats) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                onNavigateToRoute(Routes.Stats)
             }
         )
         Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.Settings, contentDescription = "Impostazioni") },
-            label = { Text("Impostazioni", style = MaterialTheme.typography.labelSmall) },
+            label = { Text("Impostazioni", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.Settings,
             onClick = {
                 soundManager.playSound("click")
-                navController.navigate(Routes.Settings) {
-                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                onNavigateToRoute(Routes.Settings)
             }
         )
     }
+}
+
+/**
+ * Backward-compatible NavController overload that delegates to the hoisted [FoodLabNavigationRail].
+ */
+@Composable
+fun FoodLabNavigationRail(
+    navController: NavController,
+    currentRoute: String?,
+    modifier: Modifier = Modifier
+) {
+    FoodLabNavigationRail(
+        currentRoute = currentRoute,
+        onNavigateToRoute = { route ->
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        },
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -1108,7 +1116,7 @@ fun SearchResultCard(
                     ) {
                         Icon(
                             imageVector = if (food.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = "Favorite",
+                            contentDescription = "Preferito",
                             tint = when {
                                 isNothing -> if (food.isFavorite) NothingRed else NothingTextSecondary
                                 food.isFavorite -> if (isBento) BentoBerryPink else MaterialTheme.colorScheme.error
@@ -1136,7 +1144,7 @@ fun SearchResultCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = "Add",
+                                contentDescription = "Aggiungi",
                                 tint = when {
                                     isNothing -> NothingTextDisplay
                                     isBento -> BentoBerryPink

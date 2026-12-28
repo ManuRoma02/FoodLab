@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -358,7 +359,7 @@ fun CreateFoodScreen(
         if (isSaving) return
         isSaving = true
         val finalPortions = if (inputMode == FoodInputMode.TOTAL_DISH && finalWeight > 0 && portionsList.none { it.second == finalWeight }) {
-            portionsList + ("Whole Portion" to finalWeight)
+            portionsList + ("Porzione intera" to finalWeight)
         } else portionsList
 
         viewModel.createFood(
@@ -493,14 +494,21 @@ fun CreateFoodScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = AppSpacing.Tight),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = if (inputMode == FoodInputMode.TOTAL_DISH && finalWeight > 0) "RICALCOLATO PER 100G" else "ANTEPRIMA PER 100G",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp
                             ),
-                            color = FoodLabPalette.TextMuted
+                            color = FoodLabPalette.TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = name.trim().ifEmpty { "Nuovo alimento" },
@@ -522,12 +530,16 @@ fun CreateFoodScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.8).sp
                             ).tabular,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Text(
                             text = "kcal",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = FoodLabPalette.TextMuted,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(bottom = 5.dp)
                         )
                     }
@@ -556,7 +568,12 @@ fun CreateFoodScreen(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = if (isNothing) 0.8.sp else 0.5.sp
                         ),
-                        color = FoodLabPalette.TextMuted
+                        color = FoodLabPalette.TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = AppSpacing.Tight)
                     )
                     if (isNothing) {
                         NothingPillButton(
@@ -577,7 +594,7 @@ fun CreateFoodScreen(
                                 contentColor = Color.Black
                             )
                         ) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scansiona QR", modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("SCAN BARCODE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                         }
@@ -610,7 +627,7 @@ fun CreateFoodScreen(
                         if (isBarcodeSearching) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Default.Search, contentDescription = "Search Barcode", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.Search, contentDescription = "Cerca codice a barre", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -1016,7 +1033,9 @@ fun CreateFoodScreen(
                         if (!canSave && !isSaving) {
                             Modifier.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null
+                                indication = null,
+                                role = Role.Button,
+                                onClickLabel = "Controlla i campi obbligatori"
                             ) {
                                 focusManager.clearFocus()
                                 submitAttempted = true
@@ -1050,7 +1069,7 @@ fun CreateFoodScreen(
                             disabledContentColor = FoodLabPalette.TextMuted.copy(alpha = 0.5f)
                         )
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = "Salva", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(AppSpacing.Tight))
                         Text(
                             text = if (isSaving) "Salvataggio..." else "Salva cibo",

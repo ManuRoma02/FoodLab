@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class RecipesViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as FoodLabApplication).repository
@@ -74,7 +75,7 @@ class RecipesViewModel(application: Application) : AndroidViewModel(application)
             val servings = recipeWithItems.template.servings.coerceAtLeast(1)
             val canonicalMealType = MealTypes.canonicalize(mealType)
             val entries = recipeWithItems.items.map { item ->
-                val portionGrams = (item.quantityGrams.toFloat() / servings).toInt().coerceAtLeast(1)
+                val portionGrams = (item.quantityGrams.toFloat() / servings).roundToInt().coerceIn(1, 5_000)
                 val nutrition = NutritionCalculator.fromPer100g(
                     quantityGrams = portionGrams,
                     caloriesPer100g = item.caloriesPer100g,

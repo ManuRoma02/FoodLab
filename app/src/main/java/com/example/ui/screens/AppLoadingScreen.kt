@@ -3,14 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import com.example.ui.foundation.AppleSprings
-import com.example.ui.foundation.animatorDurationScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,18 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,12 +32,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -61,6 +49,8 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.foundation.AppleSprings
+import com.example.ui.foundation.animatorDurationScale
 import com.example.ui.theme.AppSpacing
 import com.example.ui.theme.FoodLabPalette
 import com.example.ui.theme.NothingBlack
@@ -74,15 +64,71 @@ import com.example.ui.theme.nothingDotGridBackground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private const val DEG_TO_RAD = (PI / 180.0).toFloat()
+// Master icon (1024px) sprite ratios for Slime (584x619) & Ghost (320x331)
+private const val SLIME_W_DP = 160f
+private const val SLIME_H_DP = 169.6f
+private const val GHOST_W_DP = 87.7f
+private const val GHOST_H_DP = 90.7f
+private const val GHOST_REL_X_DP = 60.3f
+private const val GHOST_REL_Y_DP = -77.8f
+
+// Choreography timeline (seconds) — GPU-driven via a single Animatable clock
+private const val TOTAL_DURATION_SEC = 1.82f
+private const val TOTAL_DURATION_MS = 1820
+private const val IMPACT_TIME_SEC = 0.34f
+private const val EXIT_START_SEC = 1.54f
+
+private fun seg(t: Float, t0: Float, t1: Float): Float =
+    ((t - t0) / (t1 - t0)).coerceIn(0f, 1f)
+
+private fun easeInCubic(x: Float): Float = x * x * x
+private fun easeOutCubic(x: Float): Float {
+    val inv = 1f - x
+    return 1f - inv * inv * inv
+}
+private fun easeOutQuint(x: Float): Float {
+    val inv = 1f - x
+    return 1f - inv * inv * inv * inv * inv
+}
+private fun lerpF(a: Float, b: Float, u: Float): Float = a + (b - a) * u
+
+private fun springSettle(x: Float, decay: Float = 5.4f, freq: Float = 7.6f): Float {
+    val c = x.coerceIn(0f, 1f)
+    if (c == 0f || c == 1f) return c
+    return 1f - exp(-decay * c) * cos(freq * c)
+}
+
+private data class BioBubbleSpec(
+    val offsetX: Float,
+    val offsetY: Float,
+    val radiusDp: Float,
+    val startSec: Float,
+    val durationSec: Float,
+    val colorIndex: Int
+)
+
+private val BIO_BUBBLES = listOf(
+    BioBubbleSpec(-82f, -18f, 3.4f, 0.35f, 1.05f, 0),
+    BioBubbleSpec(88f, -12f, 2.8f, 0.39f, 1.15f, 2),
+    BioBubbleSpec(-62f, -78f, 2.4f, 0.44f, 1.20f, 0),
+    BioBubbleSpec(68f, -86f, 3.1f, 0.41f, 1.10f, 1),
+    BioBubbleSpec(-96f, -54f, 2.1f, 0.48f, 1.15f, 0),
+    BioBubbleSpec(26f, -104f, 2.3f, 0.52f, 1.05f, 2),
+    BioBubbleSpec(-18f, -96f, 2.6f, 0.56f, 1.00f, 1),
+    BioBubbleSpec(98f, -64f, 2.0f, 0.58f, 1.05f, 2)
+)
 
 /**
- * Startup loading animation displaying nutrient orbits and progress indicator.
+ * Startup loading animation ("Bio-Core Alive") featuring the real FoodLab
+ * Slime & Ghost mascots animated independently on GPU layers, exiting smoothly
+ * to reveal the existing Home screen untouched.
  */
 @Composable
 fun AppLoadingScreen(
@@ -94,103 +140,60 @@ fun AppLoadingScreen(
     val isNothing = MaterialTheme.isNothingOs
     val motionAllowed = animatorDurationScale() > 0f
 
-    // Lifecycles: Entrance & Exit Animators
-    val entranceScale = remember { Animatable(if (isNothing || !motionAllowed) 1f else 0.94f) }
-    val entranceAlpha = remember { Animatable(if (!motionAllowed) 1f else 0f) }
-    val exitScale = remember { Animatable(1f) }
-    val exitAlpha = remember { Animatable(1f) }
+    val clockSec = remember { Animatable(0f) }
+    val nothingProgress = remember { Animatable(0f) }
+    val nothingAlpha = remember { Animatable(if (!motionAllowed) 1f else 0f) }
 
-    // Progress, Quantum Convergence & Bloom Animators
-    val progress = remember { Animatable(0f) }
-    val orbitRadiusMultiplier = remember { Animatable(1f) }
-    val bloomAlpha = remember { Animatable(0f) }
-    var isExiting by remember { mutableStateOf(false) }
-
-    // Ensure onLoadingComplete is called exactly once
     val currentOnLoadingComplete by rememberUpdatedState(onLoadingComplete)
-    var completedCalled by remember { mutableStateOf(false) }
+    val completedCalled = remember { AtomicBoolean(false) }
     val completeOnce = remember {
         {
-            if (!completedCalled) {
-                completedCalled = true
+            if (completedCalled.compareAndSet(false, true)) {
                 currentOnLoadingComplete()
             }
         }
     }
 
-    // Master Timeline Sequencing Pipeline (<520ms total; >400ms for callback-update invariant; instant skip when reduced motion is active)
     LaunchedEffect(isNothing, motionAllowed) {
         if (!motionAllowed) {
-            progress.snapTo(1f)
+            clockSec.snapTo(TOTAL_DURATION_SEC)
+            nothingProgress.snapTo(1f)
             completeOnce()
             return@LaunchedEffect
         }
 
         val safetyTimeoutJob = launch {
-            delay(750)
+            delay(2200)
             completeOnce()
         }
 
         try {
             if (isNothing) {
-                // Mechanical percussive boot sequence (80ms fade in + 350ms segmented fill + 75ms fade out)
                 launch {
-                    entranceAlpha.animateTo(1f, AppleSprings.nothingEnterTween(80))
+                    nothingAlpha.animateTo(1f, AppleSprings.nothingEnterTween(80))
                 }
-                progress.animateTo(
+                nothingProgress.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)
                 )
-                isExiting = true
-                exitAlpha.animateTo(0f, AppleSprings.nothingExitTween(75))
+                nothingAlpha.animateTo(0f, AppleSprings.nothingExitTween(75))
             } else {
-                // Phase 1 & 2 (0 - 360ms): Crisp overlapped entrance + progress fill
-                launch {
-                    entranceScale.animateTo(1f, animationSpec = AppleSprings.SnappyFloat)
+                // Single linear time driver — all motion evaluated inside graphicsLayer/Canvas
+                // so zero recompositions occur during the entire launch sequence.
+                val hapticJob = launch {
+                    delay((IMPACT_TIME_SEC * 1000f).toLong())
+                    try {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    } catch (_: Exception) {}
                 }
-                launch {
-                    entranceAlpha.animateTo(1f, animationSpec = tween(90, easing = FastOutSlowInEasing))
-                }
-                progress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+                clockSec.animateTo(
+                    targetValue = TOTAL_DURATION_SEC,
+                    animationSpec = tween(
+                        durationMillis = TOTAL_DURATION_MS,
+                        easing = LinearEasing
+                    )
                 )
-
-                // Phase 3 (360 - 425ms): Quantum lock convergence
-                try {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                } catch (_: Exception) {}
-
-                launch {
-                    orbitRadiusMultiplier.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(durationMillis = 65, easing = FastOutSlowInEasing)
-                    )
-                }
-                launch {
-                    bloomAlpha.animateTo(
-                        targetValue = 0.6f,
-                        animationSpec = tween(durationMillis = 35, easing = LinearOutSlowInEasing)
-                    )
-                    bloomAlpha.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(durationMillis = 40, easing = LinearOutSlowInEasing)
-                    )
-                }
-                delay(65)
-
-                // Phase 4 (425 - 500ms): Fast optical exit (disables infinite loops)
-                isExiting = true
-                launch {
-                    exitScale.animateTo(
-                        targetValue = 1.04f,
-                        animationSpec = tween(durationMillis = 75, easing = AppleSprings.EaseOut)
-                    )
-                }
-                exitAlpha.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 75, easing = AppleSprings.EaseOut)
-                )
+                hapticJob.cancel()
             }
 
             safetyTimeoutJob.cancel()
@@ -203,15 +206,22 @@ fun AppLoadingScreen(
     }
 
     if (isNothing) {
-        // Nothing OS: flat OLED dot-matrix mechanical boot sequence without floating/glowing gradients
+        // Nothing OS dormant dot-matrix boot sequence
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .testTag("quantum_loading_root")
                 .background(NothingBlack)
                 .nothingDotGridBackground()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    }
+                }
                 .graphicsLayer {
-                    alpha = exitAlpha.value * entranceAlpha.value
+                    alpha = nothingAlpha.value
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -259,7 +269,6 @@ fun AppLoadingScreen(
 
                 Spacer(modifier = Modifier.height(AppSpacing.Medium))
 
-                // Mechanical 16-segment progress bar rendered purely on Canvas
                 Canvas(
                     modifier = Modifier
                         .width(192.dp)
@@ -268,17 +277,13 @@ fun AppLoadingScreen(
                     val segments = 16
                     val gapPx = 2.dp.toPx()
                     val segWidth = (size.width - gapPx * (segments - 1)) / segments
-                    val filledCount = (progress.value.coerceIn(0f, 1f) * segments).roundToInt()
+                    val filledCount = (nothingProgress.value.coerceIn(0f, 1f) * segments).roundToInt()
                     for (i in 0 until segments) {
-                        val color = when {
-                            i == filledCount - 1 && filledCount < segments -> NothingRed
-                            i < filledCount -> NothingTextDisplay
-                            else -> NothingBorder
-                        }
+                        val color = if (i < filledCount) NothingRed else NothingBorder
                         drawRect(
                             color = color,
-                            topLeft = Offset(i * (segWidth + gapPx), 0f),
-                            size = Size(segWidth, size.height)
+                            topLeft = Offset(x = i * (segWidth + gapPx), y = 0f),
+                            size = Size(width = segWidth, height = size.height)
                         )
                     }
                 }
@@ -287,377 +292,296 @@ fun AppLoadingScreen(
         return
     }
 
-    // Continuous rotation animation: strictly disabled when exiting or reduced motion is active
-    val runInfiniteOrbits = motionAllowed && !isExiting
-    val tState: State<Float>
-    val proteinOrbitAngleState: State<Float>
-    val carbOrbitAngleState: State<Float>
-    val fatOrbitAngleState: State<Float>
-
-    if (runInfiniteOrbits) {
-        val infiniteTransition = rememberInfiniteTransition(label = "quantum_engine")
-        tState = infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(2800, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "core_t"
-        )
-        proteinOrbitAngleState = infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2400, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "protein_angle"
-        )
-        carbOrbitAngleState = infiniteTransition.animateFloat(
-            initialValue = 360f,
-            targetValue = 0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2800, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "carb_angle"
-        )
-        fatOrbitAngleState = infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "fat_angle"
-        )
-    } else {
-        tState = remember { mutableFloatStateOf(0f) }
-        proteinOrbitAngleState = remember { mutableFloatStateOf(0f) }
-        carbOrbitAngleState = remember { mutableFloatStateOf(360f) }
-        fatOrbitAngleState = remember { mutableFloatStateOf(0f) }
+    // Midnight OLED + Bio-Luminescent Emerald Aura stage palette
+    val macros = MaterialTheme.macroColors
+    val emeraldGlow = Color(0xFF4ADE80)
+    val mintSoft = Color(0xFF86EFAC)
+    val proteinColor = macros.protein
+    val carbColor = macros.carbs
+    val fatColor = macros.fat
+    val bubbleColors = remember(emeraldGlow, carbColor, fatColor) {
+        listOf(emeraldGlow, carbColor, fatColor)
     }
 
-    val macroProtein = FoodLabPalette.ProteinGreen
-    val macroCarb = FoodLabPalette.CarbsAmber
-    val macroFat = FoodLabPalette.FatCyan
-    val bgColor = Color.Black
-    val textPrimary = Color.White
-    val textSecondary = FoodLabPalette.TextMuted
-    val progressBarBg = Color.White.copy(alpha = 0.12f)
-
-    // Cached stroke and brush objects to eliminate draw allocations
-    val orbitStroke = remember(density) {
-        Stroke(width = density.run { 1.5.dp.toPx() })
-    }
-    val cometStroke = remember(density) {
-        Stroke(width = density.run { 2.2.dp.toPx() }, cap = StrokeCap.Round)
-    }
-
-    val glowRadiusPx = remember(density) { density.run { 140.dp.toPx() } }
-    val bloomRadiusPx = remember(density) { density.run { 130.dp.toPx() } }
-    val photonGlowRadiusPx = remember(density) { density.run { 8.5.dp.toPx() } }
-    val photonCoreRadiusPx = remember(density) { density.run { 2.6.dp.toPx() } }
-    val bobAmpPx = remember(density) { density.run { 4.dp.toPx() } }
-    val sparkRadiiPx = remember(density) { FloatArray(4) { idx -> density.run { (2.2f - (idx + 1) * 0.35f).dp.toPx() } } }
-    val orbitRadiiPx = remember(density) {
-        floatArrayOf(
-            density.run { 100.dp.toPx() }, density.run { 38.dp.toPx() },
-            density.run { 90.dp.toPx() }, density.run { 34.dp.toPx() },
-            density.run { 110.dp.toPx() }, density.run { 30.dp.toPx() }
-        )
-    }
-
-    val ambientGlowBrush = remember(density, macroFat) {
-        Brush.radialGradient(
+    val stageBgBrush = remember {
+        Brush.verticalGradient(
             colors = listOf(
-                FoodLabPalette.Emerald.copy(alpha = 0.16f),
-                macroFat.copy(alpha = 0.08f),
-                Color.Transparent
-            ),
-            center = Offset.Zero,
-            radius = density.run { 140.dp.toPx() }
+                Color(0xFF060A0D),
+                Color(0xFF081410),
+                Color(0xFF06090C)
+            )
         )
     }
 
-    val bloomBrush = remember(density, macroProtein, macroFat) {
-        Brush.radialGradient(
-            colors = listOf(
-                Color.White,
-                macroProtein.copy(alpha = 0.70f),
-                macroFat.copy(alpha = 0.30f),
-                Color.Transparent
-            ),
-            center = Offset.Zero,
-            radius = density.run { 130.dp.toPx() }
-        )
-    }
+    val dropHeightPx = remember(density) { with(density) { 86.dp.toPx() } }
+    val slimeHalfHPx = remember(density) { with(density) { (SLIME_H_DP * 0.5f).dp.toPx() } }
+    val ghostRelXPx = remember(density) { with(density) { GHOST_REL_X_DP.dp.toPx() } }
+    val ghostRelYPx = remember(density) { with(density) { GHOST_REL_Y_DP.dp.toPx() } }
+    val ghostSwoopStartXPx = remember(density) { with(density) { 96.dp.toPx() } }
+    val ghostSwoopStartYPx = remember(density) { with(density) { -58.dp.toPx() } }
+    val ghostSwoopCtrlXPx = remember(density) { with(density) { 34.dp.toPx() } }
+    val ghostSwoopCtrlYPx = remember(density) { with(density) { 36.dp.toPx() } }
+    val ghostFloatAmpPx = remember(density) { with(density) { 5.dp.toPx() } }
+    val wordmarkOffsetPx = remember(density) { with(density) { 148.dp.toPx() } }
+    val wordmarkRisePx = remember(density) { with(density) { 18.dp.toPx() } }
+    val exitShiftPx = remember(density) { with(density) { -22.dp.toPx() } }
+    val bubbleRisePx = remember(density) { with(density) { 42.dp.toPx() } }
 
-    val proteinPhotonBrush = remember(density, macroProtein) {
-        Brush.radialGradient(
-            colors = listOf(
-                Color.White,
-                macroProtein.copy(alpha = 0.85f),
-                Color.Transparent
-            ),
-            center = Offset.Zero,
-            radius = density.run { 8.5.dp.toPx() }
-        )
-    }
-
-    val carbPhotonBrush = remember(density, macroCarb) {
-        Brush.radialGradient(
-            colors = listOf(
-                Color.White,
-                macroCarb.copy(alpha = 0.85f),
-                Color.Transparent
-            ),
-            center = Offset.Zero,
-            radius = density.run { 8.5.dp.toPx() }
-        )
-    }
-
-    val fatPhotonBrush = remember(density, macroFat) {
-        Brush.radialGradient(
-            colors = listOf(
-                Color.White,
-                macroFat.copy(alpha = 0.85f),
-                Color.Transparent
-            ),
-            center = Offset.Zero,
-            radius = density.run { 8.5.dp.toPx() }
-        )
-    }
-
-    val progressBarBrush = remember(macroFat, macroCarb) {
-        Brush.horizontalGradient(listOf(FoodLabPalette.Emerald, macroFat, macroCarb))
-    }
-
-    // Root Container running GPU transforms
     Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("quantum_loading_root")
-            .background(bgColor)
+            .background(stageBgBrush)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
+            }
             .graphicsLayer {
-                val scale = exitScale.value * entranceScale.value
-                scaleX = scale
-                scaleY = scale
-                alpha = exitAlpha.value * entranceAlpha.value
+                val exitU = easeOutCubic(seg(clockSec.value, EXIT_START_SEC, TOTAL_DURATION_SEC))
+                alpha = 1f - exitU
+                val s = lerpF(1f, 1.035f, exitU)
+                scaleX = s
+                scaleY = s
+                translationY = exitShiftPx * exitU
             },
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = AppSpacing.Medium)
-        ) {
-            // Core & 3D Quantum Orbit System
-            Box(
-                modifier = Modifier.size(280.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                // Background Glow, Orbits and Bloom Flash
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val coreBobPx = (sin(tState.value) * bobAmpPx)
-                    val centerOffset = Offset(size.width / 2f, size.height / 2f + coreBobPx)
-                    val mult = orbitRadiusMultiplier.value
+        // Living bioluminescent emerald spotlight + floor shadow + ripples + macro bubbles
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val t = clockSec.value
+            val spotU = easeOutCubic(seg(t, 0f, 0.50f))
+            val breath = 0.92f + 0.08f * sin(t * 3.0f)
+            val centerX = size.width * 0.5f
+            val stageCenterY = size.height * 0.44f
+            val floorY = stageCenterY + slimeHalfHPx - 6.dp.toPx()
 
-                    // 1. Volumetric Ambient Backlight
-                    withTransform({
-                        translate(centerOffset.x, centerOffset.y)
-                    }) {
-                        drawCircle(
-                            brush = ambientGlowBrush,
-                            radius = glowRadiusPx,
-                            center = Offset.Zero,
-                            alpha = 0.85f
-                        )
-                    }
+            // Emerald aura pool behind Slime
+            val auraRadius = size.minDimension * 0.58f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        FoodLabPalette.Emerald.copy(alpha = 0.28f * spotU * breath),
+                        Color(0xFF0E5A36).copy(alpha = 0.14f * spotU * breath),
+                        Color.Transparent
+                    ),
+                    center = Offset(centerX, stageCenterY),
+                    radius = auraRadius
+                ),
+                center = Offset(centerX, stageCenterY),
+                radius = auraRadius
+            )
 
-                    // Helper to render an inclined quantum orbit
-                    fun drawQuantumOrbit(
-                        color: Color,
-                        photonBrush: Brush,
-                        inclinationDeg: Float,
-                        rxBasePx: Float,
-                        ryBasePx: Float,
-                        particleAngleDeg: Float,
-                        trailLengthDeg: Float = 50f
-                    ) {
-                        val rx = rxBasePx * mult
-                        val ry = ryBasePx * mult
-                        if (rx <= 0.5f || ry <= 0.5f) return
-
-                        withTransform({
-                            rotate(degrees = inclinationDeg, pivot = centerOffset)
-                        }) {
-                            val topLeft = Offset(centerOffset.x - rx, centerOffset.y - ry)
-                            val ovalSize = Size(rx * 2f, ry * 2f)
-
-                            // Base Elliptical Track
-                            drawOval(
-                                color = color.copy(alpha = 0.32f * mult),
-                                topLeft = topLeft,
-                                size = ovalSize,
-                                style = orbitStroke
-                            )
-
-                            // Comet Trail Arc
-                            val arcStart = particleAngleDeg - trailLengthDeg
-                            drawArc(
-                                color = color.copy(alpha = 0.65f * mult),
-                                startAngle = arcStart,
-                                sweepAngle = trailLengthDeg,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = ovalSize,
-                                style = cometStroke
-                            )
-
-                            // Orbiting Photon Head
-                            val rad = particleAngleDeg * DEG_TO_RAD
-                            val headX = centerOffset.x + rx * cos(rad)
-                            val headY = centerOffset.y + ry * sin(rad)
-                            val headPos = Offset(headX, headY)
-
-                            withTransform({
-                                translate(headX, headY)
-                            }) {
-                                drawCircle(
-                                    brush = photonBrush,
-                                    center = Offset.Zero,
-                                    radius = photonGlowRadiusPx,
-                                    alpha = mult
-                                )
-                            }
-
-                            drawCircle(
-                                color = Color.White.copy(alpha = mult),
-                                center = headPos,
-                                radius = photonCoreRadiusPx
-                            )
-
-                            // Trailing Comet Sparks
-                            for (i in 0 until 4) {
-                                val sparkRad = (particleAngleDeg - ((i + 1) * 10f)) * DEG_TO_RAD
-                                val sparkX = centerOffset.x + rx * cos(sparkRad)
-                                val sparkY = centerOffset.y + ry * sin(sparkRad)
-                                val sparkAlpha = (0.40f - i * 0.10f).coerceAtLeast(0f) * mult
-                                drawCircle(
-                                    color = color.copy(alpha = sparkAlpha),
-                                    center = Offset(sparkX, sparkY),
-                                    radius = sparkRadiiPx[i]
-                                )
-                            }
-                        }
-                    }
-
-                    // 2. Three 3D Quantum Nutrient Orbits
-                    // Protein: +35°, rx 100.dp, ry 38.dp
-                    drawQuantumOrbit(
-                        color = macroProtein,
-                        photonBrush = proteinPhotonBrush,
-                        inclinationDeg = 35f,
-                        rxBasePx = orbitRadiiPx[0],
-                        ryBasePx = orbitRadiiPx[1],
-                        particleAngleDeg = proteinOrbitAngleState.value + progress.value * 180f
-                    )
-
-                    // Carb: -40°, rx 90.dp, ry 34.dp
-                    drawQuantumOrbit(
-                        color = macroCarb,
-                        photonBrush = carbPhotonBrush,
-                        inclinationDeg = -40f,
-                        rxBasePx = orbitRadiiPx[2],
-                        ryBasePx = orbitRadiiPx[3],
-                        particleAngleDeg = carbOrbitAngleState.value - progress.value * 180f
-                    )
-
-                    // Fat: 0° equatorial, rx 110.dp, ry 30.dp
-                    drawQuantumOrbit(
-                        color = macroFat,
-                        photonBrush = fatPhotonBrush,
-                        inclinationDeg = 0f,
-                        rxBasePx = orbitRadiiPx[4],
-                        ryBasePx = orbitRadiiPx[5],
-                        particleAngleDeg = fatOrbitAngleState.value + progress.value * 240f
-                    )
-
-                    // 3. Convergence Bloom Flash
-                    if (bloomAlpha.value > 0.001f) {
-                        withTransform({
-                            translate(centerOffset.x, centerOffset.y)
-                        }) {
-                            drawCircle(
-                                brush = bloomBrush,
-                                center = Offset.Zero,
-                                radius = bloomRadiusPx,
-                                alpha = bloomAlpha.value
-                            )
-                        }
-                    }
-                }
-
-                // Central Core Floating Symbol
-                Image(
-                    painter = painterResource(id = R.drawable.foodlab_launcher_symbol),
-                    contentDescription = "FoodLab logo",
-                    modifier = Modifier
-                        .size(72.dp)
-                        .graphicsLayer {
-                            translationY = sin(tState.value) * bobAmpPx
-                        },
-                    contentScale = ContentScale.Fit
+            // Secondary cool cyan whisper behind Ghost perch
+            val ghostHaloU = seg(t, 0.40f, 0.98f)
+            if (ghostHaloU > 0.01f) {
+                val gx = centerX + ghostRelXPx
+                val gy = stageCenterY + ghostRelYPx
+                val gRad = 110.dp.toPx()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            fatColor.copy(alpha = 0.20f * ghostHaloU),
+                            Color.Transparent
+                        ),
+                        center = Offset(gx, gy),
+                        radius = gRad
+                    ),
+                    center = Offset(gx, gy),
+                    radius = gRad
                 )
             }
 
-            Spacer(modifier = Modifier.height(AppSpacing.Medium))
-
-            // Minimalist Apple-style Typography
-            Text(
-                text = "FOODLAB",
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
-                    letterSpacing = 2.sp,
-                    lineBreak = LineBreak.Heading
-                ),
-                color = textPrimary
+            // Grounded contact shadow (expands as Slime lands & squashes)
+            val dropU = seg(t, 0.04f, IMPACT_TIME_SEC)
+            val sqX = if (t < IMPACT_TIME_SEC) {
+                lerpF(0.92f, 0.90f, dropU)
+            } else {
+                val dt = t - IMPACT_TIME_SEC
+                1f + 0.20f * exp(-5.4f * dt) * cos(14.5f * dt)
+            }
+            val shRx = 72.dp.toPx() * sqX * lerpF(0.62f, 1.0f, dropU)
+            val shRy = shRx * 0.18f
+            drawOval(
+                color = Color(0xFF02110A).copy(alpha = 0.65f * lerpF(0.25f, 1f, dropU)),
+                topLeft = Offset(centerX - shRx, floorY - shRy),
+                size = Size(shRx * 2f, shRy * 2f)
             )
 
-            Spacer(modifier = Modifier.height(AppSpacing.Tight))
-
-            Text(
-                text = "CARICAMENTO",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.5.sp,
-                    lineBreak = LineBreak.Heading
-                ),
-                color = textSecondary
+            // Two expanding emerald shockwave ripples on impact
+            val rippleSpecs = listOf(
+                Triple(0.33f, 128.dp.toPx(), emeraldGlow),
+                Triple(0.43f, 162.dp.toPx(), mintSoft)
             )
+            for ((delaySec, maxRx, col) in rippleSpecs) {
+                val ru = seg(t, delaySec, delaySec + 0.72f)
+                if (ru > 0f && ru < 1f) {
+                    val eu = easeOutCubic(ru)
+                    val rx = lerpF(24.dp.toPx(), maxRx, eu)
+                    val ry = rx * 0.24f
+                    val alpha = (1f - eu) * (1f - eu) * 0.72f
+                    val strokePx = lerpF(2.8f, 0.9f, eu).dp.toPx()
+                    drawOval(
+                        color = col.copy(alpha = alpha),
+                        topLeft = Offset(centerX - rx, floorY - ry),
+                        size = Size(rx * 2f, ry * 2f),
+                        style = Stroke(width = strokePx)
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(AppSpacing.Medium))
+            // Floating macro energy bubbles drifting upward after impact
+            for (spec in BIO_BUBBLES) {
+                val bu = seg(t, spec.startSec, spec.startSec + spec.durationSec)
+                if (bu > 0f && bu < 1f) {
+                    val eu = easeOutCubic(bu)
+                    val px = centerX + spec.offsetX.dp.toPx() * (0.76f + 0.30f * eu) +
+                        sin(t * 3.5f + spec.offsetX) * 3.5.dp.toPx()
+                    val py = floorY + spec.offsetY.dp.toPx() - eu * bubbleRisePx
+                    val a = sin(bu * PI.toFloat())
+                    val rPx = spec.radiusDp.dp.toPx()
+                    val col = bubbleColors[spec.colorIndex]
+                    drawCircle(
+                        color = col.copy(alpha = 0.28f * a),
+                        radius = rPx * 2.2f,
+                        center = Offset(px, py)
+                    )
+                    drawCircle(
+                        color = col.copy(alpha = 0.88f * a),
+                        radius = rPx,
+                        center = Offset(px, py)
+                    )
+                }
+            }
+        }
 
-            // Slim Gradient Progress Bar / Pill
-            Box(
+        // Animated Real Mascots & Brand Wordmark stacked cleanly
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Align mascot center vertically at 44% height for ideal visual balance
+                    translationY = -size.height * 0.06f
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            // 1. REAL Bio-Slime (drop -> juicy bottom-anchored jelly squash & stretch -> gentle breathe)
+            Image(
+                painter = painterResource(id = R.drawable.foodlab_mascot_slime),
+                contentDescription = "FoodLab mascot",
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .width(180.dp)
-                    .height(AppSpacing.Micro)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(progressBarBg)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = progress.value.coerceIn(0f, 1f)
-                            transformOrigin = TransformOrigin(0f, 0.5f)
+                    .size(width = SLIME_W_DP.dp, height = SLIME_H_DP.dp)
+                    .graphicsLayer {
+                        val t = clockSec.value
+                        val dropU = seg(t, 0.04f, IMPACT_TIME_SEC)
+                        alpha = seg(t, 0.04f, 0.16f)
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+
+                        if (t < IMPACT_TIME_SEC) {
+                            translationY = -dropHeightPx * (1f - easeInCubic(dropU))
+                            scaleX = lerpF(0.92f, 0.90f, dropU)
+                            scaleY = lerpF(1.08f, 1.12f, dropU)
+                        } else {
+                            translationY = 0f
+                            val dt = t - IMPACT_TIME_SEC
+                            val imp = exp(-5.4f * dt) * cos(14.5f * dt)
+                            val breathe = sin((t - 0.9f) * 3.0f) * 0.018f * seg(t, 0.8f, 1.3f)
+                            scaleX = (1f + 0.20f * imp) * (1f - breathe * 0.6f)
+                            scaleY = (1f - 0.19f * imp) * (1f + breathe)
                         }
-                        .background(progressBarBrush)
+                    }
+            )
+
+            // 2. REAL Companion Ghost (curved Bezier swoop -> playful tilt -> weightless float)
+            Image(
+                painter = painterResource(id = R.drawable.foodlab_mascot_ghost),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(width = GHOST_W_DP.dp, height = GHOST_H_DP.dp)
+                    .graphicsLayer {
+                        val t = clockSec.value
+                        val swoopU = seg(t, 0.36f, 0.94f)
+                        if (swoopU <= 0.005f) {
+                            alpha = 0f
+                        } else {
+                            val eu = easeOutQuint(swoopU)
+                            val inv = 1f - eu
+                            val ox = inv * inv * ghostSwoopStartXPx + 2f * inv * eu * ghostSwoopCtrlXPx
+                            val oy = inv * inv * ghostSwoopStartYPx + 2f * inv * eu * ghostSwoopCtrlYPx
+                            val floatY = sin((t - 0.7f) * 3.4f) * ghostFloatAmpPx * seg(t, 0.72f, 1.12f)
+
+                            translationX = ghostRelXPx + ox
+                            translationY = ghostRelYPx + oy + floatY
+                            rotationZ = lerpF(-18f, 0f, springSettle(swoopU, 5.0f, 7.0f)) +
+                                sin(t * 2.6f) * 2.2f * seg(t, 0.9f, 1.3f)
+                            val s = lerpF(0.68f, 1f, springSettle(swoopU, 5.5f, 7.8f))
+                            scaleX = s
+                            scaleY = s
+                            alpha = (swoopU * 2.6f).coerceIn(0f, 1f)
+                        }
+                    }
+            )
+
+            // 3. Brand Wordmark + subtle tagline + macro triad dots beneath Duo
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .graphicsLayer {
+                        val t = clockSec.value
+                        val enterU = easeOutCubic(seg(t, 0.72f, 1.18f))
+                        alpha = enterU
+                        translationY = wordmarkOffsetPx + (1f - enterU) * wordmarkRisePx
+                    }
+            ) {
+                Text(
+                    text = "FoodLab",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 36.sp,
+                        letterSpacing = (-0.8).sp,
+                        lineBreak = LineBreak.Heading
+                    ),
+                    color = Color.White
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "diario nutrizionale",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        letterSpacing = 0.4.sp
+                    ),
+                    color = Color(0xFFB6E8CA)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(proteinColor, carbColor, fatColor).forEachIndexed { index, dotColor ->
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .graphicsLayer {
+                                    val du = seg(
+                                        clockSec.value,
+                                        0.94f + index * 0.06f,
+                                        1.20f + index * 0.06f
+                                    )
+                                    alpha = du
+                                    val s = lerpF(0.6f, 1f, du)
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                                .clip(CircleShape)
+                                .background(dotColor)
+                        )
+                    }
+                }
             }
         }
     }

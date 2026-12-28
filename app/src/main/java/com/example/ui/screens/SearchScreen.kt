@@ -62,6 +62,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -77,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -215,6 +217,26 @@ fun SearchScreen(
 
     val geminiScanUiState by geminiScanViewModel.uiState.collectAsStateWithLifecycle()
     var showMediaSourcePicker by remember { mutableStateOf(false) }
+    var wasSavingGeminiMeal by remember { mutableStateOf(false) }
+
+    LaunchedEffect(geminiScanUiState) {
+        when (val state = geminiScanUiState) {
+            is GeminiScanUiState.Success -> {
+                if (state.isSaving) wasSavingGeminiMeal = true
+            }
+            is GeminiScanUiState.Idle -> {
+                if (wasSavingGeminiMeal) {
+                    wasSavingGeminiMeal = false
+                    soundManager.playSound("power_up")
+                    appleHaptics.tactileClick()
+                }
+            }
+            is GeminiScanUiState.Error -> {
+                wasSavingGeminiMeal = false
+            }
+            else -> Unit
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -233,6 +255,7 @@ fun SearchScreen(
     }
 
     BackHandler(enabled = geminiScanUiState !is GeminiScanUiState.Idle) {
+        wasSavingGeminiMeal = false
         geminiScanViewModel.resetState()
     }
     BackHandler(enabled = mealToEdit != null) { mealToEdit = null }
@@ -681,16 +704,25 @@ fun SearchScreen(
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    text = if (isQueryBlank) "Subito disponibili" else "Ordinati per pertinenza",
+                    text = when {
+                        isSearchLoading && displayedResults.isNotEmpty() -> "Aggiornamento…"
+                        isQueryBlank -> "Subito disponibili"
+                        else -> "Ordinati per pertinenza"
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isSearchLoading && displayedResults.isNotEmpty()) FoodLabPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             val animateSkeleton = animatorDurationScale() > 0f && !MaterialTheme.isNothingOs
-            val skeletonAlphaState = if (isSearchLoading && selectedFilter != "COMBINAZIONI" && animateSkeleton) {
+            val skeletonAlphaState = if (
+                isSearchLoading &&
+                selectedFilter != "COMBINAZIONI" &&
+                animateSkeleton &&
+                displayedResults.isEmpty()
+            ) {
                 val infiniteTransition = rememberInfiniteTransition(label = "skeletonPulse")
                 infiniteTransition.animateFloat(
                     initialValue = 0.3f,
@@ -708,7 +740,9 @@ fun SearchScreen(
             val listState = rememberLazyListState()
 
             // Main Single Scrollable Area
-            val listBottomInset = rememberSafeBottomInset(includeIme = false)
+            val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val safeNavBottomInset = rememberSafeBottomInset(includeIme = false)
+            val listBottomInset = if (isImeVisible) 0.dp else safeNavBottomInset
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -859,26 +893,6 @@ fun SearchScreen(
                                 }
                             }
                         }
-                    }
-                }
-
-                // Results Container Header
-                item(key = "results_header", contentType = "results_header") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.Micro),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isQueryBlank) "Recenti e preferiti" else "Risultati ricerca",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${displayedResults.size}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
-                            color = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
 
@@ -1055,7 +1069,7 @@ fun SearchScreen(
                         }
                     }
                 } else {
-                    if (isSearchLoading) {
+                    if (isSearchLoading && displayedResults.isEmpty()) {
                         if (isNothing) {
                             item(key = "nothing_loading", contentType = "nothing_loading") {
                                 NothingLoadingIndicator(
@@ -1296,34 +1310,41 @@ fun SearchScreen(
                 title = "SALVA COMBINAZIONE",
                 subtitle = "${mealsInThisCategory.size} ALIMENTI · ${MealTypes.displayName(mealType).uppercase()}"
             ) {
-                NothingTextField(
-                    value = templateNameInput,
-                    onValueChange = { templateNameInput = it },
-                    label = "NOME COMBINAZIONE",
-                    placeholder = "es. ${MealTypes.displayName(mealType)} preferita"
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
-                    NothingPillButton(
-                        text = "ANNULLA",
-                        onClick = { showSaveTemplateDialog = false },
-                        isPrimary = false,
-                        modifier = Modifier.weight(1f),
-                        minHeight = 48.dp
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    NothingTextField(
+                        value = templateNameInput,
+                        onValueChange = { templateNameInput = it },
+                        label = "NOME COMBINAZIONE",
+                        placeholder = "es. ${MealTypes.displayName(mealType)} preferita"
                     )
-                    NothingPillButton(
-                        text = "SALVA COMBO",
-                        onClick = {
-                            if (templateNameInput.isNotBlank()) {
-                                soundManager.playSound("coin")
-                                viewModel.saveMealGroupAsTemplate(templateNameInput.trim(), mealsInThisCategory)
-                                showSaveTemplateDialog = false
-                                templateNameInput = ""
-                            }
-                        },
-                        isPrimary = true,
-                        modifier = Modifier.weight(1f),
-                        minHeight = 48.dp
-                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                        NothingPillButton(
+                            text = "ANNULLA",
+                            onClick = { showSaveTemplateDialog = false },
+                            isPrimary = false,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 48.dp
+                        )
+                        NothingPillButton(
+                            text = "SALVA COMBO",
+                            onClick = {
+                                if (templateNameInput.isNotBlank()) {
+                                    soundManager.playSound("coin")
+                                    viewModel.saveMealGroupAsTemplate(templateNameInput.trim(), mealsInThisCategory)
+                                    showSaveTemplateDialog = false
+                                    templateNameInput = ""
+                                }
+                            },
+                            isPrimary = true,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 48.dp
+                        )
+                    }
                 }
             }
         } else {
@@ -1338,15 +1359,15 @@ fun SearchScreen(
                 val dialogBg = if (isNeo) NeoBrutalSurface else FoodLabPalette.CardElevated
 
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding(),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = dialogShape,
                     colors = CardDefaults.cardColors(containerColor = dialogBg, contentColor = Color.White),
                     border = dialogBorder
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = 14.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = AppSpacing.Default, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                     ) {
                         Box(
@@ -1501,56 +1522,63 @@ fun SearchScreen(
                 title = "CODICE A BARRE",
                 subtitle = "EAN / UPC"
             ) {
-                if (scanError != null) {
-                    Text(
-                        text = "[ERROR] ${scanError.orEmpty()}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = NothingMonoFontFamily),
-                        color = NothingRed
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    if (scanError != null) {
+                        Text(
+                            text = "[ERROR] ${scanError.orEmpty()}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = NothingMonoFontFamily),
+                            color = NothingRed
+                        )
+                    }
+                    NothingTextField(
+                        value = manualBarcodeQuery,
+                        onValueChange = { input -> manualBarcodeQuery = input.filter { it.isDigit() }.take(32) },
+                        label = "CODICE A BARRE",
+                        placeholder = "8001234567890",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            if (manualBarcodeQuery.isNotBlank()) lookupBarcode(manualBarcodeQuery)
+                        })
                     )
-                }
-                NothingTextField(
-                    value = manualBarcodeQuery,
-                    onValueChange = { input -> manualBarcodeQuery = input.filter { it.isDigit() }.take(32) },
-                    label = "CODICE A BARRE",
-                    placeholder = "8001234567890",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {
-                        if (manualBarcodeQuery.isNotBlank()) lookupBarcode(manualBarcodeQuery)
-                    })
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+                        NothingPillButton(
+                            text = "CAMERA",
+                            onClick = {
+                                showScannerDialog = false
+                                startCameraScan()
+                            },
+                            isPrimary = false,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 48.dp
+                        )
+                        NothingPillButton(
+                            text = if (scanError != null) "RIPROVA" else "CERCA",
+                            onClick = { if (manualBarcodeQuery.isNotBlank()) lookupBarcode(manualBarcodeQuery) },
+                            enabled = manualBarcodeQuery.isNotBlank(),
+                            isPrimary = true,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 48.dp
+                        )
+                    }
                     NothingPillButton(
-                        text = "CAMERA",
+                        text = "+ CREA MANUALMENTE",
                         onClick = {
                             showScannerDialog = false
-                            startCameraScan()
+                            val isBarcode = manualBarcodeQuery.isNotBlank() && manualBarcodeQuery.all { it.isDigit() }
+                            val barcodeParam = if (isBarcode) manualBarcodeQuery.trim() else ""
+                            val nameParam = if (!isBarcode) manualBarcodeQuery.trim() else ""
+                            onNavigateToCreateFood(barcodeParam, nameParam)
                         },
                         isPrimary = false,
-                        modifier = Modifier.weight(1f),
-                        minHeight = 48.dp
-                    )
-                    NothingPillButton(
-                        text = if (scanError != null) "RIPROVA" else "CERCA",
-                        onClick = { if (manualBarcodeQuery.isNotBlank()) lookupBarcode(manualBarcodeQuery) },
-                        enabled = manualBarcodeQuery.isNotBlank(),
-                        isPrimary = true,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         minHeight = 48.dp
                     )
                 }
-                NothingPillButton(
-                    text = "+ CREA MANUALMENTE",
-                    onClick = {
-                        showScannerDialog = false
-                        val isBarcode = manualBarcodeQuery.isNotBlank() && manualBarcodeQuery.all { it.isDigit() }
-                        val barcodeParam = if (isBarcode) manualBarcodeQuery.trim() else ""
-                        val nameParam = if (!isBarcode) manualBarcodeQuery.trim() else ""
-                        onNavigateToCreateFood(barcodeParam, nameParam)
-                    },
-                    isPrimary = false,
-                    modifier = Modifier.fillMaxWidth(),
-                    minHeight = 48.dp
-                )
             }
         } else {
             CurtainModalOverlay(
@@ -1565,15 +1593,15 @@ fun SearchScreen(
                 val scannerBg = if (isNeo) NeoBrutalSurface else MaterialTheme.colorScheme.surfaceContainerHigh
 
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding(),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = FoodLabPalette.CardElevated, contentColor = Color.White),
                     border = BorderStroke(1.dp, FoodLabPalette.BorderSoft)
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = AppSpacing.Default, vertical = 14.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = AppSpacing.Default, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                     ) {
                         Box(
@@ -1588,13 +1616,13 @@ fun SearchScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "CODICE A BARRE",
+                                "Codice a barre",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color.White,
                                 modifier = Modifier.semantics { heading() }
                             )
-                            IconButton(onClick = dismissWithAnimation) {
+                            IconButton(onClick = dismissWithAnimation, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Default.Close, contentDescription = "Chiudi", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -1647,6 +1675,8 @@ fun SearchScreen(
                                 },
                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                                 shape = RoundedCornerShape(scannerInnerRadius),
+                                border = BorderStroke(1.dp, FoodLabPalette.BorderSoft),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                                 contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
                             ) {
                                 Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1664,7 +1694,12 @@ fun SearchScreen(
                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                                 shape = RoundedCornerShape(scannerInnerRadius),
                                 contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = FoodLabPalette.Emerald,
+                                    contentColor = Color.Black,
+                                    disabledContainerColor = FoodLabPalette.CardLow,
+                                    disabledContentColor = FoodLabPalette.TextMuted
+                                )
                             ) {
                                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(AppSpacing.Tight))
@@ -1715,7 +1750,7 @@ fun SearchScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .safeBottomInsetPadding(extra = AppSpacing.Medium, includeIme = true)
+                    .safeBottomInsetPadding(extra = AppSpacing.Medium, includeIme = false)
                     .padding(horizontal = AppSpacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
@@ -1836,14 +1871,14 @@ fun SearchScreen(
             geminiScanViewModel.updateAdjustedGrams(grams)
         },
         onConfirmMeal = { result, grams, targetMeal, date ->
+            wasSavingGeminiMeal = true
             geminiScanViewModel.confirmAndLogMeal(result, grams, targetMeal, date)
-            soundManager.playSound("power_up")
-            appleHaptics.tactileClick()
         },
         onRetry = {
             geminiScanViewModel.retryLastScan()
         },
         onDismiss = {
+            wasSavingGeminiMeal = false
             geminiScanViewModel.resetState()
         }
     )

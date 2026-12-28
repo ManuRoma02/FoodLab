@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,7 +46,8 @@ sealed interface GeminiScanUiState {
     data class Success(
         val result: GeminiFoodScanResult,
         val adjustedGrams: Int,
-        val isSaving: Boolean = false
+        val isSaving: Boolean = false,
+        val saveError: String? = null
     ) : GeminiScanUiState {
         /**
          * Convenience accessor returning the scan result scaled to [adjustedGrams].
@@ -73,14 +76,17 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
     private val repository: Repository = (application as? FoodLabApplication)?.repository
         ?: throw IllegalArgumentException("Application must be FoodLabApplication or repository must be provided explicitly"),
     private val widgetUpdater: (Context) -> Unit = { WidgetUpdater.updateAllWidgets(it) },
-    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow<GeminiScanUiState>(GeminiScanUiState.Idle)
     val uiState: StateFlow<GeminiScanUiState> = _uiState.asStateFlow()
 
     private var lastAnalyzedBytes: ByteArray? = null
+    @Volatile
     private var activeScanJob: Job? = null
+    @Volatile
     private var activeSaveJob: Job? = null
 
     /**
@@ -90,7 +96,7 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
         val currentState = _uiState.value
         if (currentState is GeminiScanUiState.Success && !currentState.isSaving) {
             val safeGrams = grams.coerceIn(1, 5_000)
-            _uiState.value = currentState.copy(adjustedGrams = safeGrams)
+            _uiState.value = currentState.copy(adjustedGrams = safeGrams, saveError = null)
         }
     }
 
@@ -100,6 +106,8 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
     fun resetState() {
         activeScanJob?.cancel()
         activeScanJob = null
+        activeSaveJob?.cancel()
+        activeSaveJob = null
         _uiState.value = GeminiScanUiState.Idle
         lastAnalyzedBytes = null
     }
@@ -139,7 +147,7 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
         lateinit var job: Job
         job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             _uiState.value = GeminiScanUiState.Analyzing("Preparazione e compressione immagine...")
-            val bytes = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val bytes = withContext(ioDispatcher) {
                 decodeAndCompressUri(getApplication(), uri, maxDimension, quality)
             }
             if (!isActive || activeScanJob !== job) return@launch
@@ -252,7 +260,7 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
             if (currentState.isSaving) {
                 return activeSaveJob ?: Job().apply { complete() }
             }
-            _uiState.value = currentState.copy(isSaving = true)
+            _uiState.value = currentState.copy(isSaving = true, saveError = null)
         }
         lateinit var job: Job
         job = viewModelScope.launch(start = CoroutineStart.LAZY) {
@@ -264,7 +272,7 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
                     result
                 }.normalized()
 
-                withContext(defaultDispatcher) {
+                withContext(ioDispatcher) {
                     // 1. Create or persist FoodItem in catalog for historical tracking and reuse
                     val foodItem = FoodItem(
                         name = scaledResult.foodName,
@@ -308,19 +316,40 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
                     widgetUpdater(getApplication())
                 }
 
-                // 5. Reset state
+                // 5. Reset state only if this save job is still active and not cancelled by resetState()
+                if (!isActive || activeSaveJob !== job) return@launch
                 _uiState.value = GeminiScanUiState.Idle
                 lastAnalyzedBytes = null
             } catch (e: CancellationException) {
+                val latestState = _uiState.value
+                if (activeSaveJob === job && latestState is GeminiScanUiState.Success) {
+                    _uiState.value = latestState.copy(isSaving = false)
+                }
                 throw e
             } catch (e: Exception) {
-                _uiState.value = GeminiScanUiState.Error(
-                    message = e.localizedMessage ?: "Errore durante il salvataggio del pasto",
-                    canRetry = false
-                )
+                if (activeSaveJob === job) {
+                    val errorMessage = e.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Errore durante il salvataggio del pasto"
+                    val latestState = _uiState.value
+                    if (latestState is GeminiScanUiState.Success) {
+                        _uiState.value = latestState.copy(
+                            isSaving = false,
+                            saveError = errorMessage
+                        )
+                    } else {
+                        _uiState.value = GeminiScanUiState.Error(
+                            message = errorMessage,
+                            canRetry = false
+                        )
+                    }
+                }
             } finally {
                 if (activeSaveJob === job) {
                     activeSaveJob = null
+                    val latestState = _uiState.value
+                    if (latestState is GeminiScanUiState.Success && latestState.isSaving) {
+                        _uiState.value = latestState.copy(isSaving = false)
+                    }
                 }
             }
         }
@@ -376,41 +405,101 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
             return outputStream.toByteArray()
         }
 
-        private fun decodeAndCompressUri(
+        internal fun decodeAndCompressUri(
             context: Context,
             uri: Uri,
             maxDimension: Int,
             quality: Int
         ): ByteArray? {
-            val resolver = context.contentResolver
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input, null, bounds)
-            } ?: return null
-
-            var sampleSize = 1
-            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
-            if (maxDim > maxDimension) {
-                while ((maxDim / (sampleSize * 2)) >= maxDimension) {
-                    sampleSize *= 2
-                }
-            }
-
-            val decodeOpts = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val bitmap = resolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input, null, decodeOpts)
-            } ?: return null
-
             return try {
-                compressBitmapToJpeg(bitmap, maxDimension, quality)
-            } finally {
-                if (!bitmap.isRecycled) {
-                    bitmap.recycle()
+                val safeMaxDim = maxDimension.coerceAtLeast(1)
+                val resolver = context.contentResolver
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, bounds)
+                } ?: return null
+
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    return null
                 }
+
+                var sampleSize = 1
+                val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+                if (maxDim > safeMaxDim) {
+                    while ((maxDim / (sampleSize * 2)) >= safeMaxDim) {
+                        sampleSize *= 2
+                    }
+                }
+
+                val orientation = try {
+                    resolver.openInputStream(uri)?.use { input ->
+                        ExifInterface(input).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
+                    } ?: ExifInterface.ORIENTATION_NORMAL
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    ExifInterface.ORIENTATION_NORMAL
+                }
+
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                val decodedBitmap = resolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, decodeOpts)
+                } ?: return null
+
+                val orientedBitmap = try {
+                    applyExifOrientation(decodedBitmap, orientation)
+                } catch (e: CancellationException) {
+                    if (!decodedBitmap.isRecycled) decodedBitmap.recycle()
+                    throw e
+                } catch (_: Exception) {
+                    decodedBitmap
+                }
+
+                try {
+                    compressBitmapToJpeg(orientedBitmap, safeMaxDim, quality)
+                } finally {
+                    if (orientedBitmap !== decodedBitmap && !orientedBitmap.isRecycled) {
+                        orientedBitmap.recycle()
+                    }
+                    if (!decodedBitmap.isRecycled) {
+                        decodedBitmap.recycle()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
             }
+        }
+
+        private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                    matrix.setRotate(180f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.setRotate(90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.setRotate(-90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+                else -> return bitmap
+            }
+            return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         }
     }
 }

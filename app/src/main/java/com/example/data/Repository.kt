@@ -47,8 +47,10 @@ class Repository(
         val digitsOnly = clean.filter(Char::isDigit)
         if (digitsOnly.length in 8..14 && digitsOnly == clean) {
             val escBarcode = SearchOptimizer.escapeForLike(digitsOnly)
-            val barcodeSql = "SELECT * FROM foods WHERE barcode = '$escBarcode' OR barcode LIKE '%$escBarcode%' ORDER BY isFavorite DESC, useCount DESC, name ASC LIMIT 50"
-            return foodDao.searchFoodsRaw(SimpleSQLiteQuery(barcodeSql)).flatMapLatest { results ->
+            val barcodeSql = "SELECT * FROM foods WHERE barcode = ? OR barcode LIKE ? ESCAPE '\\' ORDER BY isFavorite DESC, useCount DESC, name ASC LIMIT 50"
+            return foodDao.searchFoodsRaw(
+                SimpleSQLiteQuery(barcodeSql, arrayOf<Any>(digitsOnly, "%$escBarcode%"))
+            ).flatMapLatest { results ->
                 if (results.isNotEmpty()) {
                     flowOf(results)
                 } else {
@@ -65,56 +67,62 @@ class Repository(
         val tokens = SearchOptimizer.searchTokens(clean)
         if (tokens.isEmpty()) return allFoods
 
-        fun buildTokenClause(token: String): String {
+        fun buildTokenClause(token: String, args: MutableList<Any>): String {
             val variants = SearchOptimizer.tokenSqlVariants(token)
             val needles = SearchOptimizer.categoryShapeNeedles(token)
             val sb = StringBuilder(128)
             for (i in variants.indices) {
                 if (i > 0) sb.append(" OR ")
-                val esc = variants[i]
-                sb.append("(name LIKE '%").append(esc).append("%' ESCAPE '\\' OR brand LIKE '%").append(esc).append("%' ESCAPE '\\')")
+                val pattern = "%${variants[i]}%"
+                sb.append("(name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\')")
+                args.add(pattern)
+                args.add(pattern)
             }
             // Expand category tokens (e.g. "pasta", "biscotti", "riso") to their specific shapes/formats in SQL
             for (i in needles.indices) {
                 if (sb.isNotEmpty()) sb.append(" OR ")
-                sb.append("name LIKE '%").append(needles[i]).append("%' ESCAPE '\\'")
+                sb.append("name LIKE ? ESCAPE '\\'")
+                args.add("%${needles[i]}%")
             }
+            if (sb.isEmpty()) return "1=0"
             return sb.toString()
         }
 
         val orderClause = "ORDER BY isFavorite DESC, useCount DESC, isUserCreated DESC, name ASC"
 
-        val baseFlow = if (tokens.size > 1) {
+        val baseArgs = ArrayList<Any>()
+        val baseSql = if (tokens.size > 1) {
             val whereClauses = tokens.joinToString(" AND ") { token ->
-                "(${buildTokenClause(token)})"
+                "(${buildTokenClause(token, baseArgs)})"
             }
-            val sql = "SELECT * FROM foods WHERE $whereClauses $orderClause LIMIT 1000"
-            foodDao.searchFoodsRaw(SimpleSQLiteQuery(sql))
+            "SELECT * FROM foods WHERE $whereClauses $orderClause LIMIT 1000"
         } else {
-            val whereClause = buildTokenClause(tokens[0])
-            val sql = "SELECT * FROM foods WHERE $whereClause $orderClause LIMIT 1000"
-            foodDao.searchFoodsRaw(SimpleSQLiteQuery(sql))
+            val whereClause = buildTokenClause(tokens[0], baseArgs)
+            "SELECT * FROM foods WHERE $whereClause $orderClause LIMIT 1000"
         }
+        val baseFlow = foodDao.searchFoodsRaw(SimpleSQLiteQuery(baseSql, baseArgs.toTypedArray()))
 
         return baseFlow.flatMapLatest { results ->
             if (results.isEmpty()) {
                 if (tokens.size > 1) {
                     val contentTokens = tokens.filter { it !in SearchOptimizer.ITALIAN_STOPWORDS && it.length >= 2 }
                     val fallbackContentFlow = if (contentTokens.isNotEmpty() && contentTokens.size < tokens.size) {
-                        val contentWhere = contentTokens.joinToString(" AND ") { "(${buildTokenClause(it)})" }
+                        val contentArgs = ArrayList<Any>()
+                        val contentWhere = contentTokens.joinToString(" AND ") { "(${buildTokenClause(it, contentArgs)})" }
                         val contentSql = "SELECT * FROM foods WHERE $contentWhere $orderClause LIMIT 1000"
-                        foodDao.searchFoodsRaw(SimpleSQLiteQuery(contentSql))
+                        foodDao.searchFoodsRaw(SimpleSQLiteQuery(contentSql, contentArgs.toTypedArray()))
                     } else null
 
                     val nextFlow = fallbackContentFlow ?: run {
                         // Multi-token prefix AND fallback for typos (e.g. "barila penne" -> prefix "bari" AND "penn")
+                        val prefixArgs = ArrayList<Any>()
                         val prefixWhere = tokens.joinToString(" AND ") { t ->
                             val pLen = if (t.length >= 4) (t.length - 1).coerceAtMost(5).coerceAtLeast(3) else t.length
                             val pfx = t.substring(0, pLen)
-                            "(${buildTokenClause(pfx)})"
+                            "(${buildTokenClause(pfx, prefixArgs)})"
                         }
                         val prefixSql = "SELECT * FROM foods WHERE $prefixWhere $orderClause LIMIT 1000"
-                        foodDao.searchFoodsRaw(SimpleSQLiteQuery(prefixSql))
+                        foodDao.searchFoodsRaw(SimpleSQLiteQuery(prefixSql, prefixArgs.toTypedArray()))
                     }
 
                     nextFlow.flatMapLatest { fallbackResults ->
@@ -123,10 +131,11 @@ class Repository(
                         } else {
                             // As final candidate pool for multi-token, match tokens with balanced UNION per token
                             val orTokens = if (contentTokens.isNotEmpty()) contentTokens else tokens
+                            val unionArgs = ArrayList<Any>()
                             val unionSql = orTokens.joinToString(" UNION ") { token ->
-                                "SELECT * FROM (SELECT * FROM foods WHERE (${buildTokenClause(token)}) $orderClause LIMIT 1000)"
+                                "SELECT * FROM (SELECT * FROM foods WHERE (${buildTokenClause(token, unionArgs)}) $orderClause LIMIT 1000)"
                             }
-                            foodDao.searchFoodsRaw(SimpleSQLiteQuery(unionSql))
+                            foodDao.searchFoodsRaw(SimpleSQLiteQuery(unionSql, unionArgs.toTypedArray()))
                         }
                     }
                 } else if (tokens.size == 1 && tokens[0].length >= 4) {
@@ -134,9 +143,10 @@ class Repository(
                     val token = tokens[0]
                     val prefixLen = (token.length - 1).coerceAtMost(5).coerceAtLeast(3)
                     val prefix = token.substring(0, prefixLen)
-                    val whereClause = buildTokenClause(prefix)
+                    val fallbackArgs = ArrayList<Any>()
+                    val whereClause = buildTokenClause(prefix, fallbackArgs)
                     val fallbackSql = "SELECT * FROM foods WHERE $whereClause $orderClause LIMIT 1000"
-                    foodDao.searchFoodsRaw(SimpleSQLiteQuery(fallbackSql))
+                    foodDao.searchFoodsRaw(SimpleSQLiteQuery(fallbackSql, fallbackArgs.toTypedArray()))
                 } else {
                     flowOf(emptyList())
                 }
@@ -253,6 +263,22 @@ class Repository(
     suspend fun wipeWeights() = weightDao.wipeWeights()
     suspend fun wipeTemplates() = templateDao.wipeTemplates()
 
+    suspend fun wipeAllLocalData() {
+        val wipeBlock: suspend () -> Unit = {
+            mealDao.wipeMeals()
+            templateDao.wipeTemplates()
+            foodDao.wipeFoods()
+            targetDao.wipeTargets()
+            weightDao.wipeWeights()
+            shoppingDao?.wipeShoppingList()
+        }
+        if (database != null) {
+            database.withTransaction { wipeBlock() }
+        } else {
+            wipeBlock()
+        }
+    }
+
     fun getTargetForDate(date: String) = targetDao.getTargetForDate(date).distinctUntilChanged()
     fun getFixedTarget() = targetDao.getFixedTarget().distinctUntilChanged()
     fun getTargetsForDates(dates: List<String>): Flow<List<DailyTarget>> {
@@ -316,11 +342,11 @@ class Repository(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: retrofit2.HttpException) {
-                if (e.code() in 400..499 || e.code() == 504) return emptyList()
-                if (attempts >= 2) return emptyList()
+                if (e.code() in 400..499) return emptyList()
+                if (e.code() == 504 || attempts >= 2) throw e
                 kotlinx.coroutines.delay(200L)
             } catch (e: java.io.IOException) {
-                if (attempts >= 2) return emptyList()
+                if (attempts >= 2) throw e
                 kotlinx.coroutines.delay(200L)
             } catch (_: Exception) {
                 return emptyList()

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Date
+import kotlin.math.roundToInt
 
 class PetStatusWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -79,7 +80,7 @@ class PetStatusWidgetProvider : AppWidgetProvider() {
 
 private fun percentageOf(consumed: Int, target: Int): Int {
     if (target <= 0) return 0
-    return ((consumed.toFloat() / target.toFloat()) * 100).toInt().coerceIn(0, 100)
+    return ((consumed.toFloat() / target.toFloat()) * 100).roundToInt().coerceIn(0, 100)
 }
 
 internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
@@ -123,9 +124,9 @@ internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidg
         
         val meals = db.mealEntryDao().getMealsForDateOnce(today)
         val caloriesConsumed = meals.sumOf { it.calories }
-        val proConsumed = meals.sumOf { it.protein.toDouble() }.toInt()
-        val carbConsumed = meals.sumOf { it.carbs.toDouble() }.toInt()
-        val fatConsumed = meals.sumOf { it.fat.toDouble() }.toInt()
+        val proConsumed = meals.sumOf { it.protein.toDouble() }.roundToInt()
+        val carbConsumed = meals.sumOf { it.carbs.toDouble() }.roundToInt()
+        val fatConsumed = meals.sumOf { it.fat.toDouble() }.roundToInt()
 
         val app = context.applicationContext as? com.example.FoodLabApplication
         val target = app?.repository?.resolveTargetForDateOnce(today) ?: run {

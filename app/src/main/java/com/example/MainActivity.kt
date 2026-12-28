@@ -147,18 +147,16 @@ private fun getRouteIndex(route: String?): Int {
     }
 }
 
-private fun shouldShowBottomBar(route: String?): Boolean {
-    val routeBase = route?.substringBefore("/{")
-    return when (route) {
-        null -> false
-        Routes.Search,
+internal fun shouldShowBottomBar(route: String?): Boolean {
+    val routeBase = route?.substringBefore("/")?.substringBefore("?") ?: return false
+    return routeBase !in setOf(
+        Routes.Search.substringBefore("/"),
         Routes.Onboarding,
         Routes.CreateFood,
         Routes.CreateRecipe,
-        Routes.FoodDetail,
-        Routes.FoodsDatabaseDetail -> false
-        else -> routeBase !in setOf("search", "food_detail", "foods_database_detail")
-    }
+        "food_detail",
+        "foods_database_detail"
+    )
 }
 
 class MainActivity : ComponentActivity() {
@@ -302,14 +300,6 @@ class MainActivity : ComponentActivity() {
                         onDispose { lifecycle.removeObserver(pedometerViewModel) }
                     }
 
-                    val activityPermissionLauncher = rememberLauncherForActivityResult(
-                        ActivityResultContracts.RequestPermission()
-                    ) { granted ->
-                        if (granted) {
-                            pedometerViewModel.startTracking()
-                        }
-                    }
-
                     val notificationPermissionLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestPermission()
                     ) { granted ->
@@ -320,17 +310,35 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    LaunchedEffect(hasCompletedOnboarding) {
-                        if (!hasCompletedOnboarding) return@LaunchedEffect
-                        if (preferencesManager.syncSteps.value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
-                                activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                    val requestNotificationPermissionIfNeeded = remember(context, preferencesManager) {
+                        {
+                            if (preferencesManager.notificationsEnabled.value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
                             }
                         }
-                        if (preferencesManager.notificationsEnabled.value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
+                    }
+
+                    val activityPermissionLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        if (granted) {
+                            pedometerViewModel.startTracking()
+                        }
+                        requestNotificationPermissionIfNeeded()
+                    }
+
+                    LaunchedEffect(hasCompletedOnboarding) {
+                        if (!hasCompletedOnboarding) return@LaunchedEffect
+                        val needsActivityPermission =
+                            preferencesManager.syncSteps.value &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+                        if (needsActivityPermission) {
+                            activityPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                        } else {
+                            requestNotificationPermissionIfNeeded()
                         }
                     }
                     
@@ -370,14 +378,35 @@ class MainActivity : ComponentActivity() {
                     val tabPagerState = rememberPagerState(initialPage = 0, pageCount = { topLevelRoutes.size })
                     val coroutineScope = rememberCoroutineScope()
                     val lastSettledTab = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    val suppressNextSettledFeedback = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+                    var pendingTabIndex by remember { mutableStateOf<Int?>(null) }
 
                     LaunchedEffect(tabPagerState) {
                         snapshotFlow { tabPagerState.settledPage }.collect { settled ->
                             if (settled != lastSettledTab.intValue) {
                                 lastSettledTab.intValue = settled
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                soundManager.playSound("click")
+                                if (!suppressNextSettledFeedback.getAndSet(false)) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    soundManager.playSound("click")
+                                }
                             }
+                        }
+                    }
+
+                    LaunchedEffect(currentRoute, pendingTabIndex) {
+                        val target = pendingTabIndex ?: return@LaunchedEffect
+                        if (currentRoute == Routes.Dashboard) {
+                            if (tabPagerState.currentPage != target) {
+                                suppressNextSettledFeedback.set(true)
+                                try {
+                                    tabPagerState.scrollToPage(target)
+                                } finally {
+                                    if (tabPagerState.settledPage == lastSettledTab.intValue) {
+                                        suppressNextSettledFeedback.set(false)
+                                    }
+                                }
+                            }
+                            pendingTabIndex = null
                         }
                     }
 
@@ -395,19 +424,24 @@ class MainActivity : ComponentActivity() {
                         { route ->
                             val targetIdx = getRouteIndex(route).coerceIn(0, topLevelRoutes.lastIndex)
                             if (navController.currentDestination?.route != Routes.Dashboard) {
+                                pendingTabIndex = targetIdx
                                 navController.popBackStack(Routes.Dashboard, inclusive = false)
-                                coroutineScope.launch {
-                                    tabPagerState.scrollToPage(targetIdx)
-                                }
                             } else if (tabPagerState.currentPage != targetIdx) {
+                                suppressNextSettledFeedback.set(true)
                                 coroutineScope.launch {
-                                    if (motionAllowed) {
-                                        tabPagerState.animateScrollToPage(
-                                            targetIdx,
-                                            animationSpec = AppleSprings.DefaultFloat
-                                        )
-                                    } else {
-                                        tabPagerState.scrollToPage(targetIdx)
+                                    try {
+                                        if (motionAllowed) {
+                                            tabPagerState.animateScrollToPage(
+                                                targetIdx,
+                                                animationSpec = AppleSprings.DefaultFloat
+                                            )
+                                        } else {
+                                            tabPagerState.scrollToPage(targetIdx)
+                                        }
+                                    } finally {
+                                        if (tabPagerState.settledPage == lastSettledTab.intValue) {
+                                            suppressNextSettledFeedback.set(false)
+                                        }
                                     }
                                 }
                             }
@@ -419,8 +453,11 @@ class MainActivity : ComponentActivity() {
                     } else {
                         currentRoute
                     }
-                    val livePageFraction: Float? = if (currentRoute == Routes.Dashboard) {
-                        (tabPagerState.currentPage + tabPagerState.currentPageOffsetFraction).coerceIn(0f, (topLevelRoutes.size - 1).toFloat())
+                    val livePageFractionProvider: (() -> Float)? = if (currentRoute == Routes.Dashboard) {
+                        {
+                            (tabPagerState.currentPage + tabPagerState.currentPageOffsetFraction)
+                                .coerceIn(0f, (topLevelRoutes.size - 1).toFloat())
+                        }
                     } else {
                         null
                     }
@@ -428,41 +465,32 @@ class MainActivity : ComponentActivity() {
 
                     var isAppReady by rememberSaveable { mutableStateOf(hasCompletedOnboarding || hasShownInitialLoading) }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        if (isWideScreen && showBottomBar) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.background)
-                            ) {
-                                FoodLabNavigationRail(navController = navController, currentRoute = activeNavRoute)
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
-                                        .then(swipeModifier)
-                                ) {
-                                    FoodLabNavHost(
-                                        navController = navController,
-                                        dashboardViewModel = dashboardViewModel,
-                                        foodSearchViewModel = foodSearchViewModel,
-                                        pedometerViewModel = pedometerViewModel,
-                                        tabPagerState = tabPagerState,
-                                        currentDate = currentDate,
-                                        onDateChange = { currentDateState.value = it },
-                                        hasCompletedOnboarding = hasCompletedOnboarding,
-                                        motionAllowed = motionAllowed
-                                    )
-                                }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(swipeModifier)
+                        ) {
+                            if (isWideScreen && showBottomBar) {
+                                FoodLabNavigationRail(
+                                    currentRoute = activeNavRoute,
+                                    onNavigateToRoute = navigateToTopLevel
+                                )
                             }
-                        } else {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .then(swipeModifier)
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
+                                val navHostInsets = if (isWideScreen && showBottomBar) {
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
+                                } else {
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                                }
                                 FoodLabNavHost(
                                     navController = navController,
                                     dashboardViewModel = dashboardViewModel,
@@ -475,13 +503,13 @@ class MainActivity : ComponentActivity() {
                                     motionAllowed = motionAllowed,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                                        .windowInsetsPadding(navHostInsets)
                                 )
                                 if (showBottomBar && !isWideScreen) {
                                     BottomNavBar(
                                         currentRoute = activeNavRoute,
                                         onNavigateToRoute = navigateToTopLevel,
-                                        selectedPageFraction = livePageFraction,
+                                        selectedPageFractionProvider = livePageFractionProvider,
                                         modifier = Modifier.align(Alignment.BottomCenter)
                                     )
                                 }

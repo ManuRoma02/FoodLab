@@ -304,18 +304,12 @@ fun RecipesScreen(
                                 contentColor = Color.Black
                             )
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = Color.Black
-                            )
-                            Spacer(modifier = Modifier.width(AppSpacing.Micro))
                             Text(
-                                text = "Nuova Ricetta",
+                                text = "+ Nuova",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Color.Black,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -613,7 +607,7 @@ private fun RecipeCard(
                     ) {
                         QUICK_LOG_MEALS.forEach { meal ->
                             NothingTechnicalChip(
-                                label = "+ ${meal.take(4)}",
+                                label = "+ ${MealTypes.displayName(meal)}",
                                 isActive = false,
                                 onClick = { onLogToMeal(meal) },
                                 modifier = Modifier
@@ -829,65 +823,74 @@ private fun RecipeCard(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp),
                         color = if (isMidnight) FoodLabPalette.TextMuted else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
-                        QUICK_LOG_MEALS.forEach { meal ->
-                            if (isMidnight) {
-                                val chipShape = RoundedCornerShape(999.dp)
-                                val chipBorder = tintedBorderStroke(FoodLabPalette.Blue, 0.28f)
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .clip(chipShape)
-                                        .background(tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardLow, 0.14f))
-                                        .border(chipBorder.width, chipBorder.brush, chipShape)
-                                        .applePressEffect(pressedScale = 0.96f) { onLogToMeal(meal) }
-                                        .padding(horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = null,
-                                            tint = FoodLabPalette.Blue,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        val shortMealLabel = when (meal) {
-                                            MealTypes.BREAKFAST -> "Colaz."
-                                            MealTypes.LUNCH -> "Pranzo"
-                                            MealTypes.DINNER -> "Cena"
-                                            MealTypes.SNACK -> "Spunt."
-                                            else -> MealTypes.displayName(meal).take(6)
+                        QUICK_LOG_MEALS.chunked(2).forEach { mealRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                            ) {
+                                mealRow.forEach { meal ->
+                                    if (isMidnight) {
+                                        val chipShape = RoundedCornerShape(999.dp)
+                                        val chipBorder = tintedBorderStroke(FoodLabPalette.Blue, 0.28f)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .clip(chipShape)
+                                                .background(tintedSurfaceColor(FoodLabPalette.Blue, FoodLabPalette.CardLow, 0.14f))
+                                                .border(chipBorder.width, chipBorder.brush, chipShape)
+                                                .applePressEffect(pressedScale = 0.96f) { onLogToMeal(meal) }
+                                                .padding(horizontal = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Add,
+                                                    contentDescription = null,
+                                                    tint = FoodLabPalette.Blue,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = MealTypes.displayName(meal),
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = FoodLabPalette.Blue,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
-                                        Text(
-                                            text = shortMealLabel,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = FoodLabPalette.Blue,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                    } else {
+                                        AssistChip(
+                                            onClick = { onLogToMeal(meal) },
+                                            label = {
+                                                Text(
+                                                    MealTypes.displayName(meal),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.Add,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .defaultMinSize(minHeight = 48.dp)
                                         )
                                     }
                                 }
-                            } else {
-                                AssistChip(
-                                    onClick = { onLogToMeal(meal) },
-                                    label = { Text(meal, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                )
                             }
                         }
                     }
