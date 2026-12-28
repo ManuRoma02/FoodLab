@@ -463,7 +463,11 @@ class MainActivity : ComponentActivity() {
                     }
                     val swipeModifier = Modifier
 
-                    var isAppReady by rememberSaveable { mutableStateOf(hasCompletedOnboarding || hasShownInitialLoading) }
+                    var isAppReady by rememberSaveable {
+                        mutableStateOf(
+                            hasShownInitialLoading || currentIntent?.action == "WIDGET_ADD_FOOD"
+                        )
+                    }
 
                     Box(
                         modifier = Modifier

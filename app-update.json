@@ -1,9 +1,9 @@
 {
-  "versionCode": 64,
-  "versionName": "1.0.64",
+  "versionCode": 65,
+  "versionName": "1.0.65",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Nuova Apertura \"Bio-Core Alive\"**: **Slime** e **Fantasmino** animati separatamente su GPU con **squash & stretch**, onde smeraldo e bolle macro, con transizione fluida nella tua Home\n• **Fix Scanner, Tendine & Swipe**: risolto crash **R8** di **Code Scanner**, migliorati **scroll/IME** nei dialog e bottom sheet, rimosso **header duplicato** e **bleed** dello swipe sui pasti\n• **Stabilità & Sicurezza**: **query SQL parametrizzate**, protezione import **218k alimenti**, fix **Health Connect** (DST/cancel), **Gemini Vision** (NaN/EXIF), **OTA** (SHA-256/cancel) e accessibilità/layout a **font 200%**",
+  "changelog": "• **Fix Schermata di Apertura Nera**: rimosso il blocco che saltava **AppLoadingScreen** dopo l'onboarding — ora l'animazione **Bio-Core Alive** con **Slime** e **Fantasmino** parte ad ogni **avvio a freddo**\n• **Transizione Continua**: **bagliore smeraldo** e **Slime** visibili già dal **frame 1** con **splash_background** allineato a `#081410` (zero flash nero)",
   "releaseDate": "2026-12-28",
   "forceUpdate": false,
-  "sha256": "d1e8f93aae426602f4d5c519760dc396b3873e8b15bf5a9165c49d04fba0798b"
+  "sha256": "45775430af7cfd03ecae1d55cbc61cebd64a68c206f3702d25fdcf339f6d0874"
 }

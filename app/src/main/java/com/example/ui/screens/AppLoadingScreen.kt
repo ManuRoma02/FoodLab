@@ -352,19 +352,19 @@ fun AppLoadingScreen(
         // Living bioluminescent emerald spotlight + floor shadow + ripples + macro bubbles
         Canvas(modifier = Modifier.fillMaxSize()) {
             val t = clockSec.value
-            val spotU = easeOutCubic(seg(t, 0f, 0.50f))
             val breath = 0.92f + 0.08f * sin(t * 3.0f)
             val centerX = size.width * 0.5f
             val stageCenterY = size.height * 0.44f
             val floorY = stageCenterY + slimeHalfHPx - 6.dp.toPx()
 
-            // Emerald aura pool behind Slime
-            val auraRadius = size.minDimension * 0.58f
+            // Emerald aura pool behind Slime (visible from frame 1 — zero black frame!)
+            val spotU = easeOutCubic(seg(t, 0f, 0.45f))
+            val auraRadius = size.minDimension * 0.62f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        FoodLabPalette.Emerald.copy(alpha = 0.28f * spotU * breath),
-                        Color(0xFF0E5A36).copy(alpha = 0.14f * spotU * breath),
+                        FoodLabPalette.Emerald.copy(alpha = 0.30f * lerpF(0.65f, 1.0f, spotU) * breath),
+                        Color(0xFF0E5A36).copy(alpha = 0.16f * lerpF(0.65f, 1.0f, spotU) * breath),
                         Color.Transparent
                     ),
                     center = Offset(centerX, stageCenterY),
@@ -476,8 +476,8 @@ fun AppLoadingScreen(
                     .size(width = SLIME_W_DP.dp, height = SLIME_H_DP.dp)
                     .graphicsLayer {
                         val t = clockSec.value
-                        val dropU = seg(t, 0.04f, IMPACT_TIME_SEC)
-                        alpha = seg(t, 0.04f, 0.16f)
+                        val dropU = seg(t, 0.02f, IMPACT_TIME_SEC)
+                        alpha = lerpF(0.45f, 1f, seg(t, 0f, 0.14f))
                         transformOrigin = TransformOrigin(0.5f, 1f)
 
                         if (t < IMPACT_TIME_SEC) {
