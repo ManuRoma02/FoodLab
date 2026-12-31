@@ -50,11 +50,12 @@ class PetStatusWidgetProvider : AppWidgetProvider() {
     }
 
     private fun updateWidgetsAsync(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val appContext = context.applicationContext
         val pendingResult = try { goAsync() } catch (_: Exception) { null }
         val job = CoroutineScope(Dispatchers.IO).launch {
             try {
                 kotlinx.coroutines.withTimeoutOrNull(8000L) {
-                    ids.forEach { updatePetWidget(context, manager, it) }
+                    ids.forEach { updatePetWidget(appContext, manager, it) }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("PetStatusWidget", "Error updating pet widgets", e)
@@ -212,7 +213,7 @@ internal suspend fun updatePetWidget(context: Context, appWidgetManager: AppWidg
         views.setTextViewText(R.id.fat_text, WidgetVisualRenderer.styledText("—", isNothing))
         val progressBitmap = WidgetVisualRenderer.renderCalorieProgressBar(
             consumed = 0,
-            target = 2000,
+            target = com.example.data.DailyTarget.DEFAULT_TARGET_CALORIES,
             isNothing = isNothing,
             widthPx = canvasSizes.barWidthPx,
             heightPx = canvasSizes.barHeightPx,

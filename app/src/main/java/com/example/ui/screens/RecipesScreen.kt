@@ -489,7 +489,10 @@ private fun RecipeCard(
         NothingSurfaceCard(
             modifier = Modifier
                 .applePressEffect(pressedScale = 0.97f)
-                .animateContentSize(animationSpec = tween(durationMillis = 200, easing = AppleSprings.EaseOut)),
+                .then(
+                    if (motionAllowed) Modifier.animateContentSize(animationSpec = tween(durationMillis = 200, easing = AppleSprings.EaseOut))
+                    else Modifier
+                ),
             onClick = { expanded = !expanded }
         ) {
             Row(
@@ -647,7 +650,10 @@ private fun RecipeCard(
         Column(
             modifier = Modifier
                 .padding(start = AppSpacing.Default, end = AppSpacing.Default, top = AppSpacing.Default, bottom = AppSpacing.Tight)
-                .animateContentSize(animationSpec = tween(durationMillis = 200, easing = AppleSprings.EaseOut)),
+                .then(
+                    if (motionAllowed) Modifier.animateContentSize(animationSpec = tween(durationMillis = 200, easing = AppleSprings.EaseOut))
+                    else Modifier
+                ),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
         ) {
             Row(

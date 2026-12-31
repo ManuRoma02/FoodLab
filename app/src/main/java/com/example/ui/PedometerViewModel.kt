@@ -95,7 +95,7 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         try {
-            appContext.registerReceiver(dateChangeReceiver, filter)
+            ContextCompat.registerReceiver(appContext, dateChangeReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (_: Exception) {}
     }
 
@@ -235,18 +235,42 @@ class PedometerViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun syncWithHealthConnect() {
+        if (!preferencesManager.syncSteps.value) return
         viewModelScope.launch(Dispatchers.IO) {
+            if (!preferencesManager.syncSteps.value) return@launch
+            val syncDate = StepCounterStore.today()
+            val startGen = StepCounterStore.resetGeneration
             val app = getApplication<Application>() as? com.example.FoodLabApplication ?: return@launch
             val hcManager = app.healthConnectManager
             if (hcManager.checkAvailability() == com.example.util.HealthConnectAvailability.AVAILABLE) {
                 if (hcManager.checkPermissionsGranted()) {
-                    val result = hcManager.syncDailyData()
+                    val result = hcManager.syncDailyData(java.time.LocalDate.parse(syncDate))
                     result.onSuccess { data ->
-                        val hcSteps = data.steps.toInt()
-                        if (hcSteps > _steps.value) {
-                            StepCounterStore.setSteps(appContext, hcSteps)
-                            _steps.value = hcSteps
-                            com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+                        val currentToday = StepCounterStore.today()
+                        if (!preferencesManager.syncSteps.value ||
+                            currentToday != syncDate ||
+                            StepCounterStore.resetGeneration != startGen
+                        ) {
+                            return@onSuccess
+                        }
+                        val previousSteps = StepCounterStore.savedSteps(appContext, syncDate).toLong()
+                        val mergedSteps = StepCounterStore.mergeExternalSteps(
+                            context = appContext,
+                            date = syncDate,
+                            externalSteps = data.steps,
+                            expectedDate = currentToday,
+                            expectedResetGeneration = startGen
+                        )
+                        if (StepCounterStore.resetGeneration == startGen &&
+                            StepCounterStore.today() == syncDate &&
+                            preferencesManager.syncSteps.value
+                        ) {
+                            if (mergedSteps > previousSteps || mergedSteps.toInt() != _steps.value) {
+                                _steps.value = mergedSteps.toInt()
+                            }
+                            if (mergedSteps > previousSteps) {
+                                com.example.util.WidgetUpdater.updateAllWidgets(appContext)
+                            }
                         }
                     }
                 }

@@ -6,8 +6,11 @@ import com.example.FoodLabApplication
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
+import com.example.util.NetworkStatus
 import com.example.util.NutritionCalculator
 import com.example.util.MealTypes
+import retrofit2.HttpException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,7 +24,10 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-class FoodSearchViewModel(application: Application) : AndroidViewModel(application) {
+class FoodSearchViewModel @JvmOverloads constructor(
+    application: Application,
+    private val isNetworkOnline: () -> Boolean = { NetworkStatus.isOnline(application) }
+) : AndroidViewModel(application) {
     private val app = application as FoodLabApplication
     private val repository = app.repository
     private val promoteMutex = Mutex()
@@ -159,6 +165,23 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var searchJob: kotlinx.coroutines.Job? = null
+    private var localOnlyFilter: Boolean = false
+
+    fun setLocalOnlyFilter(localOnly: Boolean) {
+        if (localOnlyFilter == localOnly) return
+        localOnlyFilter = localOnly
+        if (localOnly) {
+            searchJob?.cancel()
+            _isSearchLoading.value = false
+            _searchError.value = null
+            _isOffline.value = false
+        } else {
+            val current = _searchQuery.value
+            if (SearchOptimizer.normalizeQuery(current).length >= 2) {
+                updateSearchQuery(current)
+            }
+        }
+    }
 
     fun updateSearchQuery(query: String) {
         val normalizedQuery = SearchOptimizer.normalizeQuery(query)
@@ -166,6 +189,12 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
         _searchQuery.value = query
         _searchError.value = null
         searchJob?.cancel()
+
+        if (localOnlyFilter) {
+            _isSearchLoading.value = false
+            _isOffline.value = false
+            return
+        }
 
         if (normalizedQuery.length >= 2) {
             val cachedResults = offSearchCache[queryKey]
@@ -195,14 +224,21 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
                         }
                         _offResults.value = foods
                         _isOffline.value = false
+                        _searchError.value = null
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Open Food Facts search failed", e)
                     if (SearchOptimizer.isResponseForActiveQuery(activeQuery, _searchQuery.value)) {
-                        _isOffline.value = true
-                        _searchError.value = "Ricerca online non disponibile. Verifica la connessione e riprova."
+                        val online = isNetworkOnline()
+                        if (!online) {
+                            _isOffline.value = true
+                            _searchError.value = "Sei offline: mostrati i cibi salvati in locale."
+                        } else {
+                            _isOffline.value = false
+                            _searchError.value = mapOnlineSearchErrorMessage(e)
+                        }
                     }
                 } finally {
                     if (SearchOptimizer.isResponseForActiveQuery(activeQuery, _searchQuery.value)) {
@@ -218,9 +254,30 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private fun mapOnlineSearchErrorMessage(error: Exception): String {
+        val kind = when (error) {
+            is RemoteSearchException -> error.kind
+            is SocketTimeoutException -> RemoteSearchErrorKind.TIMEOUT
+            is HttpException -> when (error.code()) {
+                429 -> RemoteSearchErrorKind.RATE_LIMITED
+                408, 504 -> RemoteSearchErrorKind.TIMEOUT
+                in 500..599 -> RemoteSearchErrorKind.SERVER_ERROR
+                else -> RemoteSearchErrorKind.UNKNOWN
+            }
+            else -> RemoteSearchErrorKind.UNKNOWN
+        }
+        return when (kind) {
+            RemoteSearchErrorKind.TIMEOUT -> "Ricerca online temporaneamente lenta. Mostrati i risultati locali."
+            RemoteSearchErrorKind.RATE_LIMITED -> "Servizio online momentaneamente occupato. Riprova tra poco."
+            RemoteSearchErrorKind.SERVER_ERROR,
+            RemoteSearchErrorKind.NO_INTERNET,
+            RemoteSearchErrorKind.UNKNOWN -> "Ricerca online temporaneamente non disponibile. Mostrati i risultati locali."
+        }
+    }
+
     fun retryOnlineSearch() {
         val current = _searchQuery.value
-        if (current.isNotBlank()) {
+        if (current.isNotBlank() && !localOnlyFilter) {
             _searchError.value = null
             _isOffline.value = false
             updateSearchQuery(current)
@@ -236,9 +293,10 @@ class FoodSearchViewModel(application: Application) : AndroidViewModel(applicati
             val currentList = _offResults.value.toMutableList()
             currentList.add(0, result.food)
             _offResults.value = currentList.distinctBy { it.id }.take(30)
-            _isOffline.value = false
-        } else if (result is BarcodeLookupResult.NetworkError) {
-            _isOffline.value = true
+            if (isNetworkOnline()) {
+                _isOffline.value = false
+                _searchError.value = null
+            }
         }
         return result
     }

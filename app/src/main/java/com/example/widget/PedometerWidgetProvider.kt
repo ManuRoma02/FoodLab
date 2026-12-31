@@ -59,56 +59,68 @@ class PedometerWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == "ACTION_REFRESH_STEPS" || intent.action == Intent.ACTION_DATE_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED || intent.action == "com.example.UPDATE_WIDGETS") {
-            val appWidgetManager = AppWidgetManager.getInstance(context)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, javaClass))
-            val saved = StepCounterStore.savedSteps(context)
+            val appContext = context.applicationContext
+            val appWidgetManager = AppWidgetManager.getInstance(appContext)
+            val appWidgetIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
+                ?: appWidgetManager.getAppWidgetIds(ComponentName(appContext, javaClass))
+            val saved = StepCounterStore.savedSteps(appContext)
             for (id in appWidgetIds) {
-                updatePedometerWidget(context, appWidgetManager, id, saved)
+                updatePedometerWidget(appContext, appWidgetManager, id, saved)
             }
-            if (intent.action != "com.example.UPDATE_WIDGETS" && PreferencesManager.getInstance(context).syncSteps.value) {
-                startAsyncRefreshes(context)
+            if (intent.action != "com.example.UPDATE_WIDGETS" && PreferencesManager.getInstance(appContext).syncSteps.value) {
+                startAsyncRefreshes(appContext)
             }
         }
     }
 
     private fun startAsyncRefreshes(context: Context) {
+        val appContext = context.applicationContext
         val coordinator = SharedPendingResult(try { goAsync() } catch (_: Exception) { null })
         val setupHold = coordinator.register()
         try {
-            triggerSensorUpdate(context, coordinator)
-            triggerHealthConnectSync(context, coordinator)
+            triggerSensorUpdate(appContext, coordinator)
+            triggerHealthConnectSync(appContext, coordinator)
         } finally {
             setupHold()
         }
     }
 
     private fun triggerSensorUpdate(context: Context, coordinator: SharedPendingResult) {
+        val appContext = context.applicationContext
+        if (!PreferencesManager.getInstance(appContext).syncSteps.value) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return
+        val sensorManager = appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        val stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
+
         val now = System.currentTimeMillis()
         if (now - lastSensorCheckTimeMs < SENSOR_DEBOUNCE_MS) return
         lastSensorCheckTimeMs = now
 
-        if (!PreferencesManager.getInstance(context).syncSteps.value) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return
-        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
-        val stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
-
         val done = coordinator.register()
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        var isFinished = false
+        val handlerThread = android.os.HandlerThread("PedometerWidgetSensor")
+        try {
+            handlerThread.start()
+        } catch (_: Exception) {
+            done()
+            return
+        }
+        val handler = android.os.Handler(handlerThread.looper)
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val timeoutRunnable = arrayOfNulls<Runnable>(1)
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
-                if (isFinished) return
+                if (finished.get()) return
                 event?.let {
                     if (it.sensor.type == Sensor.TYPE_STEP_COUNTER) {
                         val currentSteps = it.values[0].toInt()
-                        val dailySteps = StepCounterStore.updateFromSensor(context, currentSteps)
+                        val dailySteps = StepCounterStore.updateFromSensor(appContext, currentSteps)
                         
-                        val appWidgetManager = AppWidgetManager.getInstance(context)
-                        val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PedometerWidgetProvider::class.java))
+                        val appWidgetManager = AppWidgetManager.getInstance(appContext)
+                        val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(appContext, PedometerWidgetProvider::class.java))
                         
                         for (id in appWidgetIds) {
-                            updatePedometerWidget(context, appWidgetManager, id, dailySteps)
+                            updatePedometerWidget(appContext, appWidgetManager, id, dailySteps)
                         }
                     }
                 }
@@ -118,60 +130,72 @@ class PedometerWidgetProvider : AppWidgetProvider() {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
             fun cleanup() {
-                if (!isFinished) {
-                    isFinished = true
+                if (finished.compareAndSet(false, true)) {
+                    timeoutRunnable[0]?.let { handler.removeCallbacks(it) }
                     try {
                         sensorManager.unregisterListener(this)
                     } catch (_: Exception) {
                     } finally {
+                        try {
+                            handlerThread.quitSafely()
+                        } catch (_: Exception) {
+                        }
                         done()
                     }
                 }
             }
         }
 
-        handler.postDelayed({ listener.cleanup() }, 4000L)
+        val timeout = Runnable { listener.cleanup() }
+        timeoutRunnable[0] = timeout
+        handler.postDelayed(timeout, 4000L)
         try {
-            sensorManager.registerListener(listener, stepSensor, SensorManager.SENSOR_DELAY_NORMAL)
+            val registered = sensorManager.registerListener(listener, stepSensor, SensorManager.SENSOR_DELAY_NORMAL, handler)
+            if (!registered) {
+                listener.cleanup()
+            }
         } catch (_: Exception) {
             listener.cleanup()
         }
     }
 
     private fun triggerHealthConnectSync(context: Context, coordinator: SharedPendingResult) {
-        if (!PreferencesManager.getInstance(context).syncSteps.value) return
+        val appContext = context.applicationContext
+        if (!PreferencesManager.getInstance(appContext).syncSteps.value) return
+        val app = appContext as? com.example.FoodLabApplication ?: return
+        val hcManager = app.healthConnectManager
+        if (hcManager.checkAvailability() != com.example.util.HealthConnectAvailability.AVAILABLE) return
+
         val now = System.currentTimeMillis()
         if (now - lastHcSyncTimeMs < HC_SYNC_DEBOUNCE_MS) return
         lastHcSyncTimeMs = now
 
-        val app = context.applicationContext as? com.example.FoodLabApplication ?: return
-        val hcManager = app.healthConnectManager
-        if (hcManager.checkAvailability() != com.example.util.HealthConnectAvailability.AVAILABLE) return
-
         val targetDate = StepCounterStore.today()
+        val parsedDate = java.time.LocalDate.parse(targetDate)
         val done = coordinator.register()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
                 kotlinx.coroutines.withTimeout(5000L) {
                     if (hcManager.checkPermissionsGranted()) {
-                        val result = hcManager.syncDailyData()
+                        val result = hcManager.syncDailyData(parsedDate)
                         result.onSuccess { data ->
                             val hcSteps = data.steps.toInt()
-                            val currentSteps = StepCounterStore.savedSteps(context, targetDate)
+                            val currentSteps = StepCounterStore.savedSteps(appContext, targetDate)
                             if (hcSteps > currentSteps) {
-                                StepCounterStore.setSteps(context, hcSteps, targetDate)
+                                StepCounterStore.setSteps(appContext, hcSteps, targetDate)
                                 if (targetDate == StepCounterStore.today()) {
-                                    val appWidgetManager = AppWidgetManager.getInstance(context)
-                                    val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PedometerWidgetProvider::class.java))
+                                    val appWidgetManager = AppWidgetManager.getInstance(appContext)
+                                    val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(appContext, PedometerWidgetProvider::class.java))
                                     for (id in appWidgetIds) {
-                                        updatePedometerWidget(context, appWidgetManager, id, hcSteps)
+                                        updatePedometerWidget(appContext, appWidgetManager, id, hcSteps)
                                     }
-                                    com.example.util.WidgetUpdater.updateAllWidgets(context)
                                 }
                             }
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.w("PedometerWidgetProvider", "Failed to sync HC from widget", e)
             } finally {

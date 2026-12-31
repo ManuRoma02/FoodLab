@@ -66,7 +66,52 @@ class OpenFoodFactsInterceptorTest {
     }
 
     @Test
-    fun offlineFallback_retriesOnlyIfCachedWhenHasCacheAndReturns504OnMiss() {
+    fun offlineFallback_retriesOnlyIfCachedOnNetworkErrorAndRethrowsOriginalOnCacheMiss504() {
+        val interceptor = OpenFoodFactsApi.createOfflineFallbackInterceptor(hasCache = true)
+        val seenRequests = mutableListOf<Request>()
+        val originalError = java.net.SocketTimeoutException("read timed out")
+        var cacheBodyClosed = false
+        val chain = fakeChain(
+            isCanceled = false,
+            onProceed = { req ->
+                seenRequests += req
+                if (seenRequests.size == 1) {
+                    throw originalError
+                }
+                val trackingBody = object : okhttp3.ResponseBody() {
+                    override fun contentType() = null
+                    override fun contentLength() = 0L
+                    override fun source() = okio.Buffer()
+                    override fun close() {
+                        cacheBodyClosed = true
+                    }
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(504)
+                    .message("Unsatisfiable Request (only-if-cached)")
+                    .body(trackingBody)
+                    .build()
+            }
+        )
+
+        var thrown: Throwable? = null
+        try {
+            interceptor.intercept(chain)
+        } catch (e: IOException) {
+            thrown = e
+        }
+
+        assertEquals(2, seenRequests.size)
+        assertTrue(seenRequests[1].cacheControl.onlyIfCached)
+        assertEquals(TimeUnit.DAYS.toSeconds(7).toInt(), seenRequests[1].cacheControl.maxStaleSeconds)
+        assertTrue("Expected cache miss 504 response body to be closed", cacheBodyClosed)
+        assertTrue("Expected original SocketTimeoutException to be rethrown", thrown === originalError)
+    }
+
+    @Test
+    fun offlineFallback_returnsStaleCachedResponseWhenCacheHits() {
         val interceptor = OpenFoodFactsApi.createOfflineFallbackInterceptor(hasCache = true)
         val seenRequests = mutableListOf<Request>()
         val chain = fakeChain(
@@ -79,9 +124,9 @@ class OpenFoodFactsInterceptorTest {
                 Response.Builder()
                     .request(req)
                     .protocol(Protocol.HTTP_1_1)
-                    .code(504)
-                    .message("Unsatisfiable Request (only-if-cached)")
-                    .body("".toResponseBody(null))
+                    .code(200)
+                    .message("OK (stale)")
+                    .body("""{"products":[]}""".toResponseBody("application/json".toMediaType()))
                     .build()
             }
         )
@@ -90,8 +135,8 @@ class OpenFoodFactsInterceptorTest {
 
         assertEquals(2, seenRequests.size)
         assertTrue(seenRequests[1].cacheControl.onlyIfCached)
-        assertEquals(TimeUnit.DAYS.toSeconds(7).toInt(), seenRequests[1].cacheControl.maxStaleSeconds)
-        assertEquals(504, response.code)
+        assertEquals(200, response.code)
+        response.close()
     }
 
     @Test

@@ -157,7 +157,7 @@ private fun SearchDisclosure(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     viewModel: FoodSearchViewModel,
@@ -215,6 +215,10 @@ fun SearchScreen(
     var barcodeLookupJob by remember { mutableStateOf<Job?>(null) }
     var isSearchBannerDismissed by remember(isOffline, searchError) { mutableStateOf(false) }
     var selectedFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("TUTTI") }
+
+    LaunchedEffect(selectedFilter) {
+        viewModel.setLocalOnlyFilter(selectedFilter != "TUTTI")
+    }
 
     val geminiScanUiState by geminiScanViewModel.uiState.collectAsStateWithLifecycle()
     var showMediaSourcePicker by remember { mutableStateOf(false) }
@@ -511,10 +515,12 @@ fun SearchScreen(
 
             // Graceful Non-blocking Offline / Error Banner (swipe up to dismiss)
             val hasSearchError = searchError != null
-            val bannerAccent = if (hasSearchError && !isOffline) MaterialTheme.colorScheme.error else FoodLabPalette.CarbsAmber
+            val isRemoteNoticeOnly = hasSearchError && !isOffline
+            val compactRemoteBanner = isRemoteNoticeOnly && searchResults.isNotEmpty()
+            val bannerAccent = if (isOffline) FoodLabPalette.CarbsAmber else FoodLabPalette.TextMuted
             val bannerMessage = when {
-                hasSearchError -> searchError ?: "Errore di ricerca"
-                else -> "Offline: mostrati i cibi salvati in locale"
+                hasSearchError -> searchError ?: "Ricerca online temporaneamente non disponibile. Mostrati i risultati locali."
+                else -> "Sei offline: mostrati i cibi salvati in locale."
             }
             SearchDisclosure(visible = (isOffline || hasSearchError) && !isSearchBannerDismissed) {
                 Surface(
@@ -526,16 +532,23 @@ fun SearchScreen(
                             enabled = true,
                             onDismiss = { isSearchBannerDismissed = true }
                         )
-                        .border(0.5.dp, bannerAccent.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                        .border(
+                            0.5.dp,
+                            bannerAccent.copy(alpha = if (isOffline) 0.4f else 0.28f),
+                            RoundedCornerShape(14.dp)
+                        ),
                     shape = RoundedCornerShape(14.dp),
-                    color = bannerAccent.copy(alpha = 0.12f)
+                    color = bannerAccent.copy(alpha = if (isOffline) 0.12f else 0.08f)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Tight),
+                            .padding(
+                                horizontal = AppSpacing.Default,
+                                vertical = if (compactRemoteBanner) AppSpacing.Micro else AppSpacing.Tight
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
                         Row(
                             modifier = Modifier.weight(1f),
@@ -543,30 +556,37 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             Icon(
-                                imageVector = if (hasSearchError && !isOffline) Icons.Default.Warning else Icons.Default.WifiOff,
-                                contentDescription = if (hasSearchError && !isOffline) "Errore" else "Offline",
+                                imageVector = if (isOffline) Icons.Default.WifiOff else Icons.Default.CloudOff,
+                                contentDescription = if (isOffline) "Offline" else "Avviso ricerca online",
                                 tint = bannerAccent,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = bannerMessage,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isOffline) FontWeight.Medium else FontWeight.Normal
+                                ),
+                                color = if (isOffline) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = if (compactRemoteBanner) 1 else 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        TextButton(
-                            onClick = {
-                                appleHaptics.tactileClick()
-                                isSearchBannerDismissed = false
-                                viewModel.retryOnlineSearch()
-                            },
-                            contentPadding = PaddingValues(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
-                        ) {
-                            Text(
-                                text = "Riprova",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = bannerAccent
-                            )
+                        if (!isQueryBlank) {
+                            TextButton(
+                                onClick = {
+                                    appleHaptics.tactileClick()
+                                    isSearchBannerDismissed = false
+                                    viewModel.retryOnlineSearch()
+                                },
+                                contentPadding = PaddingValues(horizontal = AppSpacing.Tight, vertical = AppSpacing.Micro)
+                            ) {
+                                Text(
+                                    text = "Riprova",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isOffline) bannerAccent else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -778,10 +798,11 @@ fun SearchScreen(
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
+                                        modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                                     ) {
@@ -794,7 +815,9 @@ fun SearchScreen(
                                         Text(
                                             text = "${MealTypes.displayName(mealType)}: ${mealsInThisCategory.size} alimenti (${formatItalianInt(totalCategoryCalories)} kcal)",
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).tabular,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Row(
@@ -1385,38 +1408,63 @@ fun SearchScreen(
                         )
                         Text("Salva questi ${mealsInThisCategory.size} alimenti di ${MealTypes.displayName(mealType)} come combinazione rapida.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         
+                        var templateNameTouched by remember { mutableStateOf(false) }
+                        val submitTemplate = {
+                            templateNameTouched = true
+                            if (templateNameInput.isNotBlank()) {
+                                soundManager.playSound("coin")
+                                viewModel.saveMealGroupAsTemplate(templateNameInput.trim(), mealsInThisCategory)
+                                templateNameInput = ""
+                                dismissWithAnimation()
+                            }
+                        }
+
                         OutlinedTextField(
                             value = templateNameInput,
-                            onValueChange = { templateNameInput = it },
-                            label = { Text("NOME COMBINAZIONE") },
+                            onValueChange = {
+                                templateNameInput = it
+                                templateNameTouched = true
+                            },
+                            label = { Text("Nome combinazione") },
                             placeholder = { Text("es. ${MealTypes.displayName(mealType)} preferita") },
+                            isError = templateNameTouched && templateNameInput.isBlank(),
+                            supportingText = if (templateNameTouched && templateNameInput.isBlank()) {
+                                { Text("Inserisci un nome per la combinazione") }
+                            } else null,
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { submitTemplate() }),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)) {
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                        ) {
                             Button(
                                 onClick = dismissWithAnimation,
                                 colors = ButtonDefaults.buttonColors(containerColor = FoodLabPalette.CardDark, contentColor = FoodLabPalette.TextMuted),
-                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                shape = RoundedCornerShape(999.dp)
+                                modifier = Modifier.defaultMinSize(minWidth = 104.dp, minHeight = 48.dp),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
-                                Text("Annulla")
+                                Text("Annulla", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Button(
-                                onClick = {
-                                    if (templateNameInput.isNotBlank()) {
-                                        soundManager.playSound("coin")
-                                        viewModel.saveMealGroupAsTemplate(templateNameInput.trim(), mealsInThisCategory)
-                                        templateNameInput = ""
-                                        dismissWithAnimation()
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = FoodLabPalette.Emerald, contentColor = Color.Black),
-                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                shape = RoundedCornerShape(999.dp)
+                                onClick = submitTemplate,
+                                enabled = templateNameInput.isNotBlank(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = FoodLabPalette.Emerald,
+                                    contentColor = Color.Black,
+                                    disabledContainerColor = FoodLabPalette.CardLow,
+                                    disabledContentColor = FoodLabPalette.TextMuted
+                                ),
+                                modifier = Modifier.defaultMinSize(minWidth = 104.dp, minHeight = 48.dp),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
-                                Text("Salva combinazione")
+                                Text("Salva", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -1519,7 +1567,10 @@ fun SearchScreen(
     if (showScannerDialog) {
         if (isNothing) {
             com.example.ui.theme.NothingDialogContainer(
-                onDismissRequest = { showScannerDialog = false },
+                onDismissRequest = {
+                    showScannerDialog = false
+                    scanError = null
+                },
                 title = "CODICE A BARRE",
                 subtitle = "EAN / UPC"
             ) {
@@ -1551,6 +1602,7 @@ fun SearchScreen(
                             text = "CAMERA",
                             onClick = {
                                 showScannerDialog = false
+                                scanError = null
                                 startCameraScan()
                             },
                             isPrimary = false,
@@ -1570,6 +1622,7 @@ fun SearchScreen(
                         text = "+ CREA MANUALMENTE",
                         onClick = {
                             showScannerDialog = false
+                            scanError = null
                             val isBarcode = manualBarcodeQuery.isNotBlank() && manualBarcodeQuery.all { it.isDigit() }
                             val barcodeParam = if (isBarcode) manualBarcodeQuery.trim() else ""
                             val nameParam = if (!isBarcode) manualBarcodeQuery.trim() else ""
@@ -1583,7 +1636,10 @@ fun SearchScreen(
             }
         } else {
             CurtainModalOverlay(
-                onDismissRequest = { showScannerDialog = false },
+                onDismissRequest = {
+                    showScannerDialog = false
+                    scanError = null
+                },
                 fromBottom = true,
                 contentAlignment = Alignment.Center
             ) { dismissWithAnimation ->
@@ -1660,24 +1716,31 @@ fun SearchScreen(
                             shape = RoundedCornerShape(scannerInnerRadius)
                         )
 
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                         ) {
                             OutlinedButton(
                                 onClick = {
                                     showScannerDialog = false
+                                    scanError = null
                                     startCameraScan()
                                 },
-                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                 shape = RoundedCornerShape(scannerInnerRadius),
                                 border = BorderStroke(1.dp, FoodLabPalette.BorderSoft),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(AppSpacing.Tight))
-                                Text("Fotocamera", style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    "Fotocamera",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             Button(
@@ -1687,9 +1750,9 @@ fun SearchScreen(
                                     }
                                 },
                                 enabled = manualBarcodeQuery.isNotBlank(),
-                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                 shape = RoundedCornerShape(scannerInnerRadius),
-                                contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = FoodLabPalette.Emerald,
                                     contentColor = Color.Black,
@@ -1702,7 +1765,9 @@ fun SearchScreen(
                                 Text(
                                     if (scanError != null) "Riprova" else "Cerca",
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -1710,12 +1775,15 @@ fun SearchScreen(
                         TextButton(
                             onClick = {
                                 showScannerDialog = false
+                                scanError = null
                                 val isBarcode = manualBarcodeQuery.isNotBlank() && manualBarcodeQuery.all { it.isDigit() }
                                 val barcodeParam = if (isBarcode) manualBarcodeQuery.trim() else ""
                                 val nameParam = if (!isBarcode) manualBarcodeQuery.trim() else ""
                                 onNavigateToCreateFood(barcodeParam, nameParam)
                             },
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .defaultMinSize(minHeight = 48.dp)
                         ) {
                             Text(
                                 "+ Crea nuovo alimento manualmente",

@@ -18,7 +18,11 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.CancellationException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -236,51 +240,130 @@ class FoodSearchViewModelOfflineTest {
         assertEquals(2, meals.first().quantityGrams)
     }
 
+    private fun createViewModelWithApi(
+        app: FoodLabApplication,
+        isOnline: () -> Boolean,
+        api: OpenFoodFactsApi
+    ): FoodSearchViewModel {
+        val viewModel = FoodSearchViewModel(app, isNetworkOnline = isOnline)
+        val db = app.database
+        val testRepo = Repository(
+            db.foodDao(),
+            db.mealEntryDao(),
+            db.dailyTargetDao(),
+            db.weightLogDao(),
+            db.mealTemplateDao(),
+            db.foodPortionDao(),
+            db.shoppingItemDao(),
+            api,
+            db
+        )
+        val repoField = FoodSearchViewModel::class.java.getDeclaredField("repository").apply {
+            isAccessible = true
+        }
+        repoField.set(viewModel, testRepo)
+        return viewModel
+    }
+
     @Test
-    fun updateSearchQuery_setsOfflineAndError_whenRemoteThrowsIoOr504() = runBlocking {
+    fun updateSearchQuery_distinguishesOfflineFromOnlineRemoteErrors() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<FoodLabApplication>()
 
-        suspend fun verifyErrorState(query: String, apiError: Throwable) {
-            val viewModel = FoodSearchViewModel(app)
+        suspend fun runQuery(query: String, online: Boolean, apiError: Throwable): FoodSearchViewModel {
             val failingApi = object : OpenFoodFactsApi {
                 override suspend fun searchFoods(query: String): OFFResponse = throw apiError
                 override suspend fun getProductByBarcode(barcode: String): OFFBarcodeResponse =
                     OFFBarcodeResponse(product = null, status = 0)
             }
-            val db = app.database
-            val testRepo = Repository(
-                db.foodDao(),
-                db.mealEntryDao(),
-                db.dailyTargetDao(),
-                db.weightLogDao(),
-                db.mealTemplateDao(),
-                db.foodPortionDao(),
-                db.shoppingItemDao(),
-                failingApi,
-                db
-            )
-            val repoField = FoodSearchViewModel::class.java.getDeclaredField("repository").apply {
-                isAccessible = true
-            }
-            repoField.set(viewModel, testRepo)
-
+            val viewModel = createViewModelWithApi(app, isOnline = { online }, api = failingApi)
             viewModel.updateSearchQuery(query)
             shadowOf(Looper.getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
-            repeat(60) {
-                if (viewModel.isOffline.value && viewModel.searchError.value != null) return@repeat
+            repeat(80) {
+                if (viewModel.searchError.value != null && !viewModel.isSearchLoading.value) return@repeat
                 shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
                 delay(25)
             }
-
-            assertTrue("Expected isOffline=true for $apiError", viewModel.isOffline.value)
-            assertNotNull("Expected searchError!=null for $apiError", viewModel.searchError.value)
-            assertFalse("Expected loading=false after error for $apiError", viewModel.isSearchLoading.value)
+            return viewModel
         }
 
-        verifyErrorState("zucchero", IOException("No network"))
-        verifyErrorState(
+        // Online + SocketTimeoutException -> isOffline=false, calm slow-search message
+        val timeoutVm = runQuery("zucchero", online = true, apiError = SocketTimeoutException("read timed out"))
+        assertFalse(timeoutVm.isOffline.value)
+        assertNotNull(timeoutVm.searchError.value)
+        assertTrue(timeoutVm.searchError.value!!.contains("lenta", ignoreCase = true))
+        assertFalse(timeoutVm.isSearchLoading.value)
+
+        // Online + 504 -> isOffline=false, calm slow-search message
+        val http504Vm = runQuery(
             "farina",
-            HttpException(RetrofitResponse.error<OFFResponse>(504, "".toResponseBody(null)))
+            online = true,
+            apiError = HttpException(RetrofitResponse.error<OFFResponse>(504, "".toResponseBody(null)))
         )
+        assertFalse(http504Vm.isOffline.value)
+        assertTrue(http504Vm.searchError.value!!.contains("lenta", ignoreCase = true))
+
+        // Online + 500 -> isOffline=false, calm unavailable message
+        val http500Vm = runQuery(
+            "avena",
+            online = true,
+            apiError = HttpException(RetrofitResponse.error<OFFResponse>(500, "".toResponseBody(null)))
+        )
+        assertFalse(http500Vm.isOffline.value)
+        assertTrue(http500Vm.searchError.value!!.contains("non disponibile", ignoreCase = true))
+
+        // Online + 429 -> isOffline=false, calm busy message
+        val http429Vm = runQuery(
+            "riso",
+            online = true,
+            apiError = HttpException(RetrofitResponse.error<OFFResponse>(429, "".toResponseBody(null)))
+        )
+        assertFalse(http429Vm.isOffline.value)
+        assertTrue(http429Vm.searchError.value!!.contains("occupato", ignoreCase = true))
+
+        // Offline + UnknownHostException -> isOffline=true
+        val offlineVm = runQuery("latte", online = false, apiError = UnknownHostException("no host"))
+        assertTrue(offlineVm.isOffline.value)
+        assertNotNull(offlineVm.searchError.value)
+        assertTrue(offlineVm.searchError.value!!.contains("offline", ignoreCase = true))
+    }
+
+    @Test
+    fun fetchProductByBarcode_networkErrorWithBlankQuery_doesNotSetIsOffline() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<FoodLabApplication>()
+        val failingApi = object : OpenFoodFactsApi {
+            override suspend fun searchFoods(query: String): OFFResponse = OFFResponse(emptyList())
+            override suspend fun getProductByBarcode(barcode: String): OFFBarcodeResponse =
+                throw IOException("network down")
+        }
+        val viewModel = createViewModelWithApi(app, isOnline = { true }, api = failingApi)
+
+        val result = viewModel.fetchProductByBarcode("8001234567890")
+        assertTrue(result is com.example.data.BarcodeLookupResult.NetworkError)
+        assertFalse(viewModel.isOffline.value)
+        assertNull(viewModel.searchError.value)
+    }
+
+    @Test
+    fun updateSearchQuery_cancellationDoesNotSetOfflineOrError() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<FoodLabApplication>()
+        val cancelApi = object : OpenFoodFactsApi {
+            override suspend fun searchFoods(query: String): OFFResponse =
+                throw CancellationException("cancelled")
+            override suspend fun getProductByBarcode(barcode: String): OFFBarcodeResponse =
+                OFFBarcodeResponse(product = null, status = 0)
+        }
+        val viewModel = createViewModelWithApi(app, isOnline = { false }, api = cancelApi)
+
+        viewModel.updateSearchQuery("pane")
+        shadowOf(Looper.getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
+        repeat(40) {
+            if (!viewModel.isSearchLoading.value) return@repeat
+            shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
+            delay(25)
+        }
+
+        assertFalse(viewModel.isOffline.value)
+        assertNull(viewModel.searchError.value)
+        assertFalse(viewModel.isSearchLoading.value)
     }
 }

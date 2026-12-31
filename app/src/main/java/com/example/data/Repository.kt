@@ -342,13 +342,78 @@ class Repository(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: retrofit2.HttpException) {
-                if (e.code() in 400..499) return emptyList()
-                if (e.code() == 504 || attempts >= 2) throw e
-                kotlinx.coroutines.delay(200L)
-            } catch (e: java.io.IOException) {
+                val code = e.code()
+                when {
+                    code == 429 -> {
+                        if (attempts >= 2) {
+                            throw RemoteSearchException(
+                                RemoteSearchErrorKind.RATE_LIMITED,
+                                "Servizio online momentaneamente occupato (HTTP 429).",
+                                e
+                            )
+                        }
+                        kotlinx.coroutines.delay(retryBackoffMs())
+                    }
+                    code == 408 || code == 504 -> {
+                        if (attempts >= 2) {
+                            throw RemoteSearchException(
+                                RemoteSearchErrorKind.TIMEOUT,
+                                "Ricerca online temporaneamente lenta (HTTP $code).",
+                                e
+                            )
+                        }
+                        kotlinx.coroutines.delay(retryBackoffMs())
+                    }
+                    code in 400..499 -> return emptyList()
+                    code in 500..599 -> {
+                        if (attempts >= 2) {
+                            throw RemoteSearchException(
+                                RemoteSearchErrorKind.SERVER_ERROR,
+                                "Errore temporaneo del servizio online (HTTP $code).",
+                                e
+                            )
+                        }
+                        kotlinx.coroutines.delay(retryBackoffMs())
+                    }
+                    else -> {
+                        if (attempts >= 2) {
+                            throw RemoteSearchException(
+                                RemoteSearchErrorKind.UNKNOWN,
+                                "Ricerca online temporaneamente non disponibile (HTTP $code).",
+                                e
+                            )
+                        }
+                        kotlinx.coroutines.delay(retryBackoffMs())
+                    }
+                }
+            } catch (e: RemoteSearchException) {
                 if (attempts >= 2) throw e
-                kotlinx.coroutines.delay(200L)
-            } catch (_: Exception) {
+                kotlinx.coroutines.delay(retryBackoffMs())
+            } catch (e: java.net.SocketTimeoutException) {
+                if (attempts >= 2) {
+                    throw RemoteSearchException(
+                        RemoteSearchErrorKind.TIMEOUT,
+                        "Ricerca online temporaneamente lenta.",
+                        e
+                    )
+                }
+                kotlinx.coroutines.delay(retryBackoffMs())
+            } catch (e: java.io.IOException) {
+                if (attempts >= 2) {
+                    val kind = if (e is java.net.UnknownHostException || e is java.net.ConnectException) {
+                        RemoteSearchErrorKind.NO_INTERNET
+                    } else {
+                        RemoteSearchErrorKind.UNKNOWN
+                    }
+                    throw RemoteSearchException(
+                        kind,
+                        "Impossibile completare la ricerca online.",
+                        e
+                    )
+                }
+                kotlinx.coroutines.delay(retryBackoffMs())
+            } catch (e: Exception) {
+                logWarning("Unexpected error during remote food search", e)
                 return emptyList()
             }
         }
@@ -370,21 +435,63 @@ class Repository(
         if (cleanBarcode.length !in 6..32) return BarcodeLookupResult.NotFound
 
         // 2. Query remote Open Food Facts API
-        val api = openFoodFactsApi ?: return BarcodeLookupResult.NetworkError("Remote API unavailable")
-        return try {
-            val response = api.getProductByBarcode(cleanBarcode)
-            val product = response.product
-            if (response.status == 1 && product != null) {
-                val mapped = OpenFoodFactsMapper.map(product, tempId, fallbackName = "Barcode product")
-                    ?: return BarcodeLookupResult.NotFound
-                BarcodeLookupResult.Success(mapped.food.copy(barcode = cleanBarcode), mapped.portion)
-            } else {
-                BarcodeLookupResult.NotFound
+        val api = openFoodFactsApi ?: return BarcodeLookupResult.NetworkError("Servizio online non disponibile.")
+        var attempts = 0
+        while (attempts < 2) {
+            try {
+                attempts++
+                val response = api.getProductByBarcode(cleanBarcode)
+                val product = response.product
+                return if (response.status == 1 && product != null) {
+                    val mapped = OpenFoodFactsMapper.map(product, tempId, fallbackName = "Prodotto da codice a barre")
+                        ?: return BarcodeLookupResult.NotFound
+                    BarcodeLookupResult.Success(mapped.food.copy(barcode = cleanBarcode), mapped.portion)
+                } else {
+                    BarcodeLookupResult.NotFound
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: retrofit2.HttpException) {
+                val code = e.code()
+                if (code == 404) return BarcodeLookupResult.NotFound
+                val isTransient = code == 429 || code == 408 || code in 500..599
+                if (isTransient && attempts < 2) {
+                    kotlinx.coroutines.delay(retryBackoffMs())
+                    continue
+                }
+                val message = when {
+                    code == 429 -> "Servizio online momentaneamente occupato. Riprova tra poco."
+                    code == 408 || code == 504 -> "Connessione lenta con Open Food Facts. Riprova tra poco."
+                    else -> "Servizio online temporaneamente non disponibile. Riprova tra poco."
+                }
+                return BarcodeLookupResult.NetworkError(message)
+            } catch (e: java.net.SocketTimeoutException) {
+                if (attempts < 2) {
+                    kotlinx.coroutines.delay(retryBackoffMs())
+                    continue
+                }
+                return BarcodeLookupResult.NetworkError("Connessione lenta con Open Food Facts. Riprova tra poco.")
+            } catch (e: java.io.IOException) {
+                if (attempts < 2) {
+                    kotlinx.coroutines.delay(retryBackoffMs())
+                    continue
+                }
+                return BarcodeLookupResult.NetworkError("Impossibile contattare Open Food Facts. Verifica la connessione e riprova.")
+            } catch (e: Exception) {
+                logWarning("Unexpected error during barcode lookup", e)
+                return BarcodeLookupResult.NetworkError("Impossibile contattare Open Food Facts. Riprova tra poco.")
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            BarcodeLookupResult.NetworkError("Could not reach Open Food Facts. Check your connection and try again.")
+        }
+        return BarcodeLookupResult.NetworkError("Impossibile contattare Open Food Facts. Riprova tra poco.")
+    }
+
+    private fun retryBackoffMs(): Long = 450L + kotlin.random.Random.nextLong(0L, 150L)
+
+    private fun logWarning(message: String, error: Throwable) {
+        try {
+            android.util.Log.w("Repository", message, error)
+        } catch (_: Throwable) {
+            // Avoid failing pure JVM unit tests without android.util.Log stubs
         }
     }
 
@@ -392,6 +499,20 @@ class Repository(
         const val SQLITE_IN_CHUNK_SIZE = 900
     }
 }
+
+enum class RemoteSearchErrorKind {
+    NO_INTERNET,
+    TIMEOUT,
+    RATE_LIMITED,
+    SERVER_ERROR,
+    UNKNOWN
+}
+
+class RemoteSearchException(
+    val kind: RemoteSearchErrorKind,
+    message: String,
+    cause: Throwable? = null
+) : java.io.IOException(message, cause)
 
 sealed interface BarcodeLookupResult {
     data class Success(val food: FoodItem, val portion: FoodPortion?) : BarcodeLookupResult

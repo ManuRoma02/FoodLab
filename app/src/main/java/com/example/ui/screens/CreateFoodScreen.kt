@@ -577,7 +577,7 @@ fun CreateFoodScreen(
                     )
                     if (isNothing) {
                         NothingPillButton(
-                            text = "SCAN BARCODE",
+                            text = "SCANSIONA CODICE",
                             onClick = { startQrScanner() },
                             isPrimary = true,
                             minHeight = 48.dp
@@ -594,9 +594,9 @@ fun CreateFoodScreen(
                                 contentColor = Color.Black
                             )
                         ) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scansiona QR", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("SCAN BARCODE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                            Text("Scansiona codice", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                         }
                     }
                 }
@@ -988,7 +988,10 @@ fun CreateFoodScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateContentSize(animationSpec = AppleSprings.DefaultSize)
+                        .then(
+                            if (motionAllowed) Modifier.animateContentSize(animationSpec = AppleSprings.DefaultSize)
+                            else Modifier
+                        )
                         .swipeToDismissCurtain(
                             fromBottom = false,
                             enabled = !isValidationBannerDismissed,

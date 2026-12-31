@@ -169,6 +169,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         _intentFlow.value = intent
     }
 
@@ -212,7 +213,12 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        _intentFlow.value = intent
+        if (savedInstanceState == null) {
+            if (intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+                hasShownInitialLoading = false
+            }
+            _intentFlow.value = intent
+        }
         
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -280,7 +286,7 @@ class MainActivity : ComponentActivity() {
                             addAction(Intent.ACTION_TIME_CHANGED)
                             addAction(Intent.ACTION_TIMEZONE_CHANGED)
                         }
-                        context.registerReceiver(receiver, filter)
+                        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
                         val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
                             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                                 dashboardViewModel.refreshToday()
@@ -342,22 +348,27 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     
-                    LaunchedEffect(currentIntent) {
+                    LaunchedEffect(currentIntent, hasCompletedOnboarding) {
                         currentIntent?.let { intentObj ->
                             if (intentObj.action == "WIDGET_ADD_FOOD") {
-                                currentDateState.value = SessionManager.formatDate(Date())
-                                val rawMealType = intentObj.getStringExtra("MEAL_TYPE")
-                                val mealType = if (rawMealType.isNullOrBlank()) {
-                                    MealTypes.inferMealTypeFromHour(
-                                        java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-                                    )
-                                } else {
-                                    MealTypes.canonicalize(rawMealType)
+                                hasShownInitialLoading = true
+                                if (hasCompletedOnboarding) {
+                                    currentDateState.value = SessionManager.formatDate(Date())
+                                    val rawMealType = intentObj.getStringExtra("MEAL_TYPE")
+                                    val mealType = if (rawMealType.isNullOrBlank()) {
+                                        MealTypes.inferMealTypeFromHour(
+                                            java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                                        )
+                                    } else {
+                                        MealTypes.canonicalize(rawMealType)
+                                    }
+                                    navController.navigate(Routes.createSearchRoute(mealType)) {
+                                        popUpTo(Routes.Dashboard) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
                                 }
-                                navController.navigate(Routes.createSearchRoute(mealType)) {
-                                    popUpTo(Routes.Dashboard) { inclusive = false }
-                                    launchSingleTop = true
-                                }
+                                intentObj.action = null
+                                this@MainActivity.intent?.action = null
                             }
                             _intentFlow.value = null
                         }
@@ -378,14 +389,14 @@ class MainActivity : ComponentActivity() {
                     val tabPagerState = rememberPagerState(initialPage = 0, pageCount = { topLevelRoutes.size })
                     val coroutineScope = rememberCoroutineScope()
                     val lastSettledTab = remember { androidx.compose.runtime.mutableIntStateOf(0) }
-                    val suppressNextSettledFeedback = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+                    val suppressSettledToken = remember { java.util.concurrent.atomic.AtomicInteger(0) }
                     var pendingTabIndex by remember { mutableStateOf<Int?>(null) }
 
                     LaunchedEffect(tabPagerState) {
                         snapshotFlow { tabPagerState.settledPage }.collect { settled ->
                             if (settled != lastSettledTab.intValue) {
                                 lastSettledTab.intValue = settled
-                                if (!suppressNextSettledFeedback.getAndSet(false)) {
+                                if (suppressSettledToken.getAndSet(0) == 0) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     soundManager.playSound("click")
                                 }
@@ -397,12 +408,12 @@ class MainActivity : ComponentActivity() {
                         val target = pendingTabIndex ?: return@LaunchedEffect
                         if (currentRoute == Routes.Dashboard) {
                             if (tabPagerState.currentPage != target) {
-                                suppressNextSettledFeedback.set(true)
+                                val token = suppressSettledToken.incrementAndGet()
                                 try {
                                     tabPagerState.scrollToPage(target)
                                 } finally {
                                     if (tabPagerState.settledPage == lastSettledTab.intValue) {
-                                        suppressNextSettledFeedback.set(false)
+                                        suppressSettledToken.compareAndSet(token, 0)
                                     }
                                 }
                             }
@@ -427,7 +438,7 @@ class MainActivity : ComponentActivity() {
                                 pendingTabIndex = targetIdx
                                 navController.popBackStack(Routes.Dashboard, inclusive = false)
                             } else if (tabPagerState.currentPage != targetIdx) {
-                                suppressNextSettledFeedback.set(true)
+                                val token = suppressSettledToken.incrementAndGet()
                                 coroutineScope.launch {
                                     try {
                                         if (motionAllowed) {
@@ -440,7 +451,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     } finally {
                                         if (tabPagerState.settledPage == lastSettledTab.intValue) {
-                                            suppressNextSettledFeedback.set(false)
+                                            suppressSettledToken.compareAndSet(token, 0)
                                         }
                                     }
                                 }
@@ -463,9 +474,10 @@ class MainActivity : ComponentActivity() {
                     }
                     val swipeModifier = Modifier
 
-                    var isAppReady by rememberSaveable {
+                    val isWidgetAddFoodLaunch = currentIntent?.action == "WIDGET_ADD_FOOD"
+                    var isAppReady by remember {
                         mutableStateOf(
-                            hasShownInitialLoading || currentIntent?.action == "WIDGET_ADD_FOOD"
+                            hasShownInitialLoading || isWidgetAddFoodLaunch
                         )
                     }
 
@@ -505,6 +517,7 @@ class MainActivity : ComponentActivity() {
                                     onDateChange = { currentDateState.value = it },
                                     hasCompletedOnboarding = hasCompletedOnboarding,
                                     motionAllowed = motionAllowed,
+                                    isAppReady = isAppReady,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .windowInsetsPadding(navHostInsets)
@@ -546,6 +559,7 @@ private fun FoodLabNavHost(
     onDateChange: (String) -> Unit,
     hasCompletedOnboarding: Boolean,
     motionAllowed: Boolean,
+    isAppReady: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val isNothingOs = MaterialTheme.isNothingOs
@@ -676,7 +690,7 @@ private fun FoodLabNavHost(
         composable(Routes.Dashboard) {
             HorizontalPager(
                 state = tabPagerState,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = if (isAppReady) 1 else 0,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 Box(

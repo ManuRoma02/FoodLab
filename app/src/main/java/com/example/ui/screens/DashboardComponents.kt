@@ -8,7 +8,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.ui.foundation.AppleSprings
 import com.example.ui.foundation.CurtainModalOverlay
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
@@ -116,7 +119,9 @@ import androidx.compose.material.icons.filled.Icecream
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.example.ui.theme.AppleCornerRadiusCard
 import com.example.ui.theme.NeoBrutalCornerRadiusCard
@@ -1314,6 +1319,7 @@ fun HorizontalDatePicker(
         }
     }
     val titleText = if (currentDate == today) "Oggi" else headerDateLabel
+    val fontScale = LocalDensity.current.fontScale
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1328,7 +1334,7 @@ fun HorizontalDatePicker(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 48.dp)
                     .padding(end = AppSpacing.Tight)
                     .applePressEffect(pressedScale = 0.98f, onClick = onOpenStreakCalendar),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1392,7 +1398,7 @@ fun HorizontalDatePicker(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = 48.dp)
                         .applePressEffect(pressedScale = 0.96f) { onDateChange(date) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1408,18 +1414,54 @@ fun HorizontalDatePicker(
                                     else -> Color.Transparent
                                 }
                             )
-                            .padding(vertical = 6.dp),
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "$dayName $dayNumber",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                            ).tabular,
-                            color = if (isSelected) Color.Black else Color(0xFF8E8E93),
-                            maxLines = 1
-                        )
+                        val pillColor = if (isSelected) Color.Black else Color(0xFF8E8E93)
+                        val pillWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                        if (fontScale >= 1.5f) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = dayName,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 11.sp,
+                                        fontWeight = pillWeight
+                                    ),
+                                    color = pillColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = dayNumber,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 12.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = pillWeight
+                                    ).tabular,
+                                    color = pillColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "$dayName $dayNumber",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = pillWeight
+                                ).tabular,
+                                color = pillColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Box(
                         modifier = Modifier
@@ -2617,6 +2659,13 @@ fun UnifiedHeroHeader(
     val isOverTarget = remainingCalories < 0
     val displayCalories = if (isOverTarget) -remainingCalories else remainingCalories
     val displayCaloriesText = formatItalianInt(displayCalories)
+    val fontScale = LocalDensity.current.fontScale
+    val baseCalSp = if (displayCaloriesText.length >= 5) 30f else 38f
+    val calFontSizeSp = if (fontScale > 1.25f) {
+        (baseCalSp * 1.15f / fontScale).coerceAtLeast(16.5f)
+    } else {
+        baseCalSp
+    }
     val totalBudget = (targetCalories + burnedCalories).coerceAtLeast(1)
     val remainingFraction = (remainingCalories.toFloat() / totalBudget.toFloat()).coerceIn(0f, 1f)
     val stepsGoalReached = stepsTarget > 0 && steps >= stepsTarget
@@ -2681,12 +2730,13 @@ fun UnifiedHeroHeader(
                             text = displayCaloriesText,
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 38.sp,
-                                lineHeight = 40.sp,
+                                fontSize = calFontSizeSp.sp,
+                                lineHeight = (calFontSizeSp + 2f).sp,
                                 letterSpacing = (-1.0).sp
                             ).tabular,
                             color = if (isOverTarget) MaterialTheme.colorScheme.error else Color.White,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (isOverTarget) "kcal in eccesso" else "kcal rimaste",
@@ -2695,7 +2745,8 @@ fun UnifiedHeroHeader(
                                 fontSize = 13.sp
                             ),
                             color = if (isOverTarget) MaterialTheme.colorScheme.error.copy(alpha = 0.9f) else Color(0xFFC7E8D2),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -2734,14 +2785,21 @@ fun UnifiedHeroHeader(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
                             Text(
                                 text = "Prese",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 ),
-                                color = Color(0xFFB4B8BC)
+                                color = Color(0xFFB4B8BC),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${formatItalianInt(loggedCalories)} kcal",
@@ -2750,7 +2808,8 @@ fun UnifiedHeroHeader(
                                     fontWeight = FontWeight.Bold
                                 ).tabular,
                                 color = Color.White,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Box(
@@ -2780,14 +2839,21 @@ fun UnifiedHeroHeader(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
                             Text(
                                 text = "Bruciate",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 ),
-                                color = Color(0xFFE8CFA0)
+                                color = Color(0xFFE8CFA0),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${formatItalianInt(burnedCalories)} kcal",
@@ -2796,7 +2862,8 @@ fun UnifiedHeroHeader(
                                     fontWeight = FontWeight.Bold
                                 ).tabular,
                                 color = Color.White,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Box(
@@ -2850,72 +2917,144 @@ fun UnifiedHeroHeader(
         }
 
         // 3. Slim Tinted Steps Row (1C-1 blue→emerald aura & bar)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 50.dp)
-                .applePressEffect(pressedScale = 0.97f, onClick = onStepClick)
-                .clip(stepsCardShape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            FoodLabPalette.Blue.copy(alpha = 0.14f),
-                            FoodLabPalette.Emerald.copy(alpha = 0.10f)
+        val stepsContainerModifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .applePressEffect(pressedScale = 0.97f, onClick = onStepClick)
+            .clip(stepsCardShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        FoodLabPalette.Blue.copy(alpha = 0.14f),
+                        FoodLabPalette.Emerald.copy(alpha = 0.10f)
+                    )
+                )
+            )
+            .border(1.dp, FoodLabPalette.Emerald.copy(alpha = 0.22f), stepsCardShape)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+
+        if (fontScale >= 1.4f) {
+            Column(
+                modifier = stepsContainerModifier,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.DirectionsWalk,
+                            contentDescription = "Passi",
+                            tint = FoodLabPalette.Emerald,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Text(
+                            text = "Passi",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${formatItalianInt(steps)} / ${formatItalianInt(stepsTarget)}",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp
+                        ).tabular,
+                        color = Color(0xFFC7D4E0),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                )
-                .border(1.dp, FoodLabPalette.Emerald.copy(alpha = 0.22f), stepsCardShape)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.DirectionsWalk,
-                    contentDescription = "Passi",
-                    tint = FoodLabPalette.Emerald,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = "Passi",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
-                    ),
-                    color = Color.White
-                )
-                Text(
-                    text = "${formatItalianInt(steps)} / ${formatItalianInt(stepsTarget)}",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 13.sp
-                    ).tabular,
-                    color = Color(0xFFC7D4E0),
-                    maxLines = 1
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(96.dp)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color.White.copy(alpha = 0.12f))
-            ) {
-                if (stepsProgress > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(stepsProgress)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(FoodLabPalette.Blue, FoodLabPalette.Emerald)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                ) {
+                    if (stepsProgress > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(stepsProgress)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(FoodLabPalette.Blue, FoodLabPalette.Emerald)
+                                    )
                                 )
-                            )
+                        )
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = stepsContainerModifier,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.DirectionsWalk,
+                        contentDescription = "Passi",
+                        tint = FoodLabPalette.Emerald,
+                        modifier = Modifier.size(18.dp)
                     )
+                    Text(
+                        text = "Passi",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${formatItalianInt(steps)} / ${formatItalianInt(stepsTarget)}",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp
+                        ).tabular,
+                        color = Color(0xFFC7D4E0),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(96.dp)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                ) {
+                    if (stepsProgress > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(stepsProgress)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(FoodLabPalette.Blue, FoodLabPalette.Emerald)
+                                    )
+                                )
+                        )
+                    }
                 }
             }
         }
@@ -3616,15 +3755,6 @@ fun UnifiedMealsCard(
                 }
             } else null
 
-            val cardBorderColor by animateColorAsState(
-                targetValue = when {
-                    isHoveredTarget -> accentColor
-                    meals.isNotEmpty() -> accentColor.copy(alpha = 0.28f)
-                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                },
-                animationSpec = if (motionAllowed) tween(100) else snap(),
-                label = "targetMealBorderColor"
-            )
             val hoverScaleState = animateFloatAsState(
                 targetValue = if (isHoveredTarget && motionAllowed) 1.02f else 1f,
                 animationSpec = if (motionAllowed) AppleSprings.SnappyFloat else snap(),
@@ -3777,7 +3907,7 @@ fun UnifiedMealsCard(
                                             animationSpec = AppleSprings.SnappyFloat
                                         )
                                     } else {
-                                        fadeIn(tween(180, easing = MealEaseOut))
+                                        EnterTransition.None
                                     },
                                     exit = if (motionAllowed) {
                                         fadeOut(tween(120, easing = MealEaseOut)) + scaleOut(
@@ -3786,7 +3916,7 @@ fun UnifiedMealsCard(
                                             animationSpec = AppleSprings.SnappyFloat
                                         )
                                     } else {
-                                        fadeOut(tween(120, easing = MealEaseOut))
+                                        ExitTransition.None
                                     }
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -3838,6 +3968,7 @@ internal fun buildAlignedStreakCalendarCells(todayStr: String): List<String?> {
     return List(leadingEmptyCount) { null } + last28Days + List(trailingEmptyCount) { null }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MonthlyStreakDialog(
     allMeals: List<MealEntry>,
@@ -3913,13 +4044,87 @@ fun MonthlyStreakDialog(
             totalCals to dayTarget
         }
     }
+    val cellDescriptionsByDate = remember(cellStatsByDate) {
+        val sdf = ItalianStreakDateFormatter.get()!!
+        cellStatsByDate.mapValues { (date, stats) ->
+            val (totalCals, dayTarget) = stats
+            val dateLabel = try {
+                sdf.format(SessionManager.parseDateString(date))
+            } catch (_: Exception) {
+                date
+            }
+            val status = when {
+                totalCals <= 0 -> "nessun pasto registrato"
+                totalCals <= dayTarget -> "${formatItalianInt(totalCals)} kcal, in target"
+                totalCals <= dayTarget + 200 -> "${formatItalianInt(totalCals)} kcal, poco oltre"
+                else -> "${formatItalianInt(totalCals)} kcal, oltre target"
+            }
+            "$dateLabel: $status"
+        }
+    }
 
     CurtainModalOverlay(
         onDismissRequest = onDismiss,
         fromBottom = true,
         contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
-        Card(
+        BackHandler(enabled = showConfirmClearDialog) {
+            showConfirmClearDialog = false
+        }
+        if (showConfirmClearDialog) {
+            val confirmShape = RoundedCornerShape(
+                if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(confirmShape)
+                    .background(FoodLabPalette.CardElevated)
+                    .border(1.dp, FoodLabPalette.BorderSoft, confirmShape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(AppSpacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
+            ) {
+                Text(
+                    text = "Svuotare giornata?",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = "Vuoi davvero eliminare tutti i pasti registrati per $formattedDateLabel? Il giorno tornerà non registrato (0 kcal).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                ) {
+                    TextButton(
+                        onClick = { showConfirmClearDialog = false },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text("Annulla")
+                    }
+                    Button(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            soundManager.playSound("click")
+                            showConfirmClearDialog = false
+                            onDeleteDate?.invoke(selectedDate)
+                        },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text("Elimina", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        } else Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .border(dialogBorder.width, dialogBorder.brush, dialogShape),
@@ -3954,7 +4159,7 @@ fun MonthlyStreakDialog(
                         onClick = dismissWithAnimation,
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Close, contentDescription = "Chiudi", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -4016,7 +4221,9 @@ fun MonthlyStreakDialog(
                                 Text(
                                     dayHeader,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -4064,6 +4271,7 @@ fun MonthlyStreakDialog(
                                         )
                                     }
 
+                                    val cellDesc = cellDescriptionsByDate[date] ?: date
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -4075,6 +4283,7 @@ fun MonthlyStreakDialog(
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else cellBorderColor,
                                                 shape = RoundedCornerShape(10.dp)
                                             )
+                                            .semantics { contentDescription = cellDesc }
                                             .clickable {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 soundManager.playSound("click")
@@ -4111,10 +4320,10 @@ fun MonthlyStreakDialog(
                 }
 
                 // 4. Color Legend
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     LegendItem(color = inTargetColor, label = "In target")
                     LegendItem(color = nearTargetColor, label = "Poco oltre")
@@ -4152,7 +4361,11 @@ fun MonthlyStreakDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = AppSpacing.Tight)
+                            ) {
                                 Text(
                                     formattedDateLabel,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
@@ -4250,7 +4463,7 @@ fun MonthlyStreakDialog(
                                         verticalAlignment = Alignment.Top
                                     ) {
                                         Text(
-                                            "• ${type.uppercase()}: $names",
+                                            "• ${MealTypes.displayName(type).uppercase(Locale.ITALIAN)}: $names",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.weight(1f),
@@ -4331,68 +4544,6 @@ fun MonthlyStreakDialog(
                     )
                 ) {
                     Text("CHIUDI", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                }
-            }
-        }
-
-        if (showConfirmClearDialog) {
-            CurtainModalOverlay(
-                onDismissRequest = { showConfirmClearDialog = false },
-                fromBottom = true,
-                maxWidth = 420.dp,
-                contentAlignment = Alignment.Center
-            ) { dismissConfirm ->
-                val confirmShape = RoundedCornerShape(
-                    if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(confirmShape)
-                        .background(FoodLabPalette.CardElevated)
-                        .border(1.dp, FoodLabPalette.BorderSoft, confirmShape)
-                        .verticalScroll(rememberScrollState())
-                        .padding(AppSpacing.Medium),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
-                ) {
-                    Text(
-                        text = "Svuotare giornata?",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Vuoi davvero eliminare tutti i pasti registrati per $formattedDateLabel? Il giorno tornerà non registrato (0 kcal).",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = dismissConfirm,
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) {
-                            Text("Annulla")
-                        }
-                        Button(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                soundManager.playSound("click")
-                                onDeleteDate?.invoke(selectedDate)
-                                dismissConfirm()
-                            },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError
-                            )
-                        ) {
-                            Text("Elimina", fontWeight = FontWeight.Bold)
-                        }
-                    }
                 }
             }
         }

@@ -57,12 +57,34 @@ class DailyCaloriesWidgetProvider : AppWidgetProvider() {
         updateWidgetsAsync(context, appWidgetManager, intArrayOf(appWidgetId))
     }
 
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        val appContext = context.applicationContext
+        try {
+            val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val intent = Intent(appContext, DailyCaloriesWidgetProvider::class.java).apply {
+                action = ACTION_MIDNIGHT_REFRESH
+            }
+            val pending = PendingIntent.getBroadcast(
+                appContext,
+                MIDNIGHT_ALARM_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pending != null) {
+                alarmManager.cancel(pending)
+                pending.cancel()
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun updateWidgetsAsync(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val appContext = context.applicationContext
         val pendingResult = try { goAsync() } catch (_: Exception) { null }
         val job = CoroutineScope(Dispatchers.IO).launch {
             try {
                 kotlinx.coroutines.withTimeoutOrNull(8000L) {
-                    ids.forEach { updateWidget(context, manager, it) }
+                    ids.forEach { updateWidget(appContext, manager, it) }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("DailyCaloriesWidget", "Error updating widgets", e)
@@ -78,6 +100,7 @@ class DailyCaloriesWidgetProvider : AppWidgetProvider() {
 
     companion object {
         internal const val ACTION_MIDNIGHT_REFRESH = "com.example.MIDNIGHT_WIDGET_REFRESH"
+        internal const val MIDNIGHT_ALARM_REQUEST_CODE = 9901
         private val activeJobs = java.util.concurrent.CopyOnWriteArrayList<kotlinx.coroutines.Job>()
 
         internal suspend fun awaitIdleForTests() {
@@ -101,7 +124,7 @@ internal fun scheduleMidnightRefresh(context: Context) {
         }
         val pending = PendingIntent.getBroadcast(
             context,
-            9901,
+            DailyCaloriesWidgetProvider.MIDNIGHT_ALARM_REQUEST_CODE,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -140,7 +163,7 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
     }
     val appPendingIntent = PendingIntent.getActivity(
         context,
-        appWidgetId,
+        appWidgetId shl 2,
         appIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
@@ -152,7 +175,7 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
     }
     val searchPendingIntent = PendingIntent.getActivity(
         context,
-        appWidgetId + 1000, 
+        (appWidgetId shl 2) or 1,
         searchIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
@@ -218,7 +241,7 @@ internal suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetM
         views.setTextViewText(R.id.daily_target_text, WidgetVisualRenderer.styledText("Apri FoodLab", isNothing))
         val progressBitmap = WidgetVisualRenderer.renderCalorieProgressBar(
             consumed = 0,
-            target = 2000,
+            target = com.example.data.DailyTarget.DEFAULT_TARGET_CALORIES,
             isNothing = isNothing,
             widthPx = canvasSizes.barWidthPx,
             heightPx = canvasSizes.barHeightPx,

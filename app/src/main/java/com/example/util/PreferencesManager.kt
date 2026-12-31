@@ -16,6 +16,7 @@ enum class ThemeSkin(val displayName: String) {
 
 class PreferencesManager private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("foodlab_prefs", Context.MODE_PRIVATE)
+    private val stateLock = Any()
 
     private val _themeSkin = MutableStateFlow(loadThemeSkin())
     val themeSkin: StateFlow<ThemeSkin> = _themeSkin.asStateFlow()
@@ -39,15 +40,19 @@ class PreferencesManager private constructor(context: Context) {
     val stepGoal: StateFlow<Int> = _stepGoal.asStateFlow()
 
     fun setWaterGoal(goalMl: Int) {
-        if (_waterGoal.value == goalMl) return
-        prefs.edit { putInt("water_goal_ml", goalMl) }
-        _waterGoal.value = goalMl
+        synchronized(stateLock) {
+            if (_waterGoal.value == goalMl) return
+            prefs.edit { putInt("water_goal_ml", goalMl) }
+            _waterGoal.value = goalMl
+        }
     }
 
     fun setStepGoal(steps: Int) {
-        if (_stepGoal.value == steps) return
-        prefs.edit { putInt("step_goal_steps", steps) }
-        _stepGoal.value = steps
+        synchronized(stateLock) {
+            if (_stepGoal.value == steps) return
+            prefs.edit { putInt("step_goal_steps", steps) }
+            _stepGoal.value = steps
+        }
     }
 
     // Card Visibility Preferences
@@ -89,19 +94,23 @@ class PreferencesManager private constructor(context: Context) {
             "show_weight_chart" -> _showWeightChart
             "show_steps_chart" -> _showStepsChart
             "show_streak_card" -> _showStreakCard
-            else -> null
+            else -> return
         }
-        if (targetFlow != null && targetFlow.value == visible) return
-        prefs.edit { putBoolean(key, visible) }
-        targetFlow?.value = visible
+        synchronized(stateLock) {
+            if (targetFlow.value == visible) return
+            prefs.edit { putBoolean(key, visible) }
+            targetFlow.value = visible
+        }
     }
 
     private fun loadThemeSkin(): ThemeSkin = ThemeSkin.RETRO_DARK
 
     fun setThemeSkin(skin: ThemeSkin) {
-        if (_themeSkin.value == ThemeSkin.RETRO_DARK) return
-        prefs.edit { putString("theme_skin", ThemeSkin.RETRO_DARK.name) }
-        _themeSkin.value = ThemeSkin.RETRO_DARK
+        synchronized(stateLock) {
+            if (_themeSkin.value == ThemeSkin.RETRO_DARK) return
+            prefs.edit { putString("theme_skin", ThemeSkin.RETRO_DARK.name) }
+            _themeSkin.value = ThemeSkin.RETRO_DARK
+        }
     }
 
     private fun loadSyncSteps(): Boolean {
@@ -109,9 +118,11 @@ class PreferencesManager private constructor(context: Context) {
     }
 
     fun setSyncSteps(enabled: Boolean) {
-        if (_syncSteps.value == enabled) return
-        prefs.edit { putBoolean("sync_steps", enabled) }
-        _syncSteps.value = enabled
+        synchronized(stateLock) {
+            if (_syncSteps.value == enabled) return
+            prefs.edit { putBoolean("sync_steps", enabled) }
+            _syncSteps.value = enabled
+        }
     }
 
     private fun loadSoundEnabled(): Boolean {
@@ -119,41 +130,49 @@ class PreferencesManager private constructor(context: Context) {
     }
 
     fun setSoundEnabled(enabled: Boolean) {
-        if (_soundEnabled.value == enabled) return
-        prefs.edit { putBoolean("sound_enabled", enabled) }
-        _soundEnabled.value = enabled
+        synchronized(stateLock) {
+            if (_soundEnabled.value == enabled) return
+            prefs.edit { putBoolean("sound_enabled", enabled) }
+            _soundEnabled.value = enabled
+        }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
-        if (_notificationsEnabled.value == enabled) return
-        prefs.edit { putBoolean(KEY_NOTIFICATIONS, enabled) }
-        _notificationsEnabled.value = enabled
+        synchronized(stateLock) {
+            if (_notificationsEnabled.value == enabled) return
+            prefs.edit { putBoolean(KEY_NOTIFICATIONS, enabled) }
+            _notificationsEnabled.value = enabled
+        }
     }
 
     fun completeOnboarding() {
-        if (_hasCompletedOnboarding.value) return
-        prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETE, true) }
-        _hasCompletedOnboarding.value = true
+        synchronized(stateLock) {
+            if (_hasCompletedOnboarding.value) return
+            prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETE, true) }
+            _hasCompletedOnboarding.value = true
+        }
     }
 
-    fun reset() {
-        prefs.edit { clear() }
-        _themeSkin.value = ThemeSkin.RETRO_DARK
-        _syncSteps.value = true
-        _soundEnabled.value = false
-        _notificationsEnabled.value = false
-        _hasCompletedOnboarding.value = false
-        _waterGoal.value = 2500
-        _stepGoal.value = 10000
-        _showCalorieDeficit.value = true
-        _showCalorieChart.value = true
-        _showMacroBreakdown.value = true
-        _showProteinChart.value = true
-        _showCarbsChart.value = true
-        _showFatChart.value = true
-        _showWeightChart.value = true
-        _showStepsChart.value = true
-        _showStreakCard.value = true
+    fun reset(commitSync: Boolean = false) {
+        synchronized(stateLock) {
+            prefs.edit(commit = commitSync) { clear() }
+            _themeSkin.value = ThemeSkin.RETRO_DARK
+            _syncSteps.value = true
+            _soundEnabled.value = false
+            _notificationsEnabled.value = false
+            _hasCompletedOnboarding.value = false
+            _waterGoal.value = 2500
+            _stepGoal.value = 10000
+            _showCalorieDeficit.value = true
+            _showCalorieChart.value = true
+            _showMacroBreakdown.value = true
+            _showProteinChart.value = true
+            _showCarbsChart.value = true
+            _showFatChart.value = true
+            _showWeightChart.value = true
+            _showStepsChart.value = true
+            _showStreakCard.value = true
+        }
     }
 
     companion object {

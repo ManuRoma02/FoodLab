@@ -10,6 +10,10 @@ object StepCounterStore {
     private const val KEY_GLOBAL_LAST_RAW = "global_last_raw_steps"
     private const val KEY_GLOBAL_LAST_DATE = "global_last_raw_date"
 
+    @Volatile
+    var resetGeneration: Int = 0
+        private set
+
     fun today(): String = LocalDate.now().toString()
 
     fun savedSteps(context: Context, dateString: String = today()): Int {
@@ -95,6 +99,7 @@ object StepCounterStore {
             putInt(totalKey, 0)
             putInt(offsetKey, 0)
         }
+        resetGeneration++
         return 0
     }
 
@@ -118,6 +123,7 @@ object StepCounterStore {
             putInt(totalKey, 0)
             putInt(offsetKey, 0)
         }
+        resetGeneration++
         return 0
     }
 
@@ -155,12 +161,48 @@ object StepCounterStore {
             putInt(totalKey, safeSteps)
             putInt(offsetKey, safeSteps)
         }
+        resetGeneration++
         return safeSteps
+    }
+
+    @Synchronized
+    fun mergeExternalSteps(
+        context: Context,
+        date: String,
+        externalSteps: Long,
+        expectedDate: String = today(),
+        expectedResetGeneration: Int = resetGeneration
+    ): Long {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val totalKey = totalKey(date)
+        val currentStored = prefs.getInt(totalKey, 0).coerceAtLeast(0).toLong()
+        if (date != expectedDate || expectedResetGeneration != resetGeneration) {
+            return currentStored
+        }
+        val safeExternal = externalSteps.coerceIn(0L, Int.MAX_VALUE.toLong())
+        if (safeExternal <= currentStored) {
+            return currentStored
+        }
+        val baselineKey = baselineKey(date)
+        val offsetKey = offsetKey(date)
+        val lastRaw = prefs.getInt(lastRawKey(date), -1)
+        val newSteps = safeExternal.toInt()
+        prefs.edit {
+            if (lastRaw >= 0) {
+                putInt(baselineKey, lastRaw)
+            } else {
+                remove(baselineKey)
+            }
+            putInt(totalKey, newSteps)
+            putInt(offsetKey, newSteps)
+        }
+        return safeExternal
     }
 
     @Synchronized
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { clear() }
+        resetGeneration++
     }
 
     private fun baselineKey(dateString: String) = "baseline_steps_$dateString"

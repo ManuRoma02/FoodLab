@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.BuildConfig
 import retrofit2.http.GET
 import retrofit2.http.Query
 import retrofit2.http.Path
@@ -48,7 +49,7 @@ data class OFFBarcodeResponse(
 )
 
 interface OpenFoodFactsApi {
-    @GET("cgi/search.pl?search_simple=1&action=process&json=1&page_size=40&sort_by=unique_scans_n&tagtype_0=countries&tag_contains_0=contains&tag_0=en:italy&fields=product_name,brands,serving_quantity,serving_size,nutriments")
+    @GET("cgi/search.pl?search_simple=1&action=process&json=1&page_size=25&sort_by=unique_scans_n&tagtype_0=countries&tag_contains_0=contains&tag_0=en:italy&fields=product_name,brands,serving_quantity,serving_size,nutriments.energy-kcal_100g,nutriments.energy-kj_100g,nutriments.energy_100g,nutriments.proteins_100g,nutriments.carbohydrates_100g,nutriments.fat_100g")
     suspend fun searchFoods(
         @Query("search_terms") query: String
     ): OFFResponse
@@ -69,16 +70,25 @@ interface OpenFoodFactsApi {
                 if (chain.call().isCanceled() || !hasCache) {
                     throw networkError
                 }
-                chain.proceed(
-                    request.newBuilder()
-                        .cacheControl(
-                            CacheControl.Builder()
-                                .onlyIfCached()
-                                .maxStale(7, TimeUnit.DAYS)
-                                .build()
-                        )
-                        .build()
-                )
+                val cachedResponse = try {
+                    chain.proceed(
+                        request.newBuilder()
+                            .cacheControl(
+                                CacheControl.Builder()
+                                    .onlyIfCached()
+                                    .maxStale(7, TimeUnit.DAYS)
+                                    .build()
+                            )
+                            .build()
+                    )
+                } catch (_: IOException) {
+                    throw networkError
+                }
+                if (cachedResponse.code == 504) {
+                    cachedResponse.close()
+                    throw networkError
+                }
+                cachedResponse
             }
         }
 
@@ -103,14 +113,14 @@ interface OpenFoodFactsApi {
             val moshi = sharedMoshi ?: Moshi.Builder().build()
 
             val clientBuilder = (sharedClient?.newBuilder() ?: OkHttpClient.Builder())
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .writeTimeout(10, TimeUnit.SECONDS)
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(12, TimeUnit.SECONDS)
+                .writeTimeout(8, TimeUnit.SECONDS)
                 .callTimeout(20, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
-                        .header("User-Agent", "FoodLab/1.0 Android (https://github.com/ManuRoma02/FoodLab)")
+                        .header("User-Agent", "FoodLab/${BuildConfig.VERSION_NAME} Android (https://github.com/ManuRoma02/FoodLab)")
                         .cacheControl(CacheControl.Builder().maxAge(15, TimeUnit.MINUTES).build())
                         .build()
                     chain.proceed(request)

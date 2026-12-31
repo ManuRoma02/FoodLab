@@ -10,6 +10,8 @@ import com.example.widget.PetStatusWidgetProvider
 import com.example.widget.QuickAddWidgetProvider
 
 object WidgetUpdater {
+    private const val ACTION_UPDATE_WIDGETS = "com.example.UPDATE_WIDGETS"
+
     fun updateAllWidgets(context: Context) {
         try {
             val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -18,7 +20,7 @@ object WidgetUpdater {
             val dailyIds = appWidgetManager.getAppWidgetIds(ComponentName(context, DailyCaloriesWidgetProvider::class.java))
             if (dailyIds.isNotEmpty()) {
                 val dailyIntent = Intent(context, DailyCaloriesWidgetProvider::class.java).apply {
-                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    action = ACTION_UPDATE_WIDGETS
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, dailyIds)
                 }
                 context.sendBroadcast(dailyIntent)
@@ -28,7 +30,7 @@ object WidgetUpdater {
             val petIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PetStatusWidgetProvider::class.java))
             if (petIds.isNotEmpty()) {
                 val petIntent = Intent(context, PetStatusWidgetProvider::class.java).apply {
-                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    action = ACTION_UPDATE_WIDGETS
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, petIds)
                 }
                 context.sendBroadcast(petIntent)
@@ -38,7 +40,7 @@ object WidgetUpdater {
             val pedometerIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PedometerWidgetProvider::class.java))
             if (pedometerIds.isNotEmpty()) {
                 val pedometerIntent = Intent(context, PedometerWidgetProvider::class.java).apply {
-                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    action = ACTION_UPDATE_WIDGETS
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, pedometerIds)
                 }
                 context.sendBroadcast(pedometerIntent)
@@ -48,7 +50,7 @@ object WidgetUpdater {
             val quickAddIds = appWidgetManager.getAppWidgetIds(ComponentName(context, QuickAddWidgetProvider::class.java))
             if (quickAddIds.isNotEmpty()) {
                 val quickAddIntent = Intent(context, QuickAddWidgetProvider::class.java).apply {
-                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    action = ACTION_UPDATE_WIDGETS
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, quickAddIds)
                 }
                 context.sendBroadcast(quickAddIntent)

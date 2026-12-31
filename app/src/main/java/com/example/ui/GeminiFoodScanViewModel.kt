@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Date
 import kotlin.coroutines.coroutineContext
@@ -72,7 +73,11 @@ sealed interface GeminiScanUiState {
  */
 class GeminiFoodScanViewModel @JvmOverloads constructor(
     application: Application,
-    private val scannerService: GeminiFoodScannerService = GeminiFoodScannerService.create(),
+    private val scannerService: GeminiFoodScannerService = GeminiFoodScannerService.create(
+        okHttpClient = (application as? FoodLabApplication)?.sharedOkHttpClient?.let {
+            GeminiFoodScannerService.clientFromShared(it)
+        }
+    ),
     private val repository: Repository = (application as? FoodLabApplication)?.repository
         ?: throw IllegalArgumentException("Application must be FoodLabApplication or repository must be provided explicitly"),
     private val widgetUpdater: (Context) -> Unit = { WidgetUpdater.updateAllWidgets(it) },
@@ -405,6 +410,29 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
             return outputStream.toByteArray()
         }
 
+        private const val MAX_INPUT_IMAGE_BYTES = 20 * 1024 * 1024
+
+        private fun readUriBytesBounded(
+            resolver: android.content.ContentResolver,
+            uri: Uri,
+            maxBytes: Int
+        ): ByteArray? {
+            return resolver.openInputStream(uri)?.use { input ->
+                val buffer = ByteArray(16 * 1024)
+                val out = ByteArrayOutputStream(64 * 1024)
+                var total = 0
+                var read: Int
+                while (input.read(buffer).also { read = it } != -1) {
+                    total += read
+                    if (total > maxBytes) {
+                        return null
+                    }
+                    out.write(buffer, 0, read)
+                }
+                out.toByteArray()
+            }
+        }
+
         internal fun decodeAndCompressUri(
             context: Context,
             uri: Uri,
@@ -414,10 +442,12 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
             return try {
                 val safeMaxDim = maxDimension.coerceAtLeast(1)
                 val resolver = context.contentResolver
+                val rawBytes = readUriBytesBounded(resolver, uri, MAX_INPUT_IMAGE_BYTES)
+                    ?: return null
+                if (rawBytes.isEmpty()) return null
+
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                resolver.openInputStream(uri)?.use { input ->
-                    BitmapFactory.decodeStream(input, null, bounds)
-                } ?: return null
+                BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
 
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                     return null
@@ -432,12 +462,12 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
                 }
 
                 val orientation = try {
-                    resolver.openInputStream(uri)?.use { input ->
+                    ByteArrayInputStream(rawBytes).use { input ->
                         ExifInterface(input).getAttributeInt(
                             ExifInterface.TAG_ORIENTATION,
                             ExifInterface.ORIENTATION_NORMAL
                         )
-                    } ?: ExifInterface.ORIENTATION_NORMAL
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -448,9 +478,8 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
                     inSampleSize = sampleSize
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 }
-                val decodedBitmap = resolver.openInputStream(uri)?.use { input ->
-                    BitmapFactory.decodeStream(input, null, decodeOpts)
-                } ?: return null
+                val decodedBitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
+                    ?: return null
 
                 val orientedBitmap = try {
                     applyExifOrientation(decodedBitmap, orientation)
@@ -473,6 +502,8 @@ class GeminiFoodScanViewModel @JvmOverloads constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: OutOfMemoryError) {
+                null
             } catch (_: Exception) {
                 null
             }

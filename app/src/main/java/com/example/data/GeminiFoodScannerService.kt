@@ -5,6 +5,7 @@ import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -12,7 +13,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.ByteString.Companion.toByteString
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 interface GeminiFoodScannerService {
 
@@ -100,6 +105,16 @@ interface GeminiFoodScannerService {
 
         fun defaultOkHttpClient(): OkHttpClient {
             return OkHttpClient.Builder()
+                .connectTimeout(25, TimeUnit.SECONDS)
+                .readTimeout(25, TimeUnit.SECONDS)
+                .writeTimeout(25, TimeUnit.SECONDS)
+                .callTimeout(30, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .build()
+        }
+
+        fun clientFromShared(sharedClient: OkHttpClient): OkHttpClient {
+            return sharedClient.newBuilder()
                 .connectTimeout(25, TimeUnit.SECONDS)
                 .readTimeout(25, TimeUnit.SECONDS)
                 .writeTimeout(25, TimeUnit.SECONDS)
@@ -253,44 +268,108 @@ class RealGeminiFoodScannerService(
                 Result.success(GeminiFoodScannerService.createMockResult())
             } else {
                 Result.failure(
-                    IllegalStateException("Chiave API Gemini mancante o segnaposto in BuildConfig.GEMINI_API_KEY")
+                    IllegalStateException("Chiave API Gemini mancante o non valida.")
                 )
             }
         }
 
-        try {
-            val requestPayload = GeminiFoodScannerService.buildGenerateContentRequest(jpegBytes)
-            val requestJson = GeminiFoodScannerService.requestAdapter.toJson(requestPayload)
+        val requestPayload = GeminiFoodScannerService.buildGenerateContentRequest(jpegBytes)
+        val requestJson = GeminiFoodScannerService.requestAdapter.toJson(requestPayload)
+        val url = "${GeminiFoodScannerService.BASE_URL}$model:generateContent"
+        val requestBody = requestJson.toRequestBody(GeminiFoodScannerService.JSON_MEDIA_TYPE)
+        val httpRequest = Request.Builder()
+            .url(url)
+            .post(requestBody)
+            .header("Content-Type", "application/json")
+            .header("x-goog-api-key", apiKey)
+            .build()
 
-            val url = "${GeminiFoodScannerService.BASE_URL}$model:generateContent"
-            val requestBody = requestJson.toRequestBody(GeminiFoodScannerService.JSON_MEDIA_TYPE)
+        var attempts = 0
+        while (attempts < 2) {
+            attempts++
+            try {
+                val scanResult = okHttpClient.newCall(httpRequest).execute().use { response ->
+                    val responseBody = response.body?.string()
 
-            val httpRequest = Request.Builder()
-                .url(url)
-                .post(requestBody)
-                .header("Content-Type", "application/json")
-                .header("x-goog-api-key", apiKey)
-                .build()
+                    if (!response.isSuccessful || responseBody.isNullOrBlank()) {
+                        val code = response.code
+                        val isTransient = code == 429 || code == 503
+                        val technicalDetail = GeminiFoodScannerService.formatHttpError(
+                            statusCode = code,
+                            responseBody = responseBody,
+                            statusMessage = response.message
+                        )
+                        if (isTransient && attempts < 2) {
+                            throw RetryableGeminiException(code, technicalDetail)
+                        }
+                        val userMessage = mapHttpErrorToItalian(code, response.isSuccessful)
+                        throw IOException(userMessage)
+                    }
 
-            val scanResult = okHttpClient.newCall(httpRequest).execute().use { response ->
-                val responseBody = response.body?.string()
-
-                if (!response.isSuccessful || responseBody.isNullOrBlank()) {
-                    val errorMsg = GeminiFoodScannerService.formatHttpError(
-                        statusCode = response.code,
-                        responseBody = responseBody,
-                        statusMessage = response.message
-                    )
-                    throw IOException(errorMsg)
+                    GeminiFoodScannerService.parseScanResponse(responseBody)
                 }
-
-                GeminiFoodScannerService.parseScanResponse(responseBody)
+                return@withContext Result.success(scanResult)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RetryableGeminiException) {
+                delay(400L + Random.nextLong(0L, 150L))
+            } catch (e: SocketTimeoutException) {
+                if (attempts < 2) {
+                    delay(400L + Random.nextLong(0L, 150L))
+                    continue
+                }
+                return@withContext Result.failure(IOException("Richiesta AI scaduta. Riprova tra poco.", e))
+            } catch (e: UnknownHostException) {
+                if (attempts < 2) {
+                    delay(400L + Random.nextLong(0L, 150L))
+                    continue
+                }
+                return@withContext Result.failure(IOException("Connessione assente o non raggiungibile. Verifica la rete e riprova.", e))
+            } catch (e: ConnectException) {
+                if (attempts < 2) {
+                    delay(400L + Random.nextLong(0L, 150L))
+                    continue
+                }
+                return@withContext Result.failure(IOException("Impossibile contattare il servizio AI. Verifica la rete e riprova.", e))
+            } catch (e: IOException) {
+                if (attempts < 2 && isLikelyRawNetworkMessage(e.message)) {
+                    delay(400L + Random.nextLong(0L, 150L))
+                    continue
+                }
+                val message = if (isLikelyRawNetworkMessage(e.message)) {
+                    "Errore di rete durante l'analisi AI. Riprova."
+                } else {
+                    e.message ?: "Errore di rete durante l'analisi AI. Riprova."
+                }
+                return@withContext Result.failure(IOException(message, e))
+            } catch (e: Exception) {
+                return@withContext Result.failure(IOException("Errore durante l'analisi del piatto. Riprova.", e))
             }
-            Result.success(scanResult)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        Result.failure(IOException("Servizio AI temporaneamente non disponibile. Riprova tra poco."))
     }
+
+    private fun mapHttpErrorToItalian(statusCode: Int, wasSuccessfulButEmpty: Boolean): String = when {
+        wasSuccessfulButEmpty -> "Risposta AI vuota o incompleta. Riprova."
+        statusCode == 429 -> "Servizio AI momentaneamente occupato. Riprova tra poco."
+        statusCode == 401 || statusCode == 403 -> "Chiave API Gemini non valida o non autorizzata."
+        statusCode == 503 || statusCode in 500..599 -> "Servizio AI temporaneamente non disponibile. Riprova tra poco."
+        statusCode in 400..499 -> "Richiesta AI non valida (HTTP $statusCode)."
+        else -> "Errore del servizio AI (HTTP $statusCode). Riprova."
+    }
+
+    private fun isLikelyRawNetworkMessage(message: String?): Boolean {
+        if (message.isNullOrBlank()) return true
+        return message.contains("Unable to resolve host", ignoreCase = true) ||
+            message.contains("Failed to connect", ignoreCase = true) ||
+            message.contains("unexpected end of stream", ignoreCase = true) ||
+            message.contains("Connection reset", ignoreCase = true) ||
+            message.contains("CLEARTEXT", ignoreCase = true) ||
+            message.contains("timeout", ignoreCase = true)
+    }
+
+    private class RetryableGeminiException(
+        val statusCode: Int,
+        message: String
+    ) : IOException(message)
 }

@@ -38,9 +38,9 @@
                     android:id="@+id/pet_status_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:autoSizeMaxTextSize="9sp"
-                    android:autoSizeMinTextSize="6sp"
-                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeMaxTextSize="9dp"
+                    android:autoSizeMinTextSize="6dp"
+                    android:autoSizeStepGranularity="1dp"
                     android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
@@ -50,16 +50,16 @@
                     android:text="IN TARGET"
                     android:textAllCaps="true"
                     android:textColor="#30D158"
-                    android:textSize="8sp"
+                    android:textSize="8dp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/pet_hp_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:autoSizeMaxTextSize="24sp"
-                    android:autoSizeMinTextSize="12sp"
-                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeMaxTextSize="24dp"
+                    android:autoSizeMinTextSize="12dp"
+                    android:autoSizeStepGranularity="1dp"
                     android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
@@ -68,16 +68,16 @@
                     android:maxLines="1"
                     android:text="1850"
                     android:textColor="#FFFFFF"
-                    android:textSize="22sp"
+                    android:textSize="22dp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/pet_target_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:autoSizeMaxTextSize="9sp"
-                    android:autoSizeMinTextSize="5sp"
-                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeMaxTextSize="9dp"
+                    android:autoSizeMinTextSize="5dp"
+                    android:autoSizeStepGranularity="1dp"
                     android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
@@ -86,7 +86,7 @@
                     android:maxLines="1"
                     android:text="su 2500 kcal"
                     android:textColor="#98989F"
-                    android:textSize="9sp" />
+                    android:textSize="9dp" />
             </LinearLayout>
 
             <ImageView

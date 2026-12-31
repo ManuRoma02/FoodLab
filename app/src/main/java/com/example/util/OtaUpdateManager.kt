@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.StatFs
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.example.BuildConfig
+import com.example.FoodLabApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -52,6 +56,8 @@ sealed interface OtaUpdateState {
 class OtaUpdateManager(
     private val client: OkHttpClient = defaultClient()
 ) {
+    private val usesDefaultClient = client === sharedDefaultClient
+    private val downloadMutex = Mutex()
     private val _state = MutableStateFlow<OtaUpdateState>(OtaUpdateState.Idle)
     val state: StateFlow<OtaUpdateState> = _state.asStateFlow()
 
@@ -109,11 +115,24 @@ class OtaUpdateManager(
 
     companion object {
         private const val TAG = "OtaUpdateManager"
+        private const val MAX_APK_BYTES = 250L * 1024L * 1024L
+        private const val CHECK_CALL_TIMEOUT_SECONDS = 20L
+        private const val DOWNLOAD_CALL_TIMEOUT_SECONDS = 5L * 60L
+        private const val USER_AGENT = "FoodLab/${BuildConfig.VERSION_NAME} Android (https://github.com/ManuRoma02/FoodLab)"
         const val DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/ManuRoma02/FoodLab/main/app-update.json"
         const val GITHUB_RELEASES_URL = "https://api.github.com/repos/ManuRoma02/FoodLab/releases/latest"
         private val VERSION_CODE_REGEX = Regex("""(?:versionCode[:=]|Build)\s*(\d+)""", RegexOption.IGNORE_CASE)
         private val SHA256_EXTRACT_REGEX = Regex("""(?:sha256[:=]|SHA-256:\s*)([a-fA-F0-9]{64})""", RegexOption.IGNORE_CASE)
         private val SHA256_VALID_REGEX = Regex("^[a-fA-F0-9]{64}$")
+
+        private val sharedDefaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(DOWNLOAD_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .build()
+        }
 
         @Volatile
         private var instance: OtaUpdateManager? = null
@@ -123,13 +142,24 @@ class OtaUpdateManager(
                 instance ?: OtaUpdateManager().also { instance = it }
             }
 
-        fun defaultClient(): OkHttpClient {
-            return OkHttpClient.Builder()
+        fun defaultClient(): OkHttpClient = sharedDefaultClient
+    }
+
+    private fun resolveClient(context: Context? = null, callTimeoutSeconds: Long? = null): OkHttpClient {
+        val base = if (usesDefaultClient) {
+            (context?.applicationContext as? FoodLabApplication)?.sharedOkHttpClient ?: client
+        } else {
+            client
+        }
+        return if (callTimeoutSeconds != null) {
+            base.newBuilder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
-                .callTimeout(5, TimeUnit.MINUTES)
+                .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
                 .build()
+        } else {
+            base
         }
     }
 
@@ -170,7 +200,7 @@ class OtaUpdateManager(
         } catch (e: Exception) {
             Log.e(TAG, "Error checking for updates", e)
             if (activeDownloadJob?.isActive != true && _state.value !is OtaUpdateState.Downloading) {
-                _state.value = OtaUpdateState.Error(e.message ?: "Errore sconosciuto")
+                _state.value = OtaUpdateState.Error("Errore durante il controllo aggiornamenti. Riprova.")
             }
             Result.failure(e)
         }
@@ -178,8 +208,11 @@ class OtaUpdateManager(
 
     private fun fetchManifest(url: String): OtaUpdateInfo? {
         return try {
-            val req = Request.Builder().url(url).build()
-            client.newCall(req).execute().use { resp ->
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .build()
+            resolveClient(callTimeoutSeconds = CHECK_CALL_TIMEOUT_SECONDS).newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return null
                 val body = resp.body?.string() ?: return null
                 val json = JSONObject(body)
@@ -212,8 +245,9 @@ class OtaUpdateManager(
             val req = Request.Builder()
                 .url(GITHUB_RELEASES_URL)
                 .header("Accept", "application/vnd.github.v3+json")
+                .header("User-Agent", USER_AGENT)
                 .build()
-            client.newCall(req).execute().use { resp ->
+            resolveClient(callTimeoutSeconds = CHECK_CALL_TIMEOUT_SECONDS).newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return null
                 val body = resp.body?.string() ?: return null
                 val json = JSONObject(body)
@@ -263,6 +297,7 @@ class OtaUpdateManager(
         info: OtaUpdateInfo,
         onProgress: ((Float, Long, Long) -> Unit)? = null
     ): Result<File> = withContext(Dispatchers.IO) {
+        downloadMutex.withLock {
         val previousState = _state.value
         _state.value = OtaUpdateState.Downloading(0f, 0L, 0L)
         // 1. Sanitize version name against path traversal (CWE-22)
@@ -270,7 +305,7 @@ class OtaUpdateManager(
         if (cleanVersionName.isBlank() || info.versionName.contains('/') || info.versionName.contains('\\') || info.versionName.contains("..")) {
             val err = "Nome versione non valido o potenziale percorso non sicuro: ${info.versionName}"
             _state.value = OtaUpdateState.Error(err)
-            return@withContext Result.failure(SecurityException(err))
+            return@withLock Result.failure(SecurityException(err))
         }
 
         // 2. Enforce secure HTTPS download scheme (CWE-319)
@@ -278,7 +313,7 @@ class OtaUpdateManager(
         if (parsedUri.scheme?.lowercase() != "https") {
             val err = "URL di download non sicuro (richiesto HTTPS): ${info.apkUrl}"
             _state.value = OtaUpdateState.Error(err)
-            return@withContext Result.failure(SecurityException(err))
+            return@withLock Result.failure(SecurityException(err))
         }
 
         val updatesDir = File(context.cacheDir, "ota_updates").apply { mkdirs() }
@@ -286,16 +321,41 @@ class OtaUpdateManager(
         val tempDestination = File(updatesDir, "FoodLab_v$cleanVersionName.apk.tmp")
 
         try {
-            val req = Request.Builder().url(info.apkUrl).build()
-            client.newCall(req).execute().use { resp ->
+            val req = Request.Builder()
+                .url(info.apkUrl)
+                .header("User-Agent", USER_AGENT)
+                .build()
+            val downloadClient = resolveClient(
+                context = context,
+                callTimeoutSeconds = if (usesDefaultClient) DOWNLOAD_CALL_TIMEOUT_SECONDS else null
+            )
+            downloadClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    val err = "Download fallito con codice HTTP ${resp.code}"
+                    val err = "Download fallito (HTTP ${resp.code})"
                     _state.value = OtaUpdateState.Error(err)
-                    return@withContext Result.failure(Exception(err))
+                    return@withLock Result.failure(Exception(err))
                 }
 
                 val body = resp.body ?: throw IllegalStateException("Corpo della risposta nullo")
                 val totalBytes = body.contentLength()
+                if (totalBytes > MAX_APK_BYTES) {
+                    val err = "File aggiornamento troppo grande"
+                    _state.value = OtaUpdateState.Error(err)
+                    return@withLock Result.failure(IOException(err))
+                }
+                if (totalBytes > 0) {
+                    val availableBytes = try {
+                        StatFs(updatesDir.absolutePath).availableBytes
+                    } catch (_: Exception) {
+                        0L
+                    }
+                    if (availableBytes in 1 until totalBytes) {
+                        val err = "Spazio insufficiente in memoria cache per scaricare l'aggiornamento"
+                        _state.value = OtaUpdateState.Error(err)
+                        return@withLock Result.failure(IOException(err))
+                    }
+                }
+
                 var downloadedBytes = 0L
                 var lastProgressPct = -1
 
@@ -305,8 +365,11 @@ class OtaUpdateManager(
                         var read: Int
                         while (input.read(buffer).also { read = it } != -1) {
                             coroutineContext.ensureActive()
-                            output.write(buffer, 0, read)
                             downloadedBytes += read
+                            if (downloadedBytes > MAX_APK_BYTES) {
+                                throw IOException("File aggiornamento troppo grande")
+                            }
+                            output.write(buffer, 0, read)
                             val progress = if (totalBytes > 0) downloadedBytes.toFloat() / totalBytes else 0f
                             val currentPct = (progress * 100).toInt()
                             if (currentPct != lastProgressPct || (totalBytes > 0 && downloadedBytes == totalBytes)) {
@@ -318,6 +381,10 @@ class OtaUpdateManager(
                         output.flush()
                     }
                 }
+
+                if (totalBytes > 0 && downloadedBytes != totalBytes) {
+                    throw IOException("Download incompleto")
+                }
             }
 
             // 3. Mandatory SHA-256 integrity verification (CWE-494)
@@ -325,7 +392,7 @@ class OtaUpdateManager(
                 try { if (tempDestination.exists()) tempDestination.delete() } catch (_: Exception) {}
                 val err = "Verifica integrità fallita: checksum SHA-256 mancante o non valido"
                 _state.value = OtaUpdateState.Error(err)
-                return@withContext Result.failure(SecurityException(err))
+                return@withLock Result.failure(SecurityException(err))
             }
 
             val computedHashBytes = calculateSha256Bytes(tempDestination)
@@ -334,13 +401,13 @@ class OtaUpdateManager(
                 try { tempDestination.delete() } catch (_: Exception) {}
                 val err = "Verifica integrità fallita: SHA-256 non corrispondente"
                 _state.value = OtaUpdateState.Error(err)
-                return@withContext Result.failure(SecurityException(err))
+                return@withLock Result.failure(SecurityException(err))
             }
 
-            // Cleanup older APKs and orphaned .apk.tmp files to prevent cache bloat
-            cleanupStaleFiles(updatesDir, destination, tempDestination)
-
             moveTempApkToDestination(tempDestination, destination)
+
+            // Cleanup older APKs and orphaned .apk.tmp files only after the new APK is safely in place
+            cleanupStaleFiles(updatesDir, destination, tempDestination)
 
             _state.value = OtaUpdateState.ReadyToInstall(destination, info)
             Result.success(destination)
@@ -361,17 +428,31 @@ class OtaUpdateManager(
                 if (tempDestination.exists()) tempDestination.delete()
             } catch (_: Exception) {}
             Log.e(TAG, "Error downloading APK", e)
-            _state.value = OtaUpdateState.Error("Errore durante il download: ${e.message}")
+            val userMessage = when (e) {
+                is SecurityException -> e.message ?: "Verifica di sicurezza dell'aggiornamento fallita"
+                is java.net.SocketTimeoutException -> "Download scaduto. Riprova con una connessione più stabile."
+                else -> "Errore durante il download dell'aggiornamento. Riprova."
+            }
+            _state.value = OtaUpdateState.Error(userMessage)
             Result.failure(e)
+        }
         }
     }
 
     fun installUpdate(context: Context, apkFile: File): Result<Unit> {
         return try {
-            if (!apkFile.exists()) {
-                val err = "File APK non trovato in memoria cache"
+            val updatesDir = File(context.cacheDir, "ota_updates")
+            val canonicalDir = updatesDir.canonicalPath + File.separator
+            val canonicalApk = apkFile.canonicalPath
+            if (!apkFile.exists() || apkFile.length() <= 0L) {
+                val err = "File APK non trovato o vuoto in memoria cache"
                 _state.value = OtaUpdateState.Error(err)
                 return Result.failure(Exception(err))
+            }
+            if (!canonicalApk.startsWith(canonicalDir)) {
+                val err = "Percorso file APK non valido"
+                _state.value = OtaUpdateState.Error(err)
+                return Result.failure(SecurityException(err))
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -397,7 +478,7 @@ class OtaUpdateManager(
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "Error launching package installer", e)
-            _state.value = OtaUpdateState.Error("Impossibile avviare l'installazione: ${e.message}")
+            _state.value = OtaUpdateState.Error("Impossibile avviare l'installazione dell'aggiornamento.")
             Result.failure(e)
         }
     }

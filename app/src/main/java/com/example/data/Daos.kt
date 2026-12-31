@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.Transaction
+import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
@@ -73,10 +74,10 @@ interface FoodDao {
     @Query("UPDATE foods SET isFavorite = :isFavorite WHERE id = :id")
     suspend fun setFavorite(id: Int, isFavorite: Boolean)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertFood(food: FoodItem): Long
     
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertFoods(foods: List<FoodItem>): List<Long>
 
     @Query("DELETE FROM foods")
@@ -170,7 +171,7 @@ interface MealTemplateDao {
     @Query("SELECT * FROM meal_templates ORDER BY name ASC")
     fun getAllTemplatesWithItems(): Flow<List<MealTemplateWithItems>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertTemplate(template: MealTemplate): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -178,7 +179,8 @@ interface MealTemplateDao {
 
     @Transaction
     suspend fun insertTemplateWithItems(template: MealTemplate, items: List<MealTemplateItem>): Long {
-        val templateId = insertTemplate(template)
+        val rawTemplateId = insertTemplate(template)
+        val templateId = if (rawTemplateId == -1L) template.id.toLong() else rawTemplateId
         val remappedItems = items.map { it.copy(templateId = templateId.toInt()) }
         insertTemplateItems(remappedItems)
         return templateId

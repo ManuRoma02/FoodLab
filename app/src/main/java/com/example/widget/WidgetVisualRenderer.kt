@@ -91,7 +91,7 @@ object WidgetVisualRenderer {
             barWidthPx = (widthDp * density * 2.2f).roundToInt().coerceIn(220, 640),
             barHeightPx = (14 * density).roundToInt().coerceIn(14, 26),
             spriteSizePx = (minDimDp * density * 0.72f).roundToInt().coerceIn(112, 240),
-            ringSizePx = (minDimDp * density * 1.45f).roundToInt().coerceIn(160, 380)
+            ringSizePx = (minDimDp * density * 1.45f).roundToInt().coerceIn(160, 280)
         )
     }
 

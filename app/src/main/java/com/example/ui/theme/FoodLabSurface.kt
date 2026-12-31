@@ -27,6 +27,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -86,13 +89,20 @@ fun FoodLabMacroCapsule(
     val topBg = remember(accentColor) { accentColor.copy(alpha = 0.15f).compositeOver(FoodLabPalette.CardLow) }
     val bottomBg = remember(accentColor) { accentColor.copy(alpha = 0.06f).compositeOver(Color(0xFF111416)) }
     val clamped = progress.coerceIn(0f, 1f)
+    val fontScale = LocalDensity.current.fontScale
+    val displayLabel = if (fontScale >= 1.4f && label.equals("Carboidrati", ignoreCase = true)) {
+        "Carbo"
+    } else {
+        label
+    }
+    val horizontalPad = if (fontScale >= 1.5f) 8.dp else 12.dp
 
     Column(
         modifier = modifier
             .clip(shape)
             .background(Brush.verticalGradient(listOf(topBg, bottomBg)))
             .border(1.dp, accentColor.copy(alpha = 0.30f), shape)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = horizontalPad, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
@@ -106,14 +116,19 @@ fun FoodLabMacroCapsule(
                     .background(accentColor)
             )
             Text(
-                text = label,
+                text = displayLabel,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp
                 ),
                 color = Color(0xFFF2F2F7),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (displayLabel != label) {
+                    Modifier.semantics { contentDescription = label }
+                } else {
+                    Modifier
+                }
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {

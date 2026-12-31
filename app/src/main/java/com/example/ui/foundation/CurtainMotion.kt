@@ -19,6 +19,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -134,12 +136,44 @@ private fun readTopInsetPx(view: android.view.View, hostRoot: android.view.View?
     }
 }
 
+private fun readHorizontalInsetsPx(
+    view: android.view.View,
+    hostRoot: android.view.View?
+): Pair<Int, Int> {
+    val types = WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
+    val viewInsets = try {
+        ViewCompat.getRootWindowInsets(view)?.getInsets(types)
+    } catch (_: Throwable) {
+        null
+    }
+    val hostInsets = try {
+        if (hostRoot != null && hostRoot !== view) {
+            ViewCompat.getRootWindowInsets(hostRoot)?.getInsets(types)
+        } else {
+            null
+        }
+    } catch (_: Throwable) {
+        null
+    }
+    val left = if ((viewInsets?.left ?: 0) > 0) viewInsets!!.left else hostInsets?.left ?: 0
+    val right = if ((viewInsets?.right ?: 0) > 0) viewInsets!!.right else hostInsets?.right ?: 0
+    return left to right
+}
+
+private data class SafeWindowInsets(
+    val top: Dp,
+    val bottom: Dp,
+    val start: Dp,
+    val end: Dp
+)
+
 @Composable
 private fun rememberSafeWindowInsets(
     includeTop: Boolean,
     includeIme: Boolean
-): Pair<Dp, Dp> {
+): SafeWindowInsets {
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val view = LocalView.current
     val hostRoot = remember(view) { view.context.findHostActivity()?.window?.decorView }
     val composeTop = if (includeTop) {
@@ -153,12 +187,18 @@ private fun rememberSafeWindowInsets(
     } else {
         WindowInsets.navigationBars
     }).asPaddingValues().calculateBottomPadding()
+    val composeHorizontal = WindowInsets.navigationBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val composeLeft = composeHorizontal.calculateLeftPadding(layoutDirection)
+    val composeRight = composeHorizontal.calculateRightPadding(layoutDirection)
 
     var liveTopPx by remember(view, includeTop) {
         mutableIntStateOf(if (includeTop) readTopInsetPx(view, hostRoot) else 0)
     }
     var liveBottomPx by remember(view, includeIme) {
         mutableIntStateOf(readBottomInsetPx(view, hostRoot, includeIme))
+    }
+    var liveHorizontalPx by remember(view) {
+        mutableStateOf(readHorizontalInsetsPx(view, hostRoot))
     }
 
     DisposableEffect(view, hostRoot, includeTop, includeIme) {
@@ -169,6 +209,8 @@ private fun rememberSafeWindowInsets(
             }
             val nextBottom = readBottomInsetPx(view, hostRoot, includeIme)
             if (nextBottom != liveBottomPx) liveBottomPx = nextBottom
+            val nextHorizontal = readHorizontalInsetsPx(view, hostRoot)
+            if (nextHorizontal != liveHorizontalPx) liveHorizontalPx = nextHorizontal
         }
         val listener = ViewTreeObserver.OnGlobalLayoutListener { update() }
         val viewObserver = view.viewTreeObserver
@@ -189,7 +231,11 @@ private fun rememberSafeWindowInsets(
 
     val top = if (includeTop) maxOf(composeTop, with(density) { liveTopPx.toDp() }) else 0.dp
     val bottom = maxOf(composeBottom, with(density) { liveBottomPx.toDp() })
-    return top to bottom
+    val left = maxOf(composeLeft, with(density) { liveHorizontalPx.first.toDp() })
+    val right = maxOf(composeRight, with(density) { liveHorizontalPx.second.toDp() })
+    val start = if (layoutDirection == LayoutDirection.Rtl) right else left
+    val end = if (layoutDirection == LayoutDirection.Rtl) left else right
+    return SafeWindowInsets(top = top, bottom = bottom, start = start, end = end)
 }
 
 /**
@@ -199,7 +245,7 @@ private fun rememberSafeWindowInsets(
  */
 @Composable
 fun rememberSafeBottomInset(includeIme: Boolean = true): Dp =
-    rememberSafeWindowInsets(includeTop = false, includeIme = includeIme).second
+    rememberSafeWindowInsets(includeTop = false, includeIme = includeIme).bottom
 
 /**
  * Applies guaranteed bottom clearance above the Android gesture bar / 3-button navigation bar
@@ -260,7 +306,7 @@ fun CurtainModalOverlay(
                                 initialValue = dragOffsetPx.floatValue,
                                 targetValue = exitTarget,
                                 initialVelocity = initialVelocity,
-                                animationSpec = tween(durationMillis = 190, easing = LinearOutSlowInEasing)
+                                animationSpec = tween(durationMillis = 155, easing = LinearOutSlowInEasing)
                             ) { value, _ ->
                                 dragOffsetPx.floatValue = value
                             }
@@ -355,11 +401,11 @@ fun CurtainModalOverlay(
                 window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             }
         }
-        val layoutDirection = LocalLayoutDirection.current
-        val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
-        val (safeTop, safeBottom) = rememberSafeWindowInsets(includeTop = true, includeIme = true)
-        val safeStart = cutoutPadding.calculateLeftPadding(layoutDirection)
-        val safeEnd = cutoutPadding.calculateRightPadding(layoutDirection)
+        val safeInsets = rememberSafeWindowInsets(includeTop = true, includeIme = true)
+        val safeTop = safeInsets.top
+        val safeBottom = safeInsets.bottom
+        val safeStart = safeInsets.start
+        val safeEnd = safeInsets.end
 
         BackHandler(enabled = !isDismissing, onBack = dismissAction)
         BoxWithConstraints(
@@ -369,6 +415,7 @@ fun CurtainModalOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    onClickLabel = "Chiudi",
                     onClick = dismissAction
                 )
                 .padding(
@@ -489,11 +536,9 @@ fun CurtainModalOverlay(
                         }
                     }
                     .then(dragDismissModifier)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
+                    .pointerInput(Unit) {
+                        detectTapGestures { }
+                    }
             ) {
                 content(dismissAction)
             }
@@ -514,9 +559,11 @@ fun Modifier.swipeToDismissCurtain(
     if (!enabled) return this
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val motionAllowed = animatorDurationScale() > 0f
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val dir = if (fromBottom) 1f else -1f
     val offsetY = remember { Animatable(0f) }
+    var snapJob by remember { mutableStateOf<Job?>(null) }
     var itemHeightPx by remember { mutableFloatStateOf(with(density) { 80.dp.toPx() }) }
     val thresholdPx = with(density) { 48.dp.toPx() }
     val rubberMaxPx = with(density) { 28.dp.toPx() }
@@ -529,53 +576,71 @@ fun Modifier.swipeToDismissCurtain(
             val progress = (offsetY.value * dir / itemHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
             alpha = 1f - (progress * 0.45f)
         }
-        .pointerInput(fromBottom) {
+        .pointerInput(fromBottom, motionAllowed) {
             val velocityTracker = VelocityTracker()
             detectVerticalDragGestures(
-                onDragStart = { velocityTracker.resetTracking() },
+                onDragStart = {
+                    snapJob?.cancel()
+                    velocityTracker.resetTracking()
+                },
                 onVerticalDrag = { change, dragAmount ->
                     val next = offsetY.value + dragAmount
                     if (next * dir >= 0f || offsetY.value * dir > 0f) {
                         change.consume()
+                        snapJob?.cancel()
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
                         val value = if (next * dir >= 0f) next else AppleSprings.rubberBand(next, rubberMaxPx, rubberResistPx)
-                        scope.launch { offsetY.snapTo(value) }
+                        snapJob = scope.launch { offsetY.snapTo(value) }
                     }
                 },
                 onDragEnd = {
+                    snapJob?.cancel()
                     val velocityY = velocityTracker.calculateVelocity().y
                     if (offsetY.value * dir > thresholdPx || velocityY * dir > 450f) {
-                        scope.launch {
-                            offsetY.animateTo(
-                                targetValue = itemHeightPx * dir,
-                                initialVelocity = velocityY,
-                                animationSpec = tween(durationMillis = 160, easing = LinearOutSlowInEasing)
-                            )
+                        snapJob = scope.launch {
+                            if (motionAllowed) {
+                                offsetY.animateTo(
+                                    targetValue = itemHeightPx * dir,
+                                    initialVelocity = velocityY,
+                                    animationSpec = tween(durationMillis = 155, easing = LinearOutSlowInEasing)
+                                )
+                            } else {
+                                offsetY.snapTo(itemHeightPx * dir)
+                            }
                             currentOnDismiss()
                             offsetY.snapTo(0f)
                         }
                     } else {
-                        scope.launch {
+                        snapJob = scope.launch {
+                            if (motionAllowed) {
+                                offsetY.animateTo(
+                                    targetValue = 0f,
+                                    initialVelocity = velocityY,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                )
+                            } else {
+                                offsetY.snapTo(0f)
+                            }
+                        }
+                    }
+                },
+                onDragCancel = {
+                    snapJob?.cancel()
+                    snapJob = scope.launch {
+                        if (motionAllowed) {
                             offsetY.animateTo(
                                 targetValue = 0f,
-                                initialVelocity = velocityY,
                                 animationSpec = spring(
                                     dampingRatio = Spring.DampingRatioNoBouncy,
                                     stiffness = Spring.StiffnessMediumLow
                                 )
                             )
+                        } else {
+                            offsetY.snapTo(0f)
                         }
-                    }
-                },
-                onDragCancel = {
-                    scope.launch {
-                        offsetY.animateTo(
-                            targetValue = 0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        )
                     }
                 }
             )

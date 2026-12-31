@@ -259,18 +259,18 @@ class RepositorySearchAndChunkTest {
     }
 
     @Test
-    fun searchRemoteFoods_propagatesIoAnd5xx_returnsEmptyFor404() = runBlocking {
-        // IOException propagates after retry
+    fun searchRemoteFoods_retriesTransientErrorsAndThrowsTypedException() = runBlocking {
+        // IOException propagates as RemoteSearchException after retry
         val ioRepo = createFakeRepository(openFoodFactsApi = FakeOpenFoodFactsApi { throw IOException("offline") })
         var ioThrown = false
         try {
             ioRepo.searchRemoteFoods("pasta")
-        } catch (_: IOException) {
+        } catch (_: RemoteSearchException) {
             ioThrown = true
         }
         assertTrue(ioThrown)
 
-        // HTTP 504 propagates immediately (no pointless retry)
+        // HTTP 504 gateway timeout retries once and throws TIMEOUT
         var calls504 = 0
         val timeoutRepo = createFakeRepository(
             openFoodFactsApi = FakeOpenFoodFactsApi {
@@ -278,16 +278,50 @@ class RepositorySearchAndChunkTest {
                 throw HttpException(RetrofitResponse.error<OFFResponse>(504, "".toResponseBody(null)))
             }
         )
-        var timeoutThrown = false
+        var timeoutKind: RemoteSearchErrorKind? = null
         try {
             timeoutRepo.searchRemoteFoods("pasta")
-        } catch (e: HttpException) {
-            timeoutThrown = e.code() == 504
+        } catch (e: RemoteSearchException) {
+            timeoutKind = e.kind
         }
-        assertTrue(timeoutThrown)
-        assertEquals(1, calls504)
+        assertEquals(RemoteSearchErrorKind.TIMEOUT, timeoutKind)
+        assertEquals(2, calls504)
 
-        // HTTP 500 propagates after retry
+        // HTTP 429 retries once and throws RATE_LIMITED (not emptyList)
+        var calls429 = 0
+        val rateLimitRepo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi {
+                calls429++
+                throw HttpException(RetrofitResponse.error<OFFResponse>(429, "".toResponseBody(null)))
+            }
+        )
+        var rateLimitKind: RemoteSearchErrorKind? = null
+        try {
+            rateLimitRepo.searchRemoteFoods("pasta")
+        } catch (e: RemoteSearchException) {
+            rateLimitKind = e.kind
+        }
+        assertEquals(RemoteSearchErrorKind.RATE_LIMITED, rateLimitKind)
+        assertEquals(2, calls429)
+
+        // HTTP 408 retries once and throws TIMEOUT
+        var calls408 = 0
+        val reqTimeoutRepo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi {
+                calls408++
+                throw HttpException(RetrofitResponse.error<OFFResponse>(408, "".toResponseBody(null)))
+            }
+        )
+        var reqTimeoutKind: RemoteSearchErrorKind? = null
+        try {
+            reqTimeoutRepo.searchRemoteFoods("pasta")
+        } catch (e: RemoteSearchException) {
+            reqTimeoutKind = e.kind
+        }
+        assertEquals(RemoteSearchErrorKind.TIMEOUT, reqTimeoutKind)
+        assertEquals(2, calls408)
+
+        // HTTP 500 retries once and throws SERVER_ERROR
         var calls500 = 0
         val serverErrRepo = createFakeRepository(
             openFoodFactsApi = FakeOpenFoodFactsApi {
@@ -295,13 +329,13 @@ class RepositorySearchAndChunkTest {
                 throw HttpException(RetrofitResponse.error<OFFResponse>(500, "".toResponseBody(null)))
             }
         )
-        var serverErrThrown = false
+        var serverErrKind: RemoteSearchErrorKind? = null
         try {
             serverErrRepo.searchRemoteFoods("pasta")
-        } catch (e: HttpException) {
-            serverErrThrown = e.code() == 500
+        } catch (e: RemoteSearchException) {
+            serverErrKind = e.kind
         }
-        assertTrue(serverErrThrown)
+        assertEquals(RemoteSearchErrorKind.SERVER_ERROR, serverErrKind)
         assertEquals(2, calls500)
 
         // HTTP 404 returns emptyList()
@@ -319,6 +353,39 @@ class RepositorySearchAndChunkTest {
         var cancelled = false
         try {
             cancelRepo.searchRemoteFoods("pasta")
+        } catch (_: CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun fetchProductByBarcode_retriesTransientErrorAndReturnsItalianMessage() = runBlocking {
+        var calls = 0
+        val repo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi(
+                onSearch = { OFFResponse(emptyList()) },
+                onBarcode = {
+                    calls++
+                    throw HttpException(RetrofitResponse.error<OFFBarcodeResponse>(429, "".toResponseBody(null)))
+                }
+            )
+        )
+        val result = repo.fetchProductByBarcode("8001234567890")
+        assertEquals(2, calls)
+        assertTrue(result is BarcodeLookupResult.NetworkError)
+        val message = (result as BarcodeLookupResult.NetworkError).message
+        assertTrue("Expected Italian rate-limit message, got: $message", message.contains("occupato", ignoreCase = true))
+
+        val cancelRepo = createFakeRepository(
+            openFoodFactsApi = FakeOpenFoodFactsApi(
+                onSearch = { OFFResponse(emptyList()) },
+                onBarcode = { throw CancellationException("cancelled") }
+            )
+        )
+        var cancelled = false
+        try {
+            cancelRepo.fetchProductByBarcode("8001234567890")
         } catch (_: CancellationException) {
             cancelled = true
         }
@@ -354,11 +421,13 @@ class RepositorySearchAndChunkTest {
     )
 
     private class FakeOpenFoodFactsApi(
+        private val onBarcode: suspend (String) -> OFFBarcodeResponse = {
+            OFFBarcodeResponse(product = null, status = 0)
+        },
         private val onSearch: suspend (String) -> OFFResponse
     ) : OpenFoodFactsApi {
         override suspend fun searchFoods(query: String): OFFResponse = onSearch(query)
-        override suspend fun getProductByBarcode(barcode: String): OFFBarcodeResponse =
-            OFFBarcodeResponse(product = null, status = 0)
+        override suspend fun getProductByBarcode(barcode: String): OFFBarcodeResponse = onBarcode(barcode)
     }
 
     private class FakeFoodDao : FoodDao {

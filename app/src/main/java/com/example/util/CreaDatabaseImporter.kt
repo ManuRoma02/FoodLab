@@ -1,16 +1,19 @@
 package com.example.util
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import com.example.data.AppDatabase
 import com.example.data.FoodItem
 import com.example.data.FoodPortion
 import com.example.data.Repository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import java.io.BufferedInputStream
 import java.io.File
 import java.util.Locale
 import java.util.zip.GZIPInputStream
@@ -23,13 +26,21 @@ object CreaDatabaseImporter {
     internal const val PREF_KEY_CREA_IMPORTED = "crea_imported_v3_enhanced"
     private val importMutex = Mutex()
 
+    suspend fun <T> runExclusive(block: suspend () -> T): T = importMutex.withLock { block() }
+
     suspend fun importIfNeeded(context: Context, repository: Repository) {
         withContext(Dispatchers.IO) {
-            importMutex.withLock {
+            runExclusive {
+                importIfNeededUnlocked(context, repository)
+            }
+        }
+    }
+
+    internal suspend fun importIfNeededUnlocked(context: Context, repository: Repository) {
             val prefs = context.getSharedPreferences(IMPORT_PREFS_NAME, Context.MODE_PRIVATE)
             if (prefs.getBoolean(PREF_KEY_MASTER_IMPORTED, false)) {
                 Log.d(TAG, "Master Italian food dataset already imported.")
-                return@withLock
+                return
             }
             val legacyPrefs = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
             if (!prefs.contains(PREF_KEY_MASTER_IMPORTED) && legacyPrefs.getBoolean(PREF_KEY_MASTER_IMPORTED, false)) {
@@ -38,32 +49,45 @@ object CreaDatabaseImporter {
                     .putBoolean(PREF_KEY_CREA_IMPORTED, legacyPrefs.getBoolean(PREF_KEY_CREA_IMPORTED, true))
                     .commit()
                 Log.d(TAG, "Master Italian food dataset already imported.")
-                return@withLock
+                return
             } else if (!prefs.contains(PREF_KEY_CREA_IMPORTED) && legacyPrefs.getBoolean(PREF_KEY_CREA_IMPORTED, false)) {
                 prefs.edit()
                     .putBoolean(PREF_KEY_CREA_IMPORTED, true)
                     .commit()
             }
 
-            // Check if foodlab_master.db.gz exists in assets
-            val hasMasterAsset = try {
-                context.assets.list("data")?.contains("foodlab_master.db.gz") == true
+            // Check if master DB exists in assets.
+            // Note: AAPT2 strips ".gz" and decompresses gzipped assets into "foodlab_master.db".
+            val dataAssets = try {
+                context.assets.list("data").orEmpty()
             } catch (e: Exception) {
-                false
+                emptyArray()
+            }
+            val masterAssetName = when {
+                dataAssets.contains("foodlab_master.db") -> "foodlab_master.db"
+                dataAssets.contains("foodlab_master.db.gz") -> "foodlab_master.db.gz"
+                else -> null
             }
 
-            if (hasMasterAsset) {
+            if (masterAssetName != null) {
                 val tempDbFile = File(context.cacheDir, "foodlab_master_temp.db")
                 try {
-                    Log.i(TAG, "Importing master Italian dataset from assets/data/foodlab_master.db.gz...")
+                    Log.i(TAG, "Importing master Italian dataset from assets/data/$masterAssetName...")
                     if (tempDbFile.exists()) tempDbFile.delete()
 
                     val buffer = ByteArray(64 * 1024)
-                    context.assets.open("data/foodlab_master.db.gz").use { assetIn ->
-                        GZIPInputStream(assetIn).use { gzIn ->
+                    context.assets.open("data/$masterAssetName").use { rawIn ->
+                        val bufferedIn = BufferedInputStream(rawIn, 64 * 1024)
+                        bufferedIn.mark(2)
+                        val b0 = bufferedIn.read()
+                        val b1 = bufferedIn.read()
+                        bufferedIn.reset()
+                        val isGzip = (b0 == 0x1f && b1 == 0x8b)
+                        val inputStream = if (isGzip) GZIPInputStream(bufferedIn) else bufferedIn
+                        inputStream.use { sourceIn ->
                             tempDbFile.outputStream().use { fileOut ->
                                 var bytesRead: Int
-                                while (gzIn.read(buffer).also { bytesRead = it } != -1) {
+                                while (sourceIn.read(buffer).also { bytesRead = it } != -1) {
                                     fileOut.write(buffer, 0, bytesRead)
                                 }
                             }
@@ -71,47 +95,96 @@ object CreaDatabaseImporter {
                     }
 
                     val appDb = AppDatabase.getDatabase(context)
-                    val db = appDb.openHelper.writableDatabase
-
-                    val escapedPath = tempDbFile.absolutePath.replace("'", "''")
-                    // ATTACH/DETACH must stay outside the SQLite transaction boundary.
-                    db.execSQL("ATTACH DATABASE '$escapedPath' AS master_import")
-
                     var committed = false
+                    var importedCount = 0L
+
+                    // Read from a separate read-only SQLiteDatabase and bulk-insert via compiled statements
+                    // inside Room's transaction. Avoids ATTACH/DETACH on Room's WAL connection, which breaks
+                    // Room's temp table `room_table_modification_log` on Android 15 (Room 2.7.0).
+                    val masterDb = SQLiteDatabase.openDatabase(
+                        tempDbFile.absolutePath,
+                        null,
+                        SQLiteDatabase.OPEN_READONLY
+                    )
                     try {
-                        db.beginTransaction()
-                        try {
+                        appDb.runInTransaction {
+                            val db = appDb.openHelper.writableDatabase
                             val foodIdOffset = db.query("SELECT COALESCE(MAX(id), 0) FROM foods").use { cursor ->
                                 if (cursor.moveToFirst()) cursor.getLong(0) else 0L
                             }
                             val portionIdOffset = db.query("SELECT COALESCE(MAX(id), 0) FROM food_portions").use { cursor ->
                                 if (cursor.moveToFirst()) cursor.getLong(0) else 0L
                             }
-                            db.execSQL("""
+
+                            val insertFoodStmt = db.compileStatement(
+                                """
                                 INSERT OR IGNORE INTO foods (
                                     id, name, brand, caloriesPer100g, proteinPer100g, carbsPer100g, fatPer100g,
                                     defaultServingSize, isFavorite, useCount, barcode, isUserCreated
-                                )
-                                SELECT 
-                                    id + $foodIdOffset, name, brand, caloriesPer100g, proteinPer100g, carbsPer100g, fatPer100g,
-                                    defaultServingSize, 0, 0, barcode, 0
-                                FROM master_import.foods
-                            """)
-                            db.execSQL("""
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 0)
+                                """.trimIndent()
+                            )
+                            try {
+                                masterDb.rawQuery(
+                                    """
+                                    SELECT id, name, brand, caloriesPer100g, proteinPer100g, carbsPer100g, fatPer100g,
+                                           defaultServingSize, barcode
+                                    FROM foods
+                                    """.trimIndent(),
+                                    null
+                                ).use { cursor ->
+                                    while (cursor.moveToNext()) {
+                                        insertFoodStmt.clearBindings()
+                                        insertFoodStmt.bindLong(1, cursor.getLong(0) + foodIdOffset)
+                                        if (cursor.isNull(1)) insertFoodStmt.bindString(2, "") else insertFoodStmt.bindString(2, cursor.getString(1))
+                                        if (cursor.isNull(2)) insertFoodStmt.bindString(3, "") else insertFoodStmt.bindString(3, cursor.getString(2))
+                                        insertFoodStmt.bindLong(4, cursor.getLong(3))
+                                        insertFoodStmt.bindDouble(5, cursor.getDouble(4))
+                                        insertFoodStmt.bindDouble(6, cursor.getDouble(5))
+                                        insertFoodStmt.bindDouble(7, cursor.getDouble(6))
+                                        insertFoodStmt.bindLong(8, cursor.getLong(7))
+                                        if (cursor.isNull(8)) insertFoodStmt.bindString(9, "") else insertFoodStmt.bindString(9, cursor.getString(8))
+                                        insertFoodStmt.executeInsert()
+                                    }
+                                }
+                            } finally {
+                                insertFoodStmt.close()
+                            }
+
+                            val insertPortionStmt = db.compileStatement(
+                                """
                                 INSERT OR IGNORE INTO food_portions (id, foodId, name, weightGrams)
-                                SELECT id + $portionIdOffset, foodId + $foodIdOffset, name, weightGrams
-                                FROM master_import.food_portions
-                            """)
-                            db.setTransactionSuccessful()
+                                VALUES (?, ?, ?, ?)
+                                """.trimIndent()
+                            )
+                            try {
+                                masterDb.rawQuery(
+                                    "SELECT id, foodId, name, weightGrams FROM food_portions",
+                                    null
+                                ).use { cursor ->
+                                    while (cursor.moveToNext()) {
+                                        insertPortionStmt.clearBindings()
+                                        insertPortionStmt.bindLong(1, cursor.getLong(0) + portionIdOffset)
+                                        insertPortionStmt.bindLong(2, cursor.getLong(1) + foodIdOffset)
+                                        if (cursor.isNull(2)) insertPortionStmt.bindString(3, "") else insertPortionStmt.bindString(3, cursor.getString(2))
+                                        insertPortionStmt.bindDouble(4, cursor.getDouble(3))
+                                        insertPortionStmt.executeInsert()
+                                    }
+                                }
+                            } finally {
+                                insertPortionStmt.close()
+                            }
+
+                            importedCount = db.query("SELECT COUNT(*) FROM foods").use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+                            }
                             committed = true
-                        } finally {
-                            db.endTransaction()
                         }
                     } finally {
                         try {
-                            db.execSQL("DETACH DATABASE master_import")
+                            masterDb.close()
                         } catch (e: Exception) {
-                            Log.w(TAG, "Error detaching master_import", e)
+                            Log.w(TAG, "Error closing masterDb", e)
                         }
                     }
 
@@ -125,20 +198,25 @@ object CreaDatabaseImporter {
                         if (!saved) {
                             Log.w(TAG, "Failed to synchronously commit master import completion flag.")
                         }
-                        Log.i(TAG, "Master Italian food dataset (218k foods) successfully imported into Room!")
-                        return@withLock
+                        Log.i(TAG, "Master Italian food dataset successfully imported into Room! totalFoods=$importedCount")
+                        return
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed importing foodlab_master.db.gz, falling back to JSON...", e)
+                    Log.e(TAG, "Failed importing $masterAssetName; skipping JSON fallback to avoid duplicate rows on retry.", e)
                 } finally {
                     if (tempDbFile.exists()) tempDbFile.delete()
                 }
+                // Master asset is bundled; do not run crea_foods.json fallback with PREF_KEY_MASTER_IMPORTED=false
+                // so a transient failure retries cleanly on the next launch without duplicating rows.
+                return
             }
 
             // Fallback for minimal test environments or when master asset is omitted
             if (prefs.getBoolean(PREF_KEY_CREA_IMPORTED, false)) {
                 Log.d(TAG, "Enhanced CREA/Chains/Scientific dataset already imported.")
-                return@withLock
+                return
             }
 
             try {
@@ -149,6 +227,8 @@ object CreaDatabaseImporter {
                 // Query existing foods to prevent duplicate entries across version upgrades
                 val existingNames = try {
                     repository.getAllFoodNames().mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     emptySet()
                 }
@@ -219,10 +299,10 @@ object CreaDatabaseImporter {
                     Log.w(TAG, "Failed to synchronously commit CREA import completion flag.")
                 }
                 Log.i(TAG, "Successfully imported ${foodList.size} new foods into Room database!")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to import food dataset", e)
             }
-            }
-        }
     }
 }

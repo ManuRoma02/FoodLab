@@ -82,6 +82,9 @@ class MealDragDropState {
     var sourceMealType by mutableStateOf<String?>(null)
         private set
 
+    var draggedOwner by mutableStateOf<Any?>(null)
+        private set
+
     var dragPosition by mutableStateOf(Offset.Zero)
         private set
 
@@ -103,18 +106,34 @@ class MealDragDropState {
     var hoveredMealType by mutableStateOf<String?>(null)
         private set
 
+    private val boundsByOwnerAndType = mutableStateMapOf<Pair<Any?, String>, Rect>()
     val targetBoundsMap = mutableStateMapOf<String, Rect>()
     private val targetOwnersMap = mutableMapOf<String, Any?>()
 
     fun registerMealBounds(mealType: String, bounds: Rect, owner: Any? = null) {
+        boundsByOwnerAndType[owner to mealType] = bounds
         targetBoundsMap[mealType] = bounds
         targetOwnersMap[mealType] = owner
     }
 
     fun unregisterMealBounds(mealType: String, owner: Any? = null) {
-        if (owner == null || targetOwnersMap[mealType] == owner) {
+        if (owner == null) {
+            val keysToRemove = boundsByOwnerAndType.keys.filter { it.second == mealType }
+            keysToRemove.forEach { boundsByOwnerAndType.remove(it) }
             targetBoundsMap.remove(mealType)
             targetOwnersMap.remove(mealType)
+        } else {
+            boundsByOwnerAndType.remove(owner to mealType)
+            if (targetOwnersMap[mealType] == owner) {
+                val fallback = boundsByOwnerAndType.entries.lastOrNull { it.key.second == mealType }
+                if (fallback != null) {
+                    targetBoundsMap[mealType] = fallback.value
+                    targetOwnersMap[mealType] = fallback.key.first
+                } else {
+                    targetBoundsMap.remove(mealType)
+                    targetOwnersMap.remove(mealType)
+                }
+            }
         }
     }
 
@@ -124,13 +143,15 @@ class MealDragDropState {
         itemTopLeftInRoot: Offset,
         itemWidthPx: Float,
         itemHeightPx: Float,
-        touchPositionInRoot: Offset
+        touchPositionInRoot: Offset,
+        owner: Any? = null
     ) {
         this.isSettling = false
         this.wasDropped = false
         this.settlingMeal = null
         this.draggedMeal = meal
         this.sourceMealType = sourceMealType
+        this.draggedOwner = owner
         this.itemWidthPx = itemWidthPx
         this.itemHeightPx = itemHeightPx
         this.startItemTopLeftInRoot = itemTopLeftInRoot
@@ -152,9 +173,18 @@ class MealDragDropState {
     }
 
     private fun updateHoveredMeal(position: Offset) {
-        val hit = targetBoundsMap.entries.firstOrNull { (_, rect) ->
+        val candidates = when {
+            draggedOwner != null ->
+                boundsByOwnerAndType.entries.filter { it.key.first == draggedOwner }
+            draggedMeal?.dateString != null && boundsByOwnerAndType.keys.any { it.first == draggedMeal?.dateString } ->
+                boundsByOwnerAndType.entries.filter { it.key.first == draggedMeal?.dateString }
+            boundsByOwnerAndType.keys.any { it.first == null } ->
+                boundsByOwnerAndType.entries.filter { it.key.first == null }
+            else -> emptyList()
+        }
+        val hit = candidates.firstOrNull { (_, rect) ->
             rect.contains(position)
-        }?.key
+        }?.key?.second
 
         hoveredMealType = if (hit != null && hit != sourceMealType) {
             hit
@@ -213,6 +243,7 @@ class MealDragDropState {
         draggedMeal = null
         settlingMeal = null
         sourceMealType = null
+        draggedOwner = null
         hoveredMealType = null
         dragPosition = Offset.Zero
         startItemTopLeftInRoot = Offset.Zero

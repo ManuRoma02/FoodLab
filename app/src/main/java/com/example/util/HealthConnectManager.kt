@@ -146,7 +146,10 @@ class HealthConnectManager(private val context: Context) {
                 }
                 context.startActivity(fallback)
             } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Impossibile aprire Health Connect", android.widget.Toast.LENGTH_SHORT).show()
+                val appContext = context.applicationContext ?: context
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(appContext, "Impossibile aprire Health Connect", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -174,8 +177,9 @@ class HealthConnectManager(private val context: Context) {
                 client.permissionController.getGrantedPermissions()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                emptySet()
+            } catch (e: Exception) {
+                Log.e(tag, "Failed to query Health Connect permissions", e)
+                return@withContext Result.failure(e)
             }
             _isAuthorized.value = granted.any { permissions.contains(it) }
             if (granted.isEmpty()) {
@@ -188,32 +192,47 @@ class HealthConnectManager(private val context: Context) {
             val hasTotalCalories = granted.contains(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class))
             val hasActiveCalories = granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))
             val hasWeight = granted.contains(HealthPermission.getReadPermission(WeightRecord::class))
+            val hasCalories = hasTotalCalories || hasActiveCalories
 
-            val (steps, calories, weight) = coroutineScope {
+            if (!hasSteps && !hasCalories && !hasWeight) {
+                // Only write-only permissions are granted; preserve any existing read state.
+                val preserved = _dailyData.value.copy(lastSyncTime = Instant.now())
+                _dailyData.value = preserved
+                return@withContext Result.success(preserved)
+            }
+
+            val (stepsResult, caloriesResult, weightResult) = coroutineScope {
                 val stepsDeferred = async {
-                    if (hasSteps) readSteps(client, startOfDay, endOfDay) else 0L
+                    if (hasSteps) readStepsResult(client, startOfDay, endOfDay) else null
                 }
                 val caloriesDeferred = async {
-                    if (hasTotalCalories || hasActiveCalories) {
-                        readCaloriesBurned(
+                    if (hasCalories) {
+                        readCaloriesBurnedResult(
                             client = client,
                             startTime = startOfDay,
                             endTime = endOfDay,
                             includeTotal = hasTotalCalories,
                             includeActive = hasActiveCalories
                         )
-                    } else 0.0
+                    } else null
                 }
                 val weightDeferred = async {
-                    if (hasWeight) readLatestWeight(client) else null
+                    if (hasWeight) readLatestWeightResult(client) else null
                 }
                 Triple(stepsDeferred.await(), caloriesDeferred.await(), weightDeferred.await())
             }
 
+            val attemptedReads = listOfNotNull(stepsResult, caloriesResult, weightResult)
+            val failures = attemptedReads.mapNotNull { it.exceptionOrNull() }
+            if (failures.size == attemptedReads.size) {
+                return@withContext Result.failure(failures.first())
+            }
+
+            val previous = _dailyData.value
             val updatedData = HealthConnectDailyData(
-                steps = steps,
-                caloriesBurned = calories,
-                latestWeightKg = weight,
+                steps = if (stepsResult != null && stepsResult.isSuccess) stepsResult.getOrThrow() else previous.steps,
+                caloriesBurned = if (caloriesResult != null && caloriesResult.isSuccess) caloriesResult.getOrThrow() else previous.caloriesBurned,
+                latestWeightKg = if (weightResult != null && weightResult.isSuccess) weightResult.getOrThrow() else previous.latestWeightKg,
                 lastSyncTime = Instant.now()
             )
             _dailyData.value = updatedData
@@ -229,11 +248,11 @@ class HealthConnectManager(private val context: Context) {
     /**
      * Aggregates total steps for the specified time window.
      */
-    private suspend fun readSteps(
+    private suspend fun readStepsResult(
         client: HealthConnectClient,
         startTime: Instant,
         endTime: Instant
-    ): Long {
+    ): Result<Long> {
         return try {
             val response = client.aggregate(
                 AggregateRequest(
@@ -241,12 +260,12 @@ class HealthConnectManager(private val context: Context) {
                     timeRangeFilter = TimeRangeFilter.between(startTime, endTime)
                 )
             )
-            response[StepsRecord.COUNT_TOTAL] ?: 0L
+            Result.success(response[StepsRecord.COUNT_TOTAL] ?: 0L)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(tag, "Error reading steps from Health Connect", e)
-            0L
+            Result.failure(e)
         }
     }
 
@@ -268,9 +287,23 @@ class HealthConnectManager(private val context: Context) {
         endTime: Instant,
         includeTotal: Boolean = true,
         includeActive: Boolean = true
-    ): Double {
+    ): Double = readCaloriesBurnedResult(
+        client = client,
+        startTime = startTime,
+        endTime = endTime,
+        includeTotal = includeTotal,
+        includeActive = includeActive
+    ).getOrDefault(0.0)
+
+    private suspend fun readCaloriesBurnedResult(
+        client: HealthConnectClient,
+        startTime: Instant,
+        endTime: Instant,
+        includeTotal: Boolean = true,
+        includeActive: Boolean = true
+    ): Result<Double> {
         val metrics = caloriesAggregateMetrics(includeTotal = includeTotal, includeActive = includeActive)
-        if (metrics.isEmpty()) return 0.0
+        if (metrics.isEmpty()) return Result.success(0.0)
 
         return try {
             val response = client.aggregate(
@@ -282,19 +315,19 @@ class HealthConnectManager(private val context: Context) {
             val total = if (includeTotal) response[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories else null
             val active = if (includeActive) response[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories else null
 
-            total ?: active ?: 0.0
+            Result.success(total ?: active ?: 0.0)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(tag, "Error reading calories burned from Health Connect", e)
-            0.0
+            Result.failure(e)
         }
     }
 
     /**
      * Reads the most recent weight recorded in Health Connect.
      */
-    private suspend fun readLatestWeight(client: HealthConnectClient): Double? {
+    private suspend fun readLatestWeightResult(client: HealthConnectClient): Result<Double?> {
         return try {
             val response = client.readRecords(
                 ReadRecordsRequest(
@@ -304,12 +337,12 @@ class HealthConnectManager(private val context: Context) {
                     pageSize = 1
                 )
             )
-            response.records.firstOrNull()?.weight?.inKilograms
+            Result.success(response.records.firstOrNull()?.weight?.inKilograms)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(tag, "Error reading weight from Health Connect", e)
-            null
+            Result.failure(e)
         }
     }
 

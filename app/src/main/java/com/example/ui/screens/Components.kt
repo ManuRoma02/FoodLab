@@ -49,6 +49,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateSemantics
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -561,10 +562,15 @@ fun NavBarItem(
                     }
             )
             Spacer(modifier = Modifier.height(AppSpacing.Micro))
+            val fontScale = LocalDensity.current.fontScale
             val labelBaseStyle = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 11.sp,
                 lineHeight = 13.sp,
-                letterSpacing = if (isNothing) 1.0.sp else 0.2.sp,
+                letterSpacing = if (isNothing) {
+                    if (fontScale >= 1.5f) 0.2.sp else 1.0.sp
+                } else {
+                    if (fontScale >= 1.5f) (-0.2).sp else 0.2.sp
+                },
                 fontFamily = if (isNothing) androidx.compose.ui.text.font.FontFamily.Monospace else null
             )
             val activeFontWeight = if (isNothing || isNeo) FontWeight.Black else FontWeight.SemiBold
@@ -588,6 +594,7 @@ fun NavBarItem(
                     ),
                     color = contentColor,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }

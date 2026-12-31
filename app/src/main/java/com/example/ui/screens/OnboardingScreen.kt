@@ -539,7 +539,6 @@ fun OnboardingScreen(
         if (!OnboardingCalculator.canCompleteOnboarding(privacyAccepted, isSaving)) return
         isSaving = true
         saveErrorMessage = null
-        soundManager.playSound("coin")
         val appContext = context.applicationContext
         val targetsToSave = if (useCustom) calculatedTargets else OnboardingCalculator.STANDARD_TARGETS
         val targetWeight = parsedWeight
@@ -572,6 +571,7 @@ fun OnboardingScreen(
                     preferencesManager.completeOnboarding()
                     WidgetUpdater.updateAllWidgets(appContext)
                 }
+                soundManager.playSound("coin")
                 onFinishOnboarding()
             } catch (e: CancellationException) {
                 throw e
@@ -597,7 +597,8 @@ fun OnboardingScreen(
         }
     }
 
-    BackHandler(enabled = currentStep > STEP_GOAL && !isSaving) {
+    BackHandler(enabled = currentStep > STEP_GOAL || isSaving) {
+        if (isSaving) return@BackHandler
         focusManager.clearFocus()
         currentStep = OnboardingCalculator.previousStep(currentStep, useStandardPreset)
     }

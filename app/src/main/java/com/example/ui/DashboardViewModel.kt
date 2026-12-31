@@ -2,11 +2,13 @@ package com.example.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.room.withTransaction
 import com.example.FoodLabApplication
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
 import com.example.util.NutritionCalculator
 import com.example.util.StreakCalculator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,13 +18,27 @@ import java.util.Calendar
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
+    private val database = (application as FoodLabApplication).database
     private val repository = (application as FoodLabApplication).repository
 
-    init {
+    private fun launchSafeIo(block: suspend () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val target = repository.getFixedTarget().first()
-            if (target == null) {
-                repository.insertTarget(DailyTarget(dateString = "FIXED"))
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep viewModelScope alive on transient SQLite/IO failures.
+            }
+        }
+    }
+
+    init {
+        launchSafeIo {
+            database.withTransaction {
+                if (database.dailyTargetDao().getFixedTargetOnce() == null) {
+                    database.dailyTargetDao().insertTarget(DailyTarget(dateString = "FIXED"))
+                }
             }
         }
     }
@@ -56,7 +72,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateWeight(weightKg: Float, dateString: String = SessionManager.formatDate(java.util.Date())) {
         if (!weightKg.isFinite() || weightKg !in 20f..400f) return
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             repository.insertWeight(
                 WeightLog(
                     dateString = dateString, 
@@ -91,7 +107,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setFoodFavorite(foodId: Int, isFavorite: Boolean) {
         if (foodId <= 0) return
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             repository.setFavorite(foodId, isFavorite)
         }
     }
@@ -142,14 +158,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     fun deleteMealEntry(id: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             repository.deleteMeal(id)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
     }
 
     fun deleteMealsForDate(date: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             repository.deleteMealsForDate(date)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
@@ -166,7 +182,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         lastQuickLogTime = now
         lastQuickLogFoodId = food.id
         val targetDate = currentDate.value
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             val servingGrams = if (food.defaultServingSize > 0) food.defaultServingSize else 100
             val nutrition = NutritionCalculator.fromPer100g(
                 quantityGrams = servingGrams,
@@ -198,14 +214,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateMealQuantity(meal: MealEntry, newQuantityGrams: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             repository.updateMealQuantity(meal, newQuantityGrams)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
     }
 
     fun updateMealEntry(meal: MealEntry) {
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             repository.insertMeal(meal)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }
@@ -215,7 +231,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         val canonicalTarget = com.example.util.MealTypes.canonicalize(targetMealType)
         if (meal.mealType == canonicalTarget) return
         val updated = meal.copy(mealType = canonicalTarget)
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafeIo {
             repository.insertMeal(updated)
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
         }

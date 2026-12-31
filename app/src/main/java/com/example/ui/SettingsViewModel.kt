@@ -37,16 +37,34 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun wipeAllData() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                repository.wipeAllLocalData()
                 val context = getApplication<Application>()
-                PreferencesManager.getInstance(context).reset()
-                StepCounterStore.clear(context)
-                context.getSharedPreferences(CreaDatabaseImporter.IMPORT_PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                    .edit(commit = true) { clear() }
-                context.getSharedPreferences("rpg_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
-                context.getSharedPreferences("sound_prefs", android.content.Context.MODE_PRIVATE).edit { clear() }
-                NotificationScheduler.scheduleReminders(context, false)
-                com.example.util.WidgetUpdater.updateAllWidgets(context)
+                CreaDatabaseImporter.runExclusive {
+                    repository.wipeAllLocalData()
+                    PreferencesManager.getInstance(context).reset(commitSync = true)
+                    StepCounterStore.clear(context)
+                    context.getSharedPreferences(CreaDatabaseImporter.IMPORT_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                        .edit(commit = true) { clear() }
+                    context.getSharedPreferences("rpg_prefs", android.content.Context.MODE_PRIVATE)
+                        .edit(commit = true) { clear() }
+                    context.getSharedPreferences("sound_prefs", android.content.Context.MODE_PRIVATE)
+                        .edit(commit = true) { clear() }
+                    listOf("exports", "ota_updates").forEach { dirName ->
+                        val dir = java.io.File(context.cacheDir, dirName)
+                        if (dir.exists()) {
+                            dir.deleteRecursively()
+                        }
+                    }
+                    NotificationScheduler.scheduleReminders(context, false)
+                    try {
+                        CreaDatabaseImporter.importIfNeededUnlocked(context, repository)
+                        repository.ensureDefaultFoodsSeeded()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("SettingsViewModel", "Failed to re-seed catalog after wipe", e)
+                    }
+                    com.example.util.WidgetUpdater.updateAllWidgets(context)
+                }
             }
             _messages.tryEmit("All local FoodLab data was removed.")
         }
@@ -65,7 +83,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     meals.forEach { meal ->
                         csvBuilder.append("Meal,${meal.dateString},${csvEscape(meal.foodName)},${meal.calories},${meal.protein},${meal.carbs},${meal.fat}\n")
                     }
-                    java.io.File(context.cacheDir, "foodlab_export.csv").also { it.writeText(csvBuilder.toString()) }
+                    val exportsDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                    java.io.File(exportsDir, "foodlab_export.csv").also { it.writeText(csvBuilder.toString()) }
                 }
                 
                 val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
@@ -120,7 +139,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     }
 
                     val serialized = jsonArray.toString(2)
-                    val outFile = java.io.File(context.cacheDir, "foodlab_user_foods.json").also {
+                    val exportsDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                    val outFile = java.io.File(exportsDir, "foodlab_user_foods.json").also {
                         it.writeText(serialized, Charsets.UTF_8)
                     }
                     Triple(userFoods.size, serialized, outFile)

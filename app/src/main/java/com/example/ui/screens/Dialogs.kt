@@ -8,8 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,11 +41,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -496,6 +498,7 @@ fun formatWeightInput(weightKg: Float?): String {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LogWeightDialog(
     initialWeight: String,
@@ -711,36 +714,79 @@ fun LogWeightDialog(
                 }
 
                 // Quick fine-tune pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(-0.5f to "−0,5", -0.1f to "−0,1", 0.1f to "+0,1", 0.5f to "+0,5").forEach { (delta, label) ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    if (delta > 0f) tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.14f)
-                                    else FoodLabPalette.CardLow
+                val weightFontScale = LocalDensity.current.fontScale
+                val quickWeightPills = listOf(-0.5f to "−0,5", -0.1f to "−0,1", 0.1f to "+0,1", 0.5f to "+0,5")
+                if (weightFontScale >= 1.5f) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickWeightPills.forEach { (delta, label) ->
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        if (delta > 0f) tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.14f)
+                                        else FoodLabPalette.CardLow
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (delta > 0f) FoodLabPalette.Emerald.copy(alpha = 0.28f)
+                                        else Color.White.copy(alpha = 0.08f),
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .applePressEffect(pressedScale = 0.95f) { adjustWeight(delta) }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ).tabular,
+                                    color = if (delta > 0f) FoodLabPalette.Emerald else Color.White,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                                .border(
-                                    1.dp,
-                                    if (delta > 0f) FoodLabPalette.Emerald.copy(alpha = 0.28f)
-                                    else Color.White.copy(alpha = 0.08f),
-                                    RoundedCornerShape(999.dp)
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickWeightPills.forEach { (delta, label) ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        if (delta > 0f) tintedSurfaceColor(FoodLabPalette.Emerald, FoodLabPalette.CardLow, 0.14f)
+                                        else FoodLabPalette.CardLow
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (delta > 0f) FoodLabPalette.Emerald.copy(alpha = 0.28f)
+                                        else Color.White.copy(alpha = 0.08f),
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .applePressEffect(pressedScale = 0.95f) { adjustWeight(delta) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ).tabular,
+                                    color = if (delta > 0f) FoodLabPalette.Emerald else Color.White,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                                .applePressEffect(pressedScale = 0.95f) { adjustWeight(delta) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold
-                                ).tabular,
-                                color = if (delta > 0f) FoodLabPalette.Emerald else Color.White
-                            )
+                            }
                         }
                     }
                 }
@@ -788,6 +834,7 @@ fun LogWeightDialog(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditMealEntryDialog(
     meal: MealEntry,
@@ -969,9 +1016,9 @@ fun EditMealEntryDialog(
                     }
                 }
 
-                NothingStatRow(label = "PROTEINE", value = String.format(Locale.US, "%.1f", editedProtein), unit = "G", valueColor = MaterialTheme.macroColors.protein)
-                NothingStatRow(label = "CARBOIDRATI", value = String.format(Locale.US, "%.1f", editedCarbs), unit = "G", valueColor = MaterialTheme.macroColors.carbs)
-                NothingStatRow(label = "GRASSI", value = String.format(Locale.US, "%.1f", editedFat), unit = "G", valueColor = MaterialTheme.macroColors.fat, showDivider = false)
+                NothingStatRow(label = "PROTEINE", value = String.format(Locale.ITALY, "%.1f", editedProtein), unit = "G", valueColor = MaterialTheme.macroColors.protein)
+                NothingStatRow(label = "CARBOIDRATI", value = String.format(Locale.ITALY, "%.1f", editedCarbs), unit = "G", valueColor = MaterialTheme.macroColors.carbs)
+                NothingStatRow(label = "GRASSI", value = String.format(Locale.ITALY, "%.1f", editedFat), unit = "G", valueColor = MaterialTheme.macroColors.fat, showDivider = false)
 
                 NothingTextField(
                     value = quantityText,
@@ -1228,32 +1275,68 @@ fun EditMealEntryDialog(
                 }
 
                 // 4. Quick adjustment chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
-                ) {
-                    QUICK_PILLS_APPLE.forEach { (label, delta) ->
-                        Surface(
-                            shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)),
-                            color = innerSurface,
-                            border = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, FoodLabPalette.BorderSoft),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp)
-                                .applePressEffect {
-                                    updateGrams(editedQuantity + delta)
-                                }
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Micro)
+                val dialogFontScale = LocalDensity.current.fontScale
+                val chipShape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp))
+                val chipBorder = if (isNeo) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else BorderStroke(1.dp, FoodLabPalette.BorderSoft)
+                if (dialogFontScale >= 1.4f) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                    ) {
+                        QUICK_PILLS_APPLE.forEach { (label, delta) ->
+                            Surface(
+                                shape = chipShape,
+                                color = innerSurface,
+                                border = chipBorder,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 68.dp, minHeight = 48.dp)
+                                    .applePressEffect { updateGrams(editedQuantity + delta) }
                             ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
-                                    color = if (delta > 0) accent else dialogTextSecondaryColor(),
-                                    textAlign = TextAlign.Center
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(vertical = AppSpacing.Tight, horizontal = 12.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = if (delta > 0) accent else dialogTextSecondaryColor(),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
+                    ) {
+                        QUICK_PILLS_APPLE.forEach { (label, delta) ->
+                            Surface(
+                                shape = chipShape,
+                                color = innerSurface,
+                                border = chipBorder,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .applePressEffect { updateGrams(editedQuantity + delta) }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(vertical = AppSpacing.Tight, horizontal = AppSpacing.Micro)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                        color = if (delta > 0) accent else dialogTextSecondaryColor(),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -1265,17 +1348,17 @@ fun EditMealEntryDialog(
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     FoodLabMiniMacroPill(
-                        text = "P ${String.format(Locale.US, "%.1f", editedProtein)}g",
+                        text = "P ${String.format(Locale.ITALY, "%.1f", editedProtein)}g",
                         accentColor = FoodLabPalette.ProteinGreen,
                         modifier = Modifier.weight(1f)
                     )
                     FoodLabMiniMacroPill(
-                        text = "C ${String.format(Locale.US, "%.1f", editedCarbs)}g",
+                        text = "C ${String.format(Locale.ITALY, "%.1f", editedCarbs)}g",
                         accentColor = FoodLabPalette.CarbsAmber,
                         modifier = Modifier.weight(1f)
                     )
                     FoodLabMiniMacroPill(
-                        text = "F ${String.format(Locale.US, "%.1f", editedFat)}g",
+                        text = "F ${String.format(Locale.ITALY, "%.1f", editedFat)}g",
                         accentColor = FoodLabPalette.FatCyan,
                         modifier = Modifier.weight(1f)
                     )
@@ -1310,54 +1393,117 @@ fun EditMealEntryDialog(
                 )
 
                 // 7. Actions Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            soundManager.playSound("click")
-                            onDelete()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
-                        shape = RoundedCornerShape(concentricCornerRadius(if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard, AppSpacing.Default, if (isNeo) 2.dp else 0.dp)),
-                        modifier = Modifier
-                            .weight(0.42f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .applePressEffect()
+                if (dialogFontScale >= 1.5f) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Rimuovi", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(AppSpacing.Micro))
-                        Text(
-                            "Rimuovi",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
+                        Button(
+                            onClick = { submitEdit() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            shape = RoundedCornerShape(innerRadius),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .applePressEffect()
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                            Text(
+                                "Salva modifiche",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                soundManager.playSound("click")
+                                onDelete()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                            shape = chipShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .applePressEffect()
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(AppSpacing.Micro))
+                            Text(
+                                "Rimuovi",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-
-                    Button(
-                        onClick = { submitEdit() },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        shape = RoundedCornerShape(innerRadius),
-                        modifier = Modifier
-                            .weight(0.58f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .applePressEffect()
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = "Salva", modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
-                        Text(
-                            "Salva modifiche",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                        )
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                soundManager.playSound("click")
+                                onDelete()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                            shape = chipShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(0.42f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .applePressEffect()
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(AppSpacing.Micro))
+                            Text(
+                                "Rimuovi",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Button(
+                            onClick = { submitEdit() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            shape = RoundedCornerShape(innerRadius),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(0.58f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .applePressEffect()
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(AppSpacing.Tight))
+                            Text(
+                                "Salva modifiche",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -1379,7 +1525,7 @@ fun StepOptionsDialog(
         NothingDialogContainer(
             onDismissRequest = onDismiss,
             title = "PASSI GIORNALIERI",
-            subtitle = "OBIETTIVO $stepGoal"
+            subtitle = "OBIETTIVO ${formatItalianInt(stepGoal)}"
         ) {
             Column(
                 modifier = Modifier
@@ -1388,14 +1534,14 @@ fun StepOptionsDialog(
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
             ) {
                 Text(
-                    text = "$currentSteps",
+                    text = formatItalianInt(currentSteps),
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontFamily = NothingDisplayFontFamily,
                         fontWeight = FontWeight.Bold
                     ).tabular,
                     color = NothingTextDisplay
                 )
-                NothingStatRow(label = "TARGET GIORNALIERO", value = "$stepGoal", unit = "PASSI", showDivider = false)
+                NothingStatRow(label = "TARGET GIORNALIERO", value = formatItalianInt(stepGoal), unit = "PASSI", showDivider = false)
                 NothingPillButton(
                     text = "AZZERA PASSI DI OGGI",
                     onClick = {
@@ -1454,12 +1600,12 @@ fun StepOptionsDialog(
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                     ) {
                         Text(
-                            text = "$currentSteps",
+                            text = formatItalianInt(currentSteps),
                             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold).tabular,
                             color = dialogTextPrimaryColor()
                         )
                         Text(
-                            text = "Obiettivo: $stepGoal passi",
+                            text = "Obiettivo: ${formatItalianInt(stepGoal)} passi",
                             style = MaterialTheme.typography.bodyMedium.tabular,
                             color = dialogTextSecondaryColor()
                         )
@@ -1506,6 +1652,12 @@ private val CalendarDayFormatter = ThreadLocal.withInitial {
     SimpleDateFormat("d", Locale.ITALIAN)
 }
 
+private val CalendarFullDateFormatter = ThreadLocal.withInitial {
+    SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN)
+}
+
+private val CalendarWeekdayHeaders = listOf("LUN", "MAR", "MER", "GIO", "VEN", "SAB", "DOM")
+
 @Composable
 fun CalendarDialog(
     viewModel: DashboardViewModel,
@@ -1515,18 +1667,33 @@ fun CalendarDialog(
     val allHistory by viewModel.allMealsHistory.collectAsStateWithLifecycle()
     val dailyTarget by viewModel.dailyTarget.collectAsStateWithLifecycle()
     val todayStr = remember { SessionManager.formatDate(Date()) }
-    val daysList = remember(todayStr) {
-        (0..27).map {
-            SessionManager.getPreviousDay(todayStr, it)
-        }.reversed()
+    val calendarCells = remember(todayStr) {
+        buildAlignedStreakCalendarCells(todayStr)
     }
     val dailyCaloriesByDate = remember(allHistory) {
         allHistory.groupBy { it.dateString }.mapValues { (_, meals) -> meals.sumOf { it.calories } }
     }
-    val dayLabelsByDate = remember(daysList) {
+    val dayLabelsByDate = remember(calendarCells) {
         val dayFormat = CalendarDayFormatter.get()!!
-        daysList.associateWith { dayStr ->
+        calendarCells.filterNotNull().associateWith { dayStr ->
             dayFormat.format(SessionManager.parseDateString(dayStr))
+        }
+    }
+    val dayDescriptionsByDate = remember(calendarCells, dailyCaloriesByDate, dailyTarget.targetCalories) {
+        val fullFmt = CalendarFullDateFormatter.get()!!
+        calendarCells.filterNotNull().associateWith { dayStr ->
+            val cals = dailyCaloriesByDate[dayStr] ?: 0
+            val label = try {
+                fullFmt.format(SessionManager.parseDateString(dayStr))
+            } catch (_: Exception) {
+                dayStr
+            }
+            val status = when {
+                cals <= 0 -> "nessun pasto registrato"
+                cals <= dailyTarget.targetCalories -> "${formatItalianInt(cals)} kcal, in target"
+                else -> "${formatItalianInt(cals)} kcal, oltre target"
+            }
+            "$label: $status"
         }
     }
 
@@ -1539,55 +1706,84 @@ fun CalendarDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
             ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(7),
-                    modifier = Modifier.fillMaxWidth().height(250.dp),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                 ) {
-                    items(
-                        count = daysList.size,
-                        key = { index -> daysList[index] },
-                        contentType = { "calendar_day" }
-                    ) { index ->
-                        val dayStr = daysList[index]
-                        val cals = dailyCaloriesByDate[dayStr] ?: 0
-                        val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
-                        val isOverTarget = cals > dailyTarget.targetCalories
-                        val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
+                    CalendarWeekdayHeaders.forEach { header ->
                         Box(
-                            modifier = Modifier
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    when {
-                                        isReachedFixed -> NothingTextDisplay
-                                        isOverTarget -> NothingRedSubtle
-                                        else -> NothingSurfaceRaised
-                                    }
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isOverTarget) NothingRed else if (isReachedFixed) NothingTextDisplay else NothingBorder,
-                                    RoundedCornerShape(4.dp)
-                                )
-                                .clickable { onDateSelected(dayStr) },
+                            modifier = Modifier.weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                dayLabel,
+                                header,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = NothingMonoFontFamily,
                                     fontWeight = FontWeight.Bold
-                                ).tabular,
-                                color = when {
-                                    isReachedFixed -> NothingBlack
-                                    isOverTarget -> NothingRed
-                                    else -> NothingTextSecondary
-                                }
+                                ),
+                                color = NothingTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                        }
+                    }
+                }
+                calendarCells.chunked(7).forEach { rowDates ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+                    ) {
+                        rowDates.forEach { dayStr ->
+                            if (dayStr == null) {
+                                Spacer(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                )
+                            } else {
+                                val cals = dailyCaloriesByDate[dayStr] ?: 0
+                                val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
+                                val isOverTarget = cals > dailyTarget.targetCalories
+                                val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
+                                val cellDesc = dayDescriptionsByDate[dayStr] ?: dayStr
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(
+                                            when {
+                                                isReachedFixed -> NothingTextDisplay
+                                                isOverTarget -> NothingRedSubtle
+                                                else -> NothingSurfaceRaised
+                                            }
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (isOverTarget) NothingRed else if (isReachedFixed) NothingTextDisplay else NothingBorder,
+                                            RoundedCornerShape(4.dp)
+                                        )
+                                        .semantics { contentDescription = cellDesc }
+                                        .clickable { onDateSelected(dayStr) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        dayLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = NothingMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ).tabular,
+                                        color = when {
+                                            isReachedFixed -> NothingBlack
+                                            isOverTarget -> NothingRed
+                                            else -> NothingTextSecondary
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1617,34 +1813,64 @@ fun CalendarDialog(
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(7),
-                    modifier = Modifier.fillMaxWidth().height(250.dp),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                 ) {
-                    items(
-                        count = daysList.size,
-                        key = { index -> daysList[index] },
-                        contentType = { "calendar_day" }
-                    ) { index ->
-                        val dayStr = daysList[index]
-                        val cals = dailyCaloriesByDate[dayStr] ?: 0
-                        val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
-                        val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
-                        Box(
-                            modifier = Modifier
-                                .aspectRatio(1f)
-                                .clip(CircleShape)
-                                .background(if (isReachedFixed) FoodLabPalette.Emerald else dialogInnerSurfaceColor())
-                                .clickable { onDateSelected(dayStr) },
-                            contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+                    ) {
+                        CalendarWeekdayHeaders.forEach { header ->
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    header,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = dialogTextSecondaryColor(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    calendarCells.chunked(7).forEach { rowDates ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
                         ) {
-                            Text(
-                                dayLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
-                                color = if (isReachedFixed) Color.Black else dialogTextSecondaryColor()
-                            )
+                            rowDates.forEach { dayStr ->
+                                if (dayStr == null) {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                    )
+                                } else {
+                                    val cals = dailyCaloriesByDate[dayStr] ?: 0
+                                    val isReachedFixed = cals > 0 && cals <= dailyTarget.targetCalories
+                                    val dayLabel = dayLabelsByDate[dayStr] ?: dayStr.takeLast(2)
+                                    val cellDesc = dayDescriptionsByDate[dayStr] ?: dayStr
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(CircleShape)
+                                            .background(if (isReachedFixed) FoodLabPalette.Emerald else dialogInnerSurfaceColor())
+                                            .semantics { contentDescription = cellDesc }
+                                            .clickable { onDateSelected(dayStr) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            dayLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
+                                            color = if (isReachedFixed) Color.Black else dialogTextSecondaryColor()
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

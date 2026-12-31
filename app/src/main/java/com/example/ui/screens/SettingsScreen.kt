@@ -1378,6 +1378,7 @@ private fun AppearanceSettingsTab() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnimatedSettingsDialog(
     onDismissRequest: () -> Unit,
@@ -1413,14 +1414,13 @@ private fun AnimatedSettingsDialog(
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
                     content = content
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Tight)
                 ) {
                     if (dismissButton != null) {
                         dismissButton(dismissWithAnimation)
-                        Spacer(modifier = Modifier.width(AppSpacing.Tight))
                     }
                     confirmButton(dismissWithAnimation)
                 }

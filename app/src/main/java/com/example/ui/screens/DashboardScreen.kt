@@ -451,7 +451,7 @@ fun DashboardScreen(
                     pageTarget.targetCalories - pageSummary.calories + pageBurnedCalories
                 }
                 val weightLabel = remember(latestWeight, isNothing) {
-                    latestWeight?.let { String.format(Locale.getDefault(), "%.1f KG", it.weightKg) }
+                    latestWeight?.let { String.format(Locale.ITALY, "%.1f KG", it.weightKg) }
                         ?: if (isNothing) "+ PESO" else "+ Peso"
                 }
 

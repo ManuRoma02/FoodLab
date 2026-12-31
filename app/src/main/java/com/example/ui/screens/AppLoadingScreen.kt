@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -156,14 +157,17 @@ fun AppLoadingScreen(
 
     LaunchedEffect(isNothing, motionAllowed) {
         if (!motionAllowed) {
-            clockSec.snapTo(TOTAL_DURATION_SEC)
+            clockSec.snapTo(1.35f)
             nothingProgress.snapTo(1f)
+            delay(420)
             completeOnce()
             return@LaunchedEffect
         }
 
+        withFrameNanos {}
+
         val safetyTimeoutJob = launch {
-            delay(2200)
+            delay(3200)
             completeOnce()
         }
 
