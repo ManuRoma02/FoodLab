@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -159,6 +161,7 @@ private fun rememberErrorShakeOffset(triggerCount: Int): State<Float> {
 private fun DialogCardSurface(
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
+    showHandle: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isNeo = MaterialTheme.isNeoBrutalist
@@ -200,13 +203,15 @@ private fun DialogCardSurface(
         border = border
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                FoodLabSheetHandle()
+            if (showHandle) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    FoodLabSheetHandle()
+                }
             }
             content()
         }
@@ -334,7 +339,8 @@ fun RetroScannerDialog(
     val innerRadius = dialogInnerRadius()
     CurtainModalOverlay(
         onDismissRequest = onDismiss,
-        fromBottom = true
+        fromBottom = true,
+        contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
         DialogCardSurface(
             modifier = Modifier.padding(AppSpacing.Default)
@@ -788,6 +794,8 @@ fun EditMealEntryDialog(
     onDismiss: () -> Unit,
     onSave: (Int) -> Unit,
     onDelete: () -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     onTypingChanged: (Boolean) -> Unit = {}
 ) {
     DisposableEffect(Unit) {
@@ -1012,7 +1020,8 @@ fun EditMealEntryDialog(
     val innerRadius = dialogInnerRadius()
     CurtainModalOverlay(
         onDismissRequest = onDismiss,
-        fromBottom = true
+        fromBottom = true,
+        contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
         DialogCardSurface(
             modifier = Modifier.padding(horizontal = AppSpacing.Micro, vertical = AppSpacing.Tight),
@@ -1025,7 +1034,7 @@ fun EditMealEntryDialog(
                     .padding(AppSpacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
-                // 1. Header with Meal Pill & Close
+                // 1. Header with Meal Pill, Favorite toggle & Close
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1052,20 +1061,57 @@ fun EditMealEntryDialog(
                         )
                     }
 
-                    Surface(
-                        shape = CircleShape,
-                        color = innerSurface,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .applePressEffect(onClick = onDismiss)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Tight),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Chiudi",
-                                tint = dialogTextSecondaryColor(),
-                                modifier = Modifier.size(18.dp)
-                            )
+                        if (onToggleFavorite != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isFavorite) {
+                                    tintedSurfaceColor(FoodLabPalette.ProteinGreen, innerSurface, 0.16f)
+                                } else {
+                                    innerSurface
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isFavorite) FoodLabPalette.ProteinGreen.copy(alpha = 0.45f)
+                                    else FoodLabPalette.BorderSoft
+                                ),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .applePressEffect(pressedScale = 0.92f) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        soundManager.playSound("click")
+                                        onToggleFavorite()
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = if (isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                                        tint = if (isFavorite) FoodLabPalette.ProteinGreen else FoodLabPalette.TextMuted,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = innerSurface,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .applePressEffect(onClick = dismissWithAnimation)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Chiudi",
+                                    tint = dialogTextSecondaryColor(),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1370,7 +1416,8 @@ fun StepOptionsDialog(
     val innerRadius = dialogInnerRadius()
     CurtainModalOverlay(
         onDismissRequest = onDismiss,
-        fromBottom = true
+        fromBottom = true,
+        contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
         DialogCardSurface(modifier = Modifier.padding(AppSpacing.Default)) {
             Column(
@@ -1552,7 +1599,8 @@ fun CalendarDialog(
     val innerRadius = dialogInnerRadius()
     CurtainModalOverlay(
         onDismissRequest = onDismiss,
-        fromBottom = true
+        fromBottom = true,
+        contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
         DialogCardSurface(modifier = Modifier.padding(AppSpacing.Default)) {
             Column(

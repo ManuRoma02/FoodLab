@@ -4,11 +4,14 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -226,6 +229,7 @@ fun CurtainModalOverlay(
     contentAlignment: Alignment = if (fromBottom) Alignment.BottomCenter else Alignment.TopCenter,
     content: @Composable (dismissWithAnimation: () -> Unit) -> Unit
 ) {
+    val isCenteredPopup = contentAlignment == Alignment.Center
     val motionAllowed = animatorDurationScale() > 0f
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -238,23 +242,30 @@ fun CurtainModalOverlay(
     var sheetHeightPx by remember { mutableFloatStateOf(with(density) { 420.dp.toPx() }) }
     var isDismissing by remember { mutableStateOf(false) }
 
-    val triggerDismiss: (Float) -> Unit = remember(motionAllowed, dir) {
+    val triggerDismiss: (Float) -> Unit = remember(motionAllowed, dir, isCenteredPopup) {
         { initialVelocity ->
             if (!isDismissing) {
                 isDismissing = true
                 settleJob?.cancel()
                 scope.launch {
                     if (motionAllowed) {
-                        val exitTarget = sheetHeightPx.coerceAtLeast(1f) * dir
-                        animate(
-                            initialValue = dragOffsetPx.floatValue,
-                            targetValue = exitTarget,
-                            initialVelocity = initialVelocity,
-                            animationSpec = tween(durationMillis = 190, easing = LinearOutSlowInEasing)
-                        ) { value, _ ->
-                            dragOffsetPx.floatValue = value
+                        if (isCenteredPopup) {
+                            slideProgress.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 145, easing = FastOutLinearInEasing)
+                            )
+                        } else {
+                            val exitTarget = sheetHeightPx.coerceAtLeast(1f) * dir
+                            animate(
+                                initialValue = dragOffsetPx.floatValue,
+                                targetValue = exitTarget,
+                                initialVelocity = initialVelocity,
+                                animationSpec = tween(durationMillis = 190, easing = LinearOutSlowInEasing)
+                            ) { value, _ ->
+                                dragOffsetPx.floatValue = value
+                            }
+                            slideProgress.snapTo(0f)
                         }
-                        slideProgress.snapTo(0f)
                     } else {
                         slideProgress.snapTo(0f)
                     }
@@ -290,11 +301,14 @@ fun CurtainModalOverlay(
 
     val dismissAction = remember(triggerDismiss) { { triggerDismiss(0f) } }
 
-    LaunchedEffect(motionAllowed) {
+    LaunchedEffect(motionAllowed, isCenteredPopup) {
         if (motionAllowed) {
             slideProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 240, easing = LinearOutSlowInEasing)
+                animationSpec = tween(
+                    durationMillis = if (isCenteredPopup) 220 else 240,
+                    easing = if (isCenteredPopup) FastOutSlowInEasing else LinearOutSlowInEasing
+                )
             )
         } else {
             slideProgress.snapTo(1f)
@@ -321,6 +335,17 @@ fun CurtainModalOverlay(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
+                window.setGravity(Gravity.FILL)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    window.attributes = window.attributes.apply {
+                        layoutInDisplayCutoutMode =
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                            } else {
+                                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                            }
+                    }
+                }
                 window.statusBarColor = android.graphics.Color.TRANSPARENT
                 window.navigationBarColor = android.graphics.Color.TRANSPARENT
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -401,20 +426,10 @@ fun CurtainModalOverlay(
                     }
                 }
             }
-            Box(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .widthIn(max = maxWidth)
-                    .heightIn(max = availableHeight)
-                    .onSizeChanged { size ->
-                        if (size.height > 0) {
-                            sheetHeightPx = size.height.toFloat()
-                        }
-                    }
-                    .graphicsLayer {
-                        val enterOffset = (1f - slideProgress.value) * sheetHeightPx * dir
-                        translationY = enterOffset + dragOffsetPx.floatValue
-                    }
+            val dragDismissModifier = if (isCenteredPopup) {
+                Modifier
+            } else {
+                Modifier
                     .nestedScroll(dismissNestedScroll)
                     .pointerInput(fromBottom, isDismissing) {
                         if (isDismissing) return@pointerInput
@@ -450,6 +465,30 @@ fun CurtainModalOverlay(
                             }
                         )
                     }
+            }
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .widthIn(max = maxWidth)
+                    .heightIn(max = availableHeight)
+                    .onSizeChanged { size ->
+                        if (size.height > 0) {
+                            sheetHeightPx = size.height.toFloat()
+                        }
+                    }
+                    .graphicsLayer {
+                        if (isCenteredPopup) {
+                            val p = slideProgress.value
+                            val s = 0.93f + (0.07f * p)
+                            scaleX = s
+                            scaleY = s
+                            alpha = p
+                        } else {
+                            val enterOffset = (1f - slideProgress.value) * sheetHeightPx * dir
+                            translationY = enterOffset + dragOffsetPx.floatValue
+                        }
+                    }
+                    .then(dragDismissModifier)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

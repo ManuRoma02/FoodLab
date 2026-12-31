@@ -182,6 +182,7 @@ fun SearchScreen(
     val searchError by viewModel.searchError.collectAsStateWithLifecycle()
     val isOffline by viewModel.isOffline.collectAsStateWithLifecycle()
     val templates by viewModel.allTemplates.collectAsStateWithLifecycle()
+    val favoriteFoods by dashboardViewModel.favoriteFoods.collectAsStateWithLifecycle()
     val loggedMeals by remember(viewModel, currentDate) {
         viewModel.getLoggedMealsForDate(currentDate)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -1284,8 +1285,13 @@ fun SearchScreen(
     }
 
     mealToEdit?.let { meal ->
+        val isFav = favoriteFoods.any { it.id == meal.foodId }
         EditMealEntryDialog(
             meal = meal,
+            isFavorite = isFav,
+            onToggleFavorite = if (meal.foodId > 0) {
+                { dashboardViewModel.setFoodFavorite(meal.foodId, !isFav) }
+            } else null,
             onDismiss = { mealToEdit = null },
             onSave = { newGrams ->
                 dashboardViewModel.updateMealQuantity(meal, newGrams)
@@ -1350,7 +1356,8 @@ fun SearchScreen(
         } else {
             CurtainModalOverlay(
                 onDismissRequest = { showSaveTemplateDialog = false },
-                fromBottom = true
+                fromBottom = true,
+                contentAlignment = Alignment.Center
             ) { dismissWithAnimation ->
                 val isNeo = MaterialTheme.isNeoBrutalist
                 val dialogOuterRadius = if (isNeo) NeoBrutalCornerRadiusCard else 24.dp
@@ -1367,15 +1374,9 @@ fun SearchScreen(
                     Column(
                         modifier = Modifier
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = AppSpacing.Default, vertical = 14.dp),
+                            .padding(AppSpacing.Medium),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            com.example.ui.theme.FoodLabSheetHandle()
-                        }
                         Text(
                             "Salva come combinazione",
                             style = MaterialTheme.typography.titleMedium,
@@ -1583,7 +1584,8 @@ fun SearchScreen(
         } else {
             CurtainModalOverlay(
                 onDismissRequest = { showScannerDialog = false },
-                fromBottom = true
+                fromBottom = true,
+                contentAlignment = Alignment.Center
             ) { dismissWithAnimation ->
                 val isNeo = MaterialTheme.isNeoBrutalist
                 val scannerOuterRadius = if (isNeo) NeoBrutalCornerRadiusCard else 20.dp
@@ -1601,15 +1603,9 @@ fun SearchScreen(
                     Column(
                         modifier = Modifier
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = AppSpacing.Default, vertical = 14.dp),
+                            .padding(AppSpacing.Medium),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            com.example.ui.theme.FoodLabSheetHandle()
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,

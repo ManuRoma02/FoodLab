@@ -89,6 +89,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    fun setFoodFavorite(foodId: Int, isFavorite: Boolean) {
+        if (foodId <= 0) return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.setFavorite(foodId, isFavorite)
+        }
+    }
+
     private val _todayRefreshTrigger = MutableStateFlow(0L)
 
     fun refreshToday() {

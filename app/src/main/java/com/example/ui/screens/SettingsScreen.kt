@@ -1388,7 +1388,8 @@ private fun AnimatedSettingsDialog(
 ) {
     CurtainModalOverlay(
         onDismissRequest = onDismissRequest,
-        fromBottom = true
+        fromBottom = true,
+        contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
         Surface(
             shape = RoundedCornerShape(AppleCornerRadiusCard),
@@ -1403,15 +1404,9 @@ private fun AnimatedSettingsDialog(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = AppSpacing.Medium, vertical = 14.dp),
+                    .padding(AppSpacing.Medium),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    FoodLabSheetHandle()
-                }
                 title()
                 Column(
                     modifier = Modifier.fillMaxWidth(),

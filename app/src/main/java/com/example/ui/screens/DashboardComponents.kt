@@ -664,6 +664,15 @@ fun WeeklyProgressCell(
     }
 }
 
+internal fun shouldConfirmMealSwipeDelete(
+    draggedOffsetPx: Float,
+    rowWidthPx: Float,
+    minFraction: Float = 0.45f
+): Boolean {
+    if (!draggedOffsetPx.isFinite() || !rowWidthPx.isFinite() || rowWidthPx <= 0f) return false
+    return draggedOffsetPx <= -(rowWidthPx * minFraction)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MealItemRow(
@@ -693,6 +702,7 @@ fun MealItemRow(
         else -> FoodLabPalette.CardDark
     }
     var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var rowWidthPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val currentMeal by rememberUpdatedState(meal)
     val isBeingDragged by remember(dragDropState, meal.id) {
         derivedStateOf { dragDropState?.isDragging == true && dragDropState.draggedMeal?.id == meal.id }
@@ -701,22 +711,38 @@ fun MealItemRow(
         derivedStateOf { dragDropState?.isDragging == true }
     }
 
+    val swipeStateHolder = remember { arrayOfNulls<SwipeToDismissBoxState>(1) }
     val dismissState = rememberSwipeToDismissBoxState(
+        positionalThreshold = { totalDistance -> totalDistance * 0.55f },
         confirmValueChange = { dismissValue ->
             if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onDelete()
-                true
+                val state = swipeStateHolder[0]
+                val draggedPx = state?.let {
+                    try { it.requireOffset() } catch (_: Exception) { 0f }
+                } ?: 0f
+                if (shouldConfirmMealSwipeDelete(draggedPx, rowWidthPx)) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onDelete()
+                    true
+                } else {
+                    false
+                }
             } else {
                 false
             }
         }
     )
+    androidx.compose.runtime.SideEffect { swipeStateHolder[0] = dismissState }
 
-    val isSwiping = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
-    LaunchedEffect(isSwiping) {
-        if (isSwiping) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    val isArmedToDelete by remember {
+        derivedStateOf {
+            val draggedPx = try { dismissState.requireOffset() } catch (_: Exception) { 0f }
+            shouldConfirmMealSwipeDelete(draggedPx, rowWidthPx)
+        }
+    }
+    LaunchedEffect(isArmedToDelete) {
+        if (isArmedToDelete) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 
@@ -728,10 +754,10 @@ fun MealItemRow(
         backgroundContent = {
             val isSwipingLeft = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart ||
                 dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
-            val color = if (isSwipingLeft) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                Color.Transparent
+            val color = when {
+                isArmedToDelete -> MaterialTheme.colorScheme.errorContainer
+                isSwipingLeft -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                else -> Color.Transparent
             }
             Box(
                 modifier = Modifier
@@ -745,7 +771,13 @@ fun MealItemRow(
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = "Elimina pasto",
-                        tint = MaterialTheme.colorScheme.onErrorContainer
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.graphicsLayer {
+                            val s = if (isArmedToDelete) 1.12f else 0.86f
+                            scaleX = s
+                            scaleY = s
+                            alpha = if (isArmedToDelete) 1f else 0.65f
+                        }
                     )
                 }
             }
@@ -761,6 +793,9 @@ fun MealItemRow(
                     .background(effectiveRowBg)
                     .onPlaced { coords ->
                         itemCoordinates = coords
+                        if (coords.size.width > 0) {
+                            rowWidthPx = coords.size.width.toFloat()
+                        }
                     }
                     .then(
                         if (dragDropState != null) {
@@ -1281,61 +1316,24 @@ fun HorizontalDatePicker(
     val titleText = if (currentDate == today) "Oggi" else headerDateLabel
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Frameless 1C-1 Header Row: Date + Oggi | Streak pill + Emerald Weight Chip
+        // Compact single-row Header: Oggi + Streak pill | Emerald Weight Chip
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 42.dp)
+                    .padding(end = AppSpacing.Tight)
                     .applePressEffect(pressedScale = 0.98f, onClick = onOpenStreakCalendar),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (currentDate == today) headerDateLabel else "Diario",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = Color(0xFFAEAEB2)
-                    )
-                    if (streakCount > 0) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(FoodLabPalette.CarbsAmber.copy(alpha = 0.14f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocalFireDepartment,
-                                contentDescription = null,
-                                tint = FoodLabPalette.CarbsAmber,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "${streakCount}g",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                ).tabular,
-                                color = FoodLabPalette.CarbsAmber
-                            )
-                        }
-                    }
-                }
                 Text(
                     text = titleText,
                     style = MaterialTheme.typography.headlineMedium.copy(
@@ -1345,8 +1343,36 @@ fun HorizontalDatePicker(
                         letterSpacing = (-0.6).sp
                     ),
                     color = Color.White,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+                if (streakCount > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(FoodLabPalette.CarbsAmber.copy(alpha = 0.16f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = "Streak",
+                            tint = FoodLabPalette.CarbsAmber,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "${streakCount}g",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            ).tabular,
+                            color = FoodLabPalette.CarbsAmber,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
 
             if (weightText.isNotBlank()) {
@@ -1354,7 +1380,7 @@ fun HorizontalDatePicker(
             }
         }
 
-        // Frameless 5-Day Pill Rail (1C-1: crisp white active pill + emerald dot)
+        // Frameless 5-Day Pill Rail (compact height, crisp white active pill + emerald dot)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1366,10 +1392,10 @@ fun HorizontalDatePicker(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 44.dp)
                         .applePressEffect(pressedScale = 0.96f) { onDateChange(date) },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1382,7 +1408,7 @@ fun HorizontalDatePicker(
                                     else -> Color.Transparent
                                 }
                             )
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1397,7 +1423,7 @@ fun HorizontalDatePicker(
                     }
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(4.dp)
                             .clip(CircleShape)
                             .background(if (isSelected) FoodLabPalette.Emerald else Color.Transparent)
                     )
@@ -3890,7 +3916,8 @@ fun MonthlyStreakDialog(
 
     CurtainModalOverlay(
         onDismissRequest = onDismiss,
-        fromBottom = true
+        fromBottom = true,
+        contentAlignment = Alignment.Center
     ) { dismissWithAnimation ->
         Card(
             modifier = Modifier
@@ -3903,15 +3930,9 @@ fun MonthlyStreakDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = AppSpacing.Default, vertical = 14.dp),
+                    .padding(AppSpacing.Default),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
             ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    FoodLabSheetHandle()
-                }
                 // 1. Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -4318,7 +4339,8 @@ fun MonthlyStreakDialog(
             CurtainModalOverlay(
                 onDismissRequest = { showConfirmClearDialog = false },
                 fromBottom = true,
-                maxWidth = 420.dp
+                maxWidth = 420.dp,
+                contentAlignment = Alignment.Center
             ) { dismissConfirm ->
                 val confirmShape = RoundedCornerShape(
                     if (isNeo) NeoBrutalCornerRadiusCard else AppleCornerRadiusCard
@@ -4330,15 +4352,9 @@ fun MonthlyStreakDialog(
                         .background(FoodLabPalette.CardElevated)
                         .border(1.dp, FoodLabPalette.BorderSoft, confirmShape)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = AppSpacing.Medium, vertical = 14.dp),
+                        .padding(AppSpacing.Medium),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Default)
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        FoodLabSheetHandle()
-                    }
                     Text(
                         text = "Svuotare giornata?",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),

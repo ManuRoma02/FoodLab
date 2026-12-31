@@ -380,7 +380,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.Default, vertical = AppSpacing.Micro)
+                    .padding(horizontal = AppSpacing.Default, vertical = 2.dp)
             ) {
                 HorizontalDatePicker(
                     currentDate = currentDate,
@@ -694,8 +694,13 @@ fun DashboardScreen(
     }
 
     mealToEdit?.let { meal ->
+        val isFav = favoriteFoods.any { it.id == meal.foodId }
         EditMealEntryDialog(
             meal = meal,
+            isFavorite = isFav,
+            onToggleFavorite = if (meal.foodId > 0) {
+                { viewModel.setFoodFavorite(meal.foodId, !isFav) }
+            } else null,
             onDismiss = { mealToEditId = null },
             onSave = { newGrams ->
                 viewModel.updateMealQuantity(meal, newGrams)

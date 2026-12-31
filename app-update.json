@@ -1,9 +1,9 @@
 {
-  "versionCode": 65,
-  "versionName": "1.0.65",
+  "versionCode": 66,
+  "versionName": "1.0.66",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Fix Schermata di Apertura Nera**: rimosso il blocco che saltava **AppLoadingScreen** dopo l'onboarding — ora l'animazione **Bio-Core Alive** con **Slime** e **Fantasmino** parte ad ogni **avvio a freddo**\n• **Transizione Continua**: **bagliore smeraldo** e **Slime** visibili già dal **frame 1** con **splash_background** allineato a `#081410` (zero flash nero)",
-  "releaseDate": "2026-12-28",
+  "changelog": "• **Preferiti nella Modifica Pasto**: aggiunto il **cuore preferiti** in alto a destra dentro **EditMealEntryDialog** (collegato live a Room da **Home** e **Ricerca**)\n• **Pop-up Centrati al Posto delle Tendine**: tutte le finestre dialogo ora si aprono **centrate** con animazione **scale + alpha**, senza maniglia e senza taglio sopra la **gesture bar** su Android 15/16\n• **Swipe Anti-Errore & Header Compatto**: **eliminazione pasto** molto più decisa (**45%/55%** con aptica alla soglia) e **Home header** su **una sola riga** (**Oggi** + **streak**, rimosso il giorno duplicato)",
+  "releaseDate": "2026-12-31",
   "forceUpdate": false,
-  "sha256": "45775430af7cfd03ecae1d55cbc61cebd64a68c206f3702d25fdcf339f6d0874"
+  "sha256": "68bd472db3331bfbd5ffc6df8ade7b2146f06b5b543b663d21d72f26948274ef"
 }
