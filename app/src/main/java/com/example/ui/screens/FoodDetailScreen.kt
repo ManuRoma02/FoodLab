@@ -414,9 +414,9 @@ fun FoodDetailScreen(
     val currentPro = nutrition.protein
     val currentCarbs = nutrition.carbs
     val currentFat = nutrition.fat
-    val carbsFormatted = remember(currentCarbs) { String.format(Locale.US, "%.1f", currentCarbs) }
-    val proFormatted = remember(currentPro) { String.format(Locale.US, "%.1f", currentPro) }
-    val fatFormatted = remember(currentFat) { String.format(Locale.US, "%.1f", currentFat) }
+    val carbsFormatted = remember(currentCarbs) { String.format(Locale.ITALY, "%.1f", currentCarbs) }
+    val proFormatted = remember(currentPro) { String.format(Locale.ITALY, "%.1f", currentPro) }
+    val fatFormatted = remember(currentFat) { String.format(Locale.ITALY, "%.1f", currentFat) }
     val mealAccent = mealAccentColor(mealType)
 
     if (isNothing) {

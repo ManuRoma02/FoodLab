@@ -1,9 +1,9 @@
 {
-  "versionCode": 67,
-  "versionName": "1.0.67",
+  "versionCode": 68,
+  "versionName": "1.0.68",
   "apkUrl": "https://github.com/ManuRoma02/FoodLab/releases/latest/download/app-release.apk",
-  "changelog": "• **Catalogo 218.118 Alimenti Ripristinato**: corretto il rilevamento di **foodlab_master.db** (prima AAPT2 rimuoveva `.gz` ripiegando su 943 cibi) ed eliminato il crash **Android 15** (`room_table_modification_log`) sostituendo `ATTACH/DETACH` con bulk insert transazionale sicuro\n• **Ricerca & Falsi Offline**: aggiunto controllo reale di rete (**ACCESS_NETWORK_STATE**), rimosso il **504** sintetico, retry con backoff su `429`/`408`/`5xx`, banner pacato **CloudOff** quando sei online con risultati locali e filtri locali senza chiamate remote\n• **Bio-Core Alive, Stabilità & UI 200%**: avvio **splash** affidabile dopo kill processo, rilancio e modalità **riduzione animazioni**; fix **drag&drop** multi-giorno, **Health Connect**, **OTA**, **Widget** (sensore in background e `dp`), pop-up e testi leggibili fino a **font 200%**",
+  "changelog": "• **Ricerca Online Ripristinata (Search-a-licious)**: migrata da `cgi/search.pl` (bloccato da login wall HTML e `503`) al nuovo motore **Open Food Facts Search-a-licious** (**64–162 ms**, zero falsi errori internet) e **barcode API v2** (**45× più leggero**)\n• **Qualità & Test 281/281 Verdi**: risolto il conflitto **Robolectric** dell'auto-import in background, `boundsOwner` esplicito nel **drag&drop** multi-giorno e `mergeExternalSteps` nel **widget passi**\n• **Localizzazione IT & Leggibilità 200%**: giorni **Mar/Mer/Gio** forzati in **italiano**, messaggi **Impostazioni** e macro **FoodDetailScreen** localizzati, protezione **download OTA** su wipe dati, `dp` completi nei widget e **NavigationRail** leggibile a **font 200%**",
   "releaseDate": "2026-12-31",
   "forceUpdate": false,
-  "sha256": "3be884bf843456d6bd716b69c38420e3be8591382f43eff76b6d92d1d5c41eae"
+  "sha256": "19d5ed56b2123b8e4f27d7ab86746037beae41ee66980cf411cf20ddef931096"
 }

@@ -423,6 +423,16 @@ fun FoodLabNavigationRail(
         }
         return
     }
+    val railFontScale = LocalDensity.current.fontScale
+    val railLabelStyle = if (railFontScale >= 1.5f) {
+        MaterialTheme.typography.labelSmall.copy(
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
+            letterSpacing = (-0.3).sp
+        )
+    } else {
+        MaterialTheme.typography.labelSmall
+    }
     NavigationRail(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)),
@@ -432,7 +442,7 @@ fun FoodLabNavigationRail(
         Spacer(modifier = Modifier.height(AppSpacing.Default))
         NavigationRailItem(
             icon = { Icon(Icons.Default.DateRange, contentDescription = "Diario") },
-            label = { Text("Diario", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text("Diario", style = railLabelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.Dashboard,
             onClick = {
                 soundManager.playSound("click")
@@ -442,7 +452,7 @@ fun FoodLabNavigationRail(
         Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.Restaurant, contentDescription = "Alimenti") },
-            label = { Text("Alimenti", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text("Alimenti", style = railLabelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.FoodsDatabase || currentRoute?.startsWith("foods_database_detail") == true || currentRoute == Routes.CreateFood,
             onClick = {
                 soundManager.playSound("click")
@@ -452,7 +462,7 @@ fun FoodLabNavigationRail(
         Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.BarChart, contentDescription = "Progressi") },
-            label = { Text("Progressi", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text("Progressi", style = railLabelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.Stats || currentRoute == Routes.Analytics,
             onClick = {
                 soundManager.playSound("click")
@@ -462,7 +472,7 @@ fun FoodLabNavigationRail(
         Spacer(modifier = Modifier.height(AppSpacing.Tight))
         NavigationRailItem(
             icon = { Icon(Icons.Default.Settings, contentDescription = "Impostazioni") },
-            label = { Text("Impostazioni", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text("Impostazioni", style = railLabelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
             selected = currentRoute == Routes.Settings,
             onClick = {
                 soundManager.playSound("click")

@@ -113,6 +113,8 @@ class OtaUpdateManager(
         job
     }
 
+    fun isDownloadActive(): Boolean = activeDownloadJob?.isActive == true
+
     companion object {
         private const val TAG = "OtaUpdateManager"
         private const val MAX_APK_BYTES = 250L * 1024L * 1024L

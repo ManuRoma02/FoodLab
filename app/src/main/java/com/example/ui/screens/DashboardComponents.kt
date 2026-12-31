@@ -160,7 +160,7 @@ import androidx.compose.ui.semantics.testTag
 import com.example.util.MealTypes
 
 private val MealEaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
-private val DayNameFormatter = ThreadLocal.withInitial { SimpleDateFormat("EEE", Locale.getDefault()) }
+private val DayNameFormatter = ThreadLocal.withInitial { SimpleDateFormat("EEE", Locale.ITALIAN) }
 private val DayNumberFormatter = ThreadLocal.withInitial { SimpleDateFormat("dd", Locale.getDefault()) }
 private val ItalianStreakDateFormatter = ThreadLocal.withInitial { SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN) }
 
@@ -687,6 +687,7 @@ fun MealItemRow(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     dragDropState: MealDragDropState? = null,
+    boundsOwner: Any? = null,
     textColor: Color? = null,
     secondaryTextColor: Color? = null,
     rowBackgroundColor: Color? = null,
@@ -824,7 +825,8 @@ fun MealItemRow(
                                                     itemTopLeftInRoot = rootTopLeft,
                                                     itemWidthPx = coords.size.width.toFloat(),
                                                     itemHeightPx = coords.size.height.toFloat(),
-                                                    touchPositionInRoot = touchInRoot
+                                                    touchPositionInRoot = touchInRoot,
+                                                    owner = boundsOwner
                                                 )
                                             }
                                         },
@@ -3929,6 +3931,7 @@ fun UnifiedMealsCard(
                                                 onDeleteMeal?.invoke(meal)
                                             },
                                             dragDropState = dragDropState,
+                                            boundsOwner = boundsOwner,
                                             textColor = Color.White,
                                             secondaryTextColor = Color(0xFFB4B8BC),
                                             rowBackgroundColor = FoodLabPalette.CardDark

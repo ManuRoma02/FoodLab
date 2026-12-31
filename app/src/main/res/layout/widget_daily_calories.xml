@@ -63,7 +63,7 @@
                         android:maxLines="1"
                         android:text="CALORIE"
                         android:textColor="#98989F"
-                        android:textSize="9sp"
+                        android:textSize="9dp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -82,7 +82,7 @@
                     android:maxLines="1"
                     android:text="1850"
                     android:textColor="#FFFFFF"
-                    android:textSize="22sp"
+                    android:textSize="22dp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -100,7 +100,7 @@
                     android:maxLines="1"
                     android:text="su 2500 kcal"
                     android:textColor="#98989F"
-                    android:textSize="9sp" />
+                    android:textSize="9dp" />
             </LinearLayout>
 
             <ImageView
@@ -161,7 +161,7 @@
             android:maxLines="1"
             android:text="AGGIUNGI"
             android:textColor="#30D158"
-            android:textSize="10sp"
+            android:textSize="10dp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

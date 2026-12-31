@@ -332,7 +332,7 @@ class Repository(
             try {
                 attempts++
                 val response = api.searchFoods(query)
-                return response.products.orEmpty()
+                return response.resolvedProducts
                     .mapNotNull { product ->
                         val mappedId = idCounter--
                         OpenFoodFactsMapper.map(product, mappedId)

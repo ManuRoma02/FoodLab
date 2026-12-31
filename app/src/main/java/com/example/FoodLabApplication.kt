@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Application
+import android.os.Build
 import com.example.data.AppDatabase
 import com.example.data.OpenFoodFactsApi
 import com.example.data.Repository
@@ -64,6 +65,9 @@ class FoodLabApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+            return
+        }
         applicationScope.launch {
             try {
                 NotificationScheduler.createChannels(this@FoodLabApplication)

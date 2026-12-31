@@ -20,13 +20,17 @@ import com.squareup.moshi.JsonClass
 
 @JsonClass(generateAdapter = true)
 data class OFFResponse(
-    @param:Json(name = "products") val products: List<OFFProduct>?
-)
+    @param:Json(name = "products") val products: List<OFFProduct>? = null,
+    @param:Json(name = "hits") val hits: List<OFFProduct>? = null
+) {
+    val resolvedProducts: List<OFFProduct>
+        get() = products ?: hits.orEmpty()
+}
 
 @JsonClass(generateAdapter = true)
 data class OFFProduct(
     @param:Json(name = "product_name") val product_name: String? = null,
-    @param:Json(name = "brands") val brands: String? = null,
+    @param:Json(name = "brands") val brands: Any? = null,
     @param:Json(name = "serving_quantity") val serving_quantity: Any? = null,
     @param:Json(name = "serving_size") val serving_size: String? = null,
     @param:Json(name = "nutriments") val nutriments: OFFNutriments? = null
@@ -49,12 +53,13 @@ data class OFFBarcodeResponse(
 )
 
 interface OpenFoodFactsApi {
-    @GET("cgi/search.pl?search_simple=1&action=process&json=1&page_size=25&sort_by=unique_scans_n&tagtype_0=countries&tag_contains_0=contains&tag_0=en:italy&fields=product_name,brands,serving_quantity,serving_size,nutriments.energy-kcal_100g,nutriments.energy-kj_100g,nutriments.energy_100g,nutriments.proteins_100g,nutriments.carbohydrates_100g,nutriments.fat_100g")
+    // Open Food Facts Search-a-licious engine (fast JSON search, no HTML login wall or 503s).
+    @GET("https://search.openfoodfacts.org/search?page_size=25&langs=it&fields=product_name,brands,serving_quantity,serving_size,nutriments")
     suspend fun searchFoods(
-        @Query("search_terms") query: String
+        @Query("q") query: String
     ): OFFResponse
 
-    @GET("api/v0/product/{barcode}.json")
+    @GET("api/v2/product/{barcode}.json?fields=product_name,brands,serving_quantity,serving_size,nutriments")
     suspend fun getProductByBarcode(
         @Path("barcode") barcode: String
     ): OFFBarcodeResponse

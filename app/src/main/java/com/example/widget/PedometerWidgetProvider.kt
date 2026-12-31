@@ -172,6 +172,7 @@ class PedometerWidgetProvider : AppWidgetProvider() {
 
         val targetDate = StepCounterStore.today()
         val parsedDate = java.time.LocalDate.parse(targetDate)
+        val startGen = StepCounterStore.resetGeneration
         val done = coordinator.register()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
@@ -179,15 +180,24 @@ class PedometerWidgetProvider : AppWidgetProvider() {
                     if (hcManager.checkPermissionsGranted()) {
                         val result = hcManager.syncDailyData(parsedDate)
                         result.onSuccess { data ->
-                            val hcSteps = data.steps.toInt()
-                            val currentSteps = StepCounterStore.savedSteps(appContext, targetDate)
-                            if (hcSteps > currentSteps) {
-                                StepCounterStore.setSteps(appContext, hcSteps, targetDate)
-                                if (targetDate == StepCounterStore.today()) {
+                            val hcSteps = data.steps.toLong()
+                            val currentSteps = StepCounterStore.savedSteps(appContext, targetDate).toLong()
+                            if (hcSteps > currentSteps &&
+                                PreferencesManager.getInstance(appContext).syncSteps.value &&
+                                StepCounterStore.resetGeneration == startGen
+                            ) {
+                                val merged = StepCounterStore.mergeExternalSteps(
+                                    context = appContext,
+                                    date = targetDate,
+                                    externalSteps = hcSteps,
+                                    expectedDate = targetDate,
+                                    expectedResetGeneration = startGen
+                                ).toInt()
+                                if (merged > currentSteps.toInt() && targetDate == StepCounterStore.today()) {
                                     val appWidgetManager = AppWidgetManager.getInstance(appContext)
                                     val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(appContext, PedometerWidgetProvider::class.java))
                                     for (id in appWidgetIds) {
-                                        updatePedometerWidget(appContext, appWidgetManager, id, hcSteps)
+                                        updatePedometerWidget(appContext, appWidgetManager, id, merged)
                                     }
                                 }
                             }

@@ -144,7 +144,7 @@
                 android:maxLines="1"
                 android:text="CARB"
                 android:textColor="#98989F"
-                android:textSize="6sp"
+                android:textSize="6dp"
                 android:textStyle="bold" />
 
             <TextView
@@ -164,7 +164,7 @@
                 android:maxLines="1"
                 android:text="210g"
                 android:textColor="#F59E0B"
-                android:textSize="10sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -194,7 +194,7 @@
                 android:maxLines="1"
                 android:text="PROT"
                 android:textColor="#98989F"
-                android:textSize="6sp"
+                android:textSize="6dp"
                 android:textStyle="bold" />
 
             <TextView
@@ -214,7 +214,7 @@
                 android:maxLines="1"
                 android:text="145g"
                 android:textColor="#22C55E"
-                android:textSize="10sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -244,7 +244,7 @@
                 android:maxLines="1"
                 android:text="GRASSI"
                 android:textColor="#98989F"
-                android:textSize="6sp"
+                android:textSize="6dp"
                 android:textStyle="bold" />
 
             <TextView
@@ -264,7 +264,7 @@
                 android:maxLines="1"
                 android:text="68g"
                 android:textColor="#06B6D4"
-                android:textSize="10sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

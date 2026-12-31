@@ -30,12 +30,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             repository.insertTarget(DailyTarget(dateString, calories, protein, carbs, fat))
             com.example.util.WidgetUpdater.updateAllWidgets(getApplication())
-            _messages.tryEmit("Targets saved.")
+            _messages.tryEmit("Obiettivi salvati.")
         }
     }
 
     fun wipeAllData() {
         viewModelScope.launch {
+            val otaBusy = com.example.util.OtaUpdateManager.getInstance().isDownloadActive()
             withContext(Dispatchers.IO) {
                 val context = getApplication<Application>()
                 CreaDatabaseImporter.runExclusive {
@@ -48,7 +49,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                         .edit(commit = true) { clear() }
                     context.getSharedPreferences("sound_prefs", android.content.Context.MODE_PRIVATE)
                         .edit(commit = true) { clear() }
-                    listOf("exports", "ota_updates").forEach { dirName ->
+                    val dirsToClean = if (otaBusy) listOf("exports") else listOf("exports", "ota_updates")
+                    dirsToClean.forEach { dirName ->
                         val dir = java.io.File(context.cacheDir, dirName)
                         if (dir.exists()) {
                             dir.deleteRecursively()
@@ -66,7 +68,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     com.example.util.WidgetUpdater.updateAllWidgets(context)
                 }
             }
-            _messages.tryEmit("All local FoodLab data was removed.")
+            _messages.tryEmit(
+                if (otaBusy) "Dati locali eliminati (download aggiornamento in corso preservato)."
+                else "Tutti i dati locali di FoodLab sono stati eliminati."
+            )
         }
     }
 
@@ -98,9 +103,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(chooser)
-                _messages.tryEmit("Export ready to share.")
+                _messages.tryEmit("Esportazione pronta da condividere.")
             } catch (e: Exception) {
-                _messages.tryEmit("Export failed. Check available storage and try again.")
+                _messages.tryEmit("Esportazione non riuscita. Verifica lo spazio disponibile e riprova.")
             }
         }
     }

@@ -69,4 +69,29 @@ class OpenFoodFactsMapperTest {
         val product = OFFProduct("  ", null, null, null, null)
         assertNull(OpenFoodFactsMapper.map(product, id = -1))
     }
+
+    @Test
+    fun searchALiciousHitsAndArrayBrandsMapCleanly() {
+        val response = OFFResponse(
+            hits = listOf(
+                OFFProduct(
+                    product_name = "Nutella",
+                    brands = listOf("xx:nutella", "xx:Ferrero", "it:ferrero"),
+                    serving_quantity = 15.0,
+                    serving_size = "15g",
+                    nutriments = OFFNutriments(
+                        energy_kcal_100g = 539.0,
+                        proteins_100g = 6.3,
+                        carbohydrates_100g = 57.5,
+                        fat_100g = 30.9
+                    )
+                )
+            )
+        )
+
+        assertEquals(1, response.resolvedProducts.size)
+        val mapped = OpenFoodFactsMapper.map(response.resolvedProducts.first(), id = -1)!!
+        assertEquals("nutella, Ferrero", mapped.food.brand)
+        assertEquals(539, mapped.food.caloriesPer100g)
+    }
 }

@@ -102,7 +102,7 @@
                     android:maxLines="1"
                     android:text="0"
                     android:textColor="#FFFFFF"
-                    android:textSize="16sp"
+                    android:textSize="16dp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -121,7 +121,7 @@
                     android:maxLines="1"
                     android:text="passi"
                     android:textColor="#98989F"
-                    android:textSize="8sp" />
+                    android:textSize="8dp" />
             </LinearLayout>
         </RelativeLayout>
 
@@ -166,5 +166,5 @@
         android:maxLines="1"
         android:text="Obiettivo: 10.000"
         android:textColor="#98989F"
-        android:textSize="9sp" />
+        android:textSize="9dp" />
 </LinearLayout>

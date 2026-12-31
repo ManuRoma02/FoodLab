@@ -46,7 +46,7 @@ object OpenFoodFactsMapper {
         val food = FoodItem(
             id = id,
             name = name.take(160),
-            brand = product.brands?.trim()?.takeIf { it.isNotEmpty() }?.take(160) ?: "Open Food Facts",
+            brand = parseBrand(product.brands)?.take(160) ?: "Open Food Facts",
             caloriesPer100g = (calories ?: 0.0).toInt(),
             proteinPer100g = (protein ?: 0.0).toFloat(),
             carbsPer100g = (carbs ?: 0.0).toFloat(),
@@ -61,6 +61,25 @@ object OpenFoodFactsMapper {
             }
         )
     }
+
+    internal fun parseBrand(rawBrand: Any?): String? {
+        val rawTokens = when (rawBrand) {
+            is String -> rawBrand.split(',')
+            is Iterable<*> -> rawBrand.mapNotNull { it?.toString() }
+            else -> return null
+        }
+        val cleaned = rawTokens
+            .map { token ->
+                token.trim()
+                    .replace(BRAND_LANG_PREFIX_REGEX, "")
+                    .trim()
+            }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+        return cleaned.joinToString(", ").takeIf { it.isNotEmpty() }
+    }
+
+    private val BRAND_LANG_PREFIX_REGEX = Regex("""^[a-z]{2}:""", RegexOption.IGNORE_CASE)
 
     internal fun parseBounded(value: Any?, max: Double): Double? {
         val parsed = when (value) {
